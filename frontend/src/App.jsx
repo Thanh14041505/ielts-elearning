@@ -1,0 +1,72 @@
+import { Route, Routes } from 'react-router-dom';
+import { GuestOnly, RequireAuth } from './auth/RequireAuth';
+import { AppLayout, AuthLayout } from './layouts/AppLayout';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
+import HomePage from './pages/HomePage';
+import ProfilePage from './pages/ProfilePage';
+import { ForbiddenPage, NotFoundPage, PlaceholderPage } from './pages/MiscPages';
+import UsersPage from './pages/admin/UsersPage';
+import CoursesPage from './pages/courses/CoursesPage';
+import CourseDetailPage from './pages/courses/CourseDetailPage';
+import ClassesPage from './pages/classes/ClassesPage';
+import ClassDetailPage from './pages/classes/ClassDetailPage';
+import LessonPage from './pages/lessons/LessonPage';
+import MyProgressPage from './pages/student/MyProgressPage';
+import QuestionsPage from './pages/questions/QuestionsPage';
+import QuestionFormPage from './pages/questions/QuestionFormPage';
+
+/**
+ * Bản đồ route. `roles` ở RequireAuth chỉ để UX (ẩn trang không liên quan);
+ * backend vẫn kiểm tra quyền ở mọi request.
+ */
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<GuestOnly />}>
+        <Route element={<AuthLayout />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+        </Route>
+      </Route>
+
+      <Route element={<RequireAuth />}>
+        <Route element={<AppLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="courses" element={<CoursesPage />} />
+          <Route path="courses/:courseId" element={<CourseDetailPage />} />
+          <Route path="classes" element={<ClassesPage />} />
+          <Route path="classes/:classId" element={<ClassDetailPage />} />
+          <Route path="lessons/:lessonId" element={<LessonPage />} />
+
+          <Route element={<RequireAuth roles={['admin']} />}>
+            <Route path="users" element={<UsersPage />} />
+          </Route>
+
+          <Route element={<RequireAuth roles={['student']} />}>
+            <Route path="my-progress" element={<MyProgressPage />} />
+            <Route path="my-tests" element={<PlaceholderPage title="Luyện tập & thi thử" note="Cần API assessments và attempts (mục 5–6 API_CONTRACT)." />} />
+            <Route path="my-results" element={<PlaceholderPage title="Lịch sử kết quả" note="Cần API GET /me/attempts." />} />
+          </Route>
+
+          <Route element={<RequireAuth roles={['admin', 'teacher']} />}>
+            <Route path="questions" element={<QuestionsPage />} />
+            <Route path="questions/new" element={<QuestionFormPage />} />
+            <Route path="questions/:questionId" element={<QuestionFormPage />} />
+            <Route path="assessments" element={<PlaceholderPage title="Đề thi / bài tập" note="Cần API /assessments (mục 5 API_CONTRACT)." />} />
+          </Route>
+          <Route element={<RequireAuth roles={['teacher']} />}>
+            <Route path="grading" element={<PlaceholderPage title="Chấm bài" note="Cần API /grading/queue và /answers/:id/grade (mục 6)." />} />
+          </Route>
+          <Route element={<RequireAuth roles={['admin', 'manager']} />}>
+            <Route path="analytics" element={<PlaceholderPage title="Thống kê" note="Cần API GET /analytics/overview (mục 8)." />} />
+          </Route>
+        </Route>
+      </Route>
+
+      <Route path="/forbidden" element={<ForbiddenPage />} />
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  );
+}
