@@ -1,8 +1,8 @@
-# Đề xuất API ngân hàng câu hỏi (FE → BE)
+# Đề xuất API ngân hàng câu hỏi, đề thi và làm bài (FE → BE)
 
 > Người viết: FE (Đức). Trạng thái: **đề xuất**, chờ Thanh xác nhận hoặc sửa.
-> FE đang chạy bằng dữ liệu giả có đúng hình dạng dưới đây (`frontend/src/api/mock/questionsMock.js`).
-> Khi API thật xong: đặt `VITE_USE_MOCK_QUESTIONS=false` trong `frontend/.env`. Nếu Thanh đổi tên field hay route, ghi vào đây để FE sửa `src/api/services.js`.
+> FE đang chạy bằng dữ liệu giả có đúng hình dạng dưới đây (`frontend/src/api/mock/questionsMock.js`, `assessmentsMock.js`, `attemptsMock.js`).
+> Khi API thật xong: đặt `VITE_USE_MOCK_QUESTIONS` / `VITE_USE_MOCK_ASSESSMENTS` / `VITE_USE_MOCK_ATTEMPTS` = `false` trong `frontend/.env`. Nếu Thanh đổi tên field hay route, ghi vào đây để FE sửa `src/api/services.js`.
 
 Mọi field đều bám theo bảng `questions` trong `sql/02_schema.sql`, viết theo camelCase giống các DTO hiện có:
 `content_json` → `content`, `answer_key_json` → `answerKey`, `rubric_json` → `rubric`, `skill_id` → `skill` (mã chữ).
@@ -62,3 +62,130 @@ Quy tắc chấm tự động FE đang giả định (để thống nhất với
 1. Giáo viên được sửa câu hỏi của người khác không, hay chỉ câu mình tạo? (FE chưa chặn.)
 2. Có cần nhóm câu hỏi (`question_groups`: đoạn đọc/audio dùng chung) ngay ở API đầu tiên không? FE sẽ làm màn này sau khi có upload file.
 3. Đồng ý dùng `skill` dạng mã chữ (`listening`…) thay vì `skillId` số?
+
+
+---
+
+# Phần 2 — Đề thi / bài tập (`/assessments`)
+
+Bám theo bảng `assessments`, `assessment_sections`, `assessment_questions`. FE gửi và nhận **cả cây** phần → câu hỏi trong một đối tượng.
+
+## Endpoint
+
+| Method | Path | Quyền | Ghi chú |
+|---|---|---|---|
+| GET | `/assessments` | Admin, Manager, Teacher (lớp mình) | Query: `page, pageSize, q, assessmentType, classId, status`. Bỏ trống `status` = nháp + đã công bố. Mỗi dòng kèm `questionCount, totalPoints, sectionCount`, không kèm `sections`. |
+| GET | `/assessments/:assessmentId` | như trên | Kèm `sections[].questions[]`. |
+| POST | `/assessments` | Admin, Teacher (lớp mình) | Tạo nháp, body như DTO (không có id/status). |
+| PATCH | `/assessments/:assessmentId` | Admin, Teacher | **Nháp**: sửa mọi field kể cả `sections` (gửi cả cây; phần/câu có `id` = giữ, không có = thêm, thiếu = xóa). **Đã công bố**: chỉ `title, description, instructions, opensAt, closesAt, releasePolicy`; field khác → `409 CONFLICT`. Lưu trữ = `{ "status": "archived" }`. |
+| POST | `/assessments/:assessmentId/publish` | Admin, Teacher | Kiểm tra rồi **đóng băng**: chép `content/answerKey/rubric/explanation` của từng câu vào `*_snapshot_json`. Lỗi → `422` với `details[].field` = `sections`, `sections.<i>`, `classId`... |
+
+Điều kiện công bố FE đang giả định: có tên, có lớp (hoặc `isPublicPractice` — chỉ Admin), ≥ 1 phần, mỗi phần ≥ 1 câu, mọi câu đang `published` trong ngân hàng, `closesAt > opensAt`.
+
+## Assessment DTO
+
+```json
+{
+  "id": 1,
+  "classId": 3,
+  "isPublicPractice": false,
+  "title": "Mock test tuần 3",
+  "description": "",
+  "instructions": "",
+  "assessmentType": "mock_test",
+  "timeLimitMinutes": 60,
+  "opensAt": "2026-11-02T01:00:00.000Z",
+  "closesAt": null,
+  "maxAttempts": 1,
+  "releasePolicy": "after_grading",
+  "resultsReleased": false,
+  "randomizeQuestions": false,
+  "shuffleOptions": false,
+  "status": "published",
+  "publishedAt": "2026-10-29T16:00:00.000Z",
+  "questionCount": 3,
+  "totalPoints": 4.5,
+  "manualGradedCount": 0,
+  "sections": [
+    {
+      "id": 10, "skill": "listening", "title": "Listening", "instructions": "", "position": 0, "timeLimitMinutes": null,
+      "questions": [
+        {
+          "id": 100, "questionId": 2, "position": 0, "questionType": "fill_blank", "points": 2.5,
+          "question": { "id": 2, "skill": "listening", "difficulty": "medium", "topicName": "Travel and Transport", "content": { "...": "..." } }
+        }
+      ]
+    }
+  ],
+  "createdBy": { "id": 1, "fullName": "System Admin" },
+  "createdAt": "…", "updatedAt": "…"
+}
+```
+
+- `sections[].questions[].id` = `assessment_question_id` (sau này dùng cho autosave `PUT /attempts/:attemptId/answers/:assessmentQuestionId`).
+- `question.content`: khi nháp lấy từ ngân hàng; khi đã công bố lấy từ **snapshot**. Màn quản trị có thể nhận thêm đáp án; màn học viên làm bài **không bao giờ** nhận `answerKey`/`rubric`.
+- Thời gian là ISO UTC; FE tự đổi sang giờ máy khi hiển thị.
+
+## Câu hỏi cần Thanh chốt (đề thi)
+
+4. PATCH nhận cả cây `sections` như trên, hay tách endpoint riêng cho phần/câu hỏi?
+5. Giáo viên có được tạo đề "luyện tập công khai" không (FE đang chỉ cho Admin)?
+6. Chọn tự động (ASSESS-03) FE đang làm ở phía client (lấy ngẫu nhiên rồi lưu như chọn tay). Có cần lưu `selectionCriteria` để backend tự chọn lại mỗi lần làm bài không?
+
+
+---
+
+# Phần 3 — Làm bài và kết quả (học viên)
+
+Bám theo bảng `assessment_attempts`, `attempt_answers`. Quy tắc chấm tự động FE đang mô phỏng nằm ở `frontend/src/api/mock/grading.js` (có thể dùng làm tham chiếu khi viết code chấm ở BE).
+
+## Endpoint
+
+| Method | Path | Ghi chú |
+|---|---|---|
+| GET | `/me/assessments` | Đề đã công bố của lớp học viên đang học + luyện tập công khai. Mỗi dòng như list `/assessments` kèm `window` (`open` \| `not_open` \| `closed`), `attemptsUsed`, `inProgressAttemptId`, `lastAttemptId`. **Đề xuất mới** (chưa có trong API_CONTRACT). |
+| POST | `/assessments/:assessmentId/attempts` | **Idempotent**: đang có lượt `in_progress` thì trả lại lượt đó. Kiểm tra lớp, cửa sổ mở/đóng, `maxAttempts` → `403` / `409`. Server tính `deadlineAt = min(startedAt + timeLimit, closesAt)`. |
+| GET | `/attempts/:attemptId` | Chỉ chủ lượt. Trả đề **không có đáp án** + `answers` đã lưu + `serverNow` (FE tính lệch đồng hồ). Lượt quá hạn → server tự chốt trước khi trả. |
+| PUT | `/attempts/:attemptId/answers/:assessmentQuestionId` | Body `{ "answer": {...} }`, upsert, gửi lại nhiều lần an toàn. Sau `deadlineAt` + 5 giây ân hạn → `409 ATTEMPT_EXPIRED`; đã nộp → `409 ATTEMPT_ALREADY_SUBMITTED`. |
+| POST | `/attempts/:attemptId/submit` | **Idempotent**. Nộp khi đã chạm `deadlineAt` → `auto_submitted`, trước hạn → `submitted`. Chấm tự động câu khách quan, câu essay/file → `grading_status = pending`. |
+| GET | `/attempts/:attemptId/result` | Theo `releasePolicy`: chưa được xem → `{ ..., "released": false }` (không điểm, không đáp án). Được xem → kèm điểm, câu trả lời, đáp án đúng, giải thích, nhận xét. |
+| GET | `/me/attempts` | Lịch sử của chính học viên; điểm chỉ có khi `released`. |
+
+Server cần một job định kỳ chốt các lượt `in_progress` đã quá `deadlineAt` (học viên đóng trình duyệt) → `auto_submitted` (PRD ATTEMPT-04). Mock đang chốt "lười" mỗi khi lượt đó được đọc.
+
+## Định dạng `answer` theo dạng câu
+
+| questionType | answer |
+|---|---|
+| `multiple_choice` | `{ "selected": ["A"] }` |
+| `fill_blank` | `{ "blanks": { "1": "7:30", "2": "north" } }` |
+| `true_false_not_given` | `{ "answer": "NOT_GIVEN" }` |
+| `matching` | `{ "pairs": { "1": "B", "2": "A" } }` |
+| `short_answer` / `essay` | `{ "text": "..." }` |
+| `file_submission` | `{ "files": [{ "fileId": 12 }] }` — FE hiện chỉ có `{ name, size }` vì chưa có `POST /files` |
+
+Chấm: câu nhiều ý (`fill_blank`, `matching`) chấm từng ý, điểm chia đều; `short_answer` vượt `maxWords` vẫn so khớp bình thường (FE chỉ cảnh báo) — **cần Thanh chốt**.
+
+## Câu hỏi cần Thanh chốt (làm bài)
+
+7. Đồng ý thêm `GET /me/assessments` cho màn "Luyện tập & thi thử" không?
+8. Điểm từng phần cho câu nhiều chỗ trống/ghép nối (partial credit) — giữ hay chấm cả câu đúng/sai?
+9. Trả lời ngắn vượt số từ tối đa: tính sai luôn hay vẫn chấm theo nội dung?
+
+
+---
+
+# Phần 4 — Nhập câu hỏi từ file (QB-05)
+
+FE đã làm màn `/questions/import`: **FE đọc file CSV** (UTF-8 hoặc Windows-1258, dấu `,` hoặc `;`), kiểm tra từng dòng để xem trước, rồi gửi các dòng hợp lệ dạng JSON. Logic đọc/kiểm tra ở `frontend/src/pages/questions/importCsv.js`.
+
+| Method | Path | Ghi chú |
+|---|---|---|
+| POST | `/questions/import` | Body `{ "rows": [{ "line": 2, "payload": { ...như body POST /questions } }], "status": "draft" \| "published" }`. Server **kiểm tra lại từng dòng** (không tin FE), nhập dòng hợp lệ, trả `{ createdCount, created: [{ line, id }], failed: [{ line, errors: [] }] }`. |
+
+Khác với API_CONTRACT (đang ghi multipart XLSX): đề xuất nhận JSON để BE không phải tự đọc file Excel. Nếu Thanh muốn BE nhận file (xlsx) thì FE đổi sang gửi multipart.
+
+## Câu hỏi cần Thanh chốt (nhập file)
+
+10. Nhận JSON như trên hay nhận file xlsx/csv multipart?
+11. Chủ đề trong file không có trong bảng `topics` (vd "Grammar - Tenses"): để trống (FE đang làm) hay cho Admin tạo topic mới khi nhập?

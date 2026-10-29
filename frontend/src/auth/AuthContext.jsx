@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { refreshSession, setAccessToken, setSessionExpiredHandler } from '../api/client';
 import { authApi } from '../api/services';
+import { setMockActor } from '../api/mock/attemptsMock';
 
 const AuthContext = createContext(null);
 
@@ -19,6 +20,10 @@ export function AuthProvider({ children }) {
       .catch(() => setUser(null))
       .finally(() => setReady(true));
   }, []);
+
+  // API giả (mock) cần biết ai đang đăng nhập; backend thật tự đọc từ token nên không cần dòng này.
+  // Gán ngay khi render (không dùng useEffect) vì effect của trang con chạy TRƯỚC effect của provider.
+  setMockActor(user);
 
   const login = useCallback(async (email, password) => {
     const session = await authApi.login(email, password);

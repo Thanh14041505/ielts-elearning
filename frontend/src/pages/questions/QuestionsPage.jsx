@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { questionsApi, USE_MOCK_QUESTIONS } from '../../api/services';
 import { useAsync } from '../../components/useAsync';
+import { useAuth } from '../../auth/AuthContext';
 import { Alert, Button, Card, EmptyState, PageHeader, Pagination, Spinner, StatusBadge } from '../../components/ui';
 import { DIFFICULTIES, QUESTION_TYPES, SKILLS, difficultyName, questionSummary, skillName, typeName } from './questionTypes';
 
@@ -9,6 +10,8 @@ const EMPTY_FILTER = { page: 1, pageSize: 20, q: '', skill: '', topicId: '', dif
 
 export default function QuestionsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const canEdit = user.role === 'admin' || user.role === 'teacher'; // Manager chỉ xem
   const [filter, setFilter] = useState(EMPTY_FILTER);
   const list = useAsync(() => questionsApi.list(filter), [filter]);
   const topics = useAsync(() => questionsApi.topics(), []);
@@ -17,7 +20,12 @@ export default function QuestionsPage() {
   return (
     <>
       <PageHeader title="Ngân hàng câu hỏi" subtitle="Câu hỏi dùng để ghép thành bài tập và đề thi thử"
-        actions={<Button onClick={() => navigate('/questions/new')}>+ Tạo câu hỏi</Button>} />
+        actions={canEdit && (
+          <>
+            <Button variant="ghost" onClick={() => navigate('/questions/import')}>Nhập từ file</Button>
+            <Button onClick={() => navigate('/questions/new')}>+ Tạo câu hỏi</Button>
+          </>
+        )} />
 
       {USE_MOCK_QUESTIONS && (
         <Alert kind="info">Đang dùng <strong>dữ liệu giả</strong> (lưu trong trình duyệt) vì backend chưa có API <code>/questions</code>.</Alert>

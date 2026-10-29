@@ -8,6 +8,8 @@
  */
 import { api } from './client';
 import { questionsMock } from './mock/questionsMock';
+import { assessmentsMock } from './mock/assessmentsMock';
+import { attemptsMock } from './mock/attemptsMock';
 
 const data = (p) => p.then((json) => json?.data ?? null);
 
@@ -74,8 +76,40 @@ const realQuestionsApi = {
   update: (id, payload) => data(api.patch(`/questions/${id}`, payload)),
   setStatus: (id, status) => data(api.patch(`/questions/${id}`, { status })),
   topics: () => data(api.get('/topics')),
+  // FE đọc file + kiểm tra sơ bộ để xem trước; server kiểm tra lại và nhập (đề xuất, xem docs/FE_PROPOSAL_QUESTIONS.md).
+  importRows: (rows, opts) => data(api.post('/questions/import', { rows, ...opts })),
 };
 
 export const questionsApi = USE_MOCK_QUESTIONS ? questionsMock : realQuestionsApi;
 
-// TODO (chờ backend): assessments, attempts, grading, files, discussions, analytics.
+// ----- Đề thi / bài tập -----
+export const USE_MOCK_ASSESSMENTS = import.meta.env.VITE_USE_MOCK_ASSESSMENTS !== 'false';
+
+const realAssessmentsApi = {
+  list: (query) => api.get('/assessments', query), // { page, pageSize, q, assessmentType, classId, status }
+  get: (id) => data(api.get(`/assessments/${id}`)),
+  create: (payload) => data(api.post('/assessments', payload)),
+  update: (id, payload) => data(api.patch(`/assessments/${id}`, payload)),
+  publish: (id) => data(api.post(`/assessments/${id}/publish`)),
+  archive: (id) => data(api.patch(`/assessments/${id}`, { status: 'archived' })),
+};
+
+export const assessmentsApi = USE_MOCK_ASSESSMENTS ? assessmentsMock : realAssessmentsApi;
+
+// ----- Làm bài (học viên) -----
+export const USE_MOCK_ATTEMPTS = import.meta.env.VITE_USE_MOCK_ATTEMPTS !== 'false';
+
+const realAttemptsApi = {
+  available: () => data(api.get('/me/assessments')), // đề học viên được làm + tình trạng lượt của mình
+  start: (assessmentId) => data(api.post(`/assessments/${assessmentId}/attempts`)),
+  get: (attemptId) => data(api.get(`/attempts/${attemptId}`)),
+  saveAnswer: (attemptId, assessmentQuestionId, answer) =>
+    data(api.put(`/attempts/${attemptId}/answers/${assessmentQuestionId}`, { answer })),
+  submit: (attemptId) => data(api.post(`/attempts/${attemptId}/submit`)),
+  result: (attemptId) => data(api.get(`/attempts/${attemptId}/result`)),
+  mine: () => data(api.get('/me/attempts')),
+};
+
+export const attemptsApi = USE_MOCK_ATTEMPTS ? attemptsMock : realAttemptsApi;
+
+// TODO (chờ backend): grading, files, discussions, analytics.

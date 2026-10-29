@@ -15,6 +15,13 @@ import LessonPage from './pages/lessons/LessonPage';
 import MyProgressPage from './pages/student/MyProgressPage';
 import QuestionsPage from './pages/questions/QuestionsPage';
 import QuestionFormPage from './pages/questions/QuestionFormPage';
+import QuestionImportPage from './pages/questions/QuestionImportPage';
+import AssessmentsPage from './pages/assessments/AssessmentsPage';
+import AssessmentBuilderPage from './pages/assessments/AssessmentBuilderPage';
+import MyTestsPage from './pages/student/MyTestsPage';
+import MyResultsPage from './pages/student/MyResultsPage';
+import AttemptPage from './pages/attempts/AttemptPage';
+import AttemptResultPage from './pages/attempts/AttemptResultPage';
 
 /**
  * Bản đồ route. `roles` ở RequireAuth chỉ để UX (ẩn trang không liên quan);
@@ -46,15 +53,22 @@ export default function App() {
 
           <Route element={<RequireAuth roles={['student']} />}>
             <Route path="my-progress" element={<MyProgressPage />} />
-            <Route path="my-tests" element={<PlaceholderPage title="Luyện tập & thi thử" note="Cần API assessments và attempts (mục 5–6 API_CONTRACT)." />} />
-            <Route path="my-results" element={<PlaceholderPage title="Lịch sử kết quả" note="Cần API GET /me/attempts." />} />
+            <Route path="my-tests" element={<MyTestsPage />} />
+            <Route path="my-results" element={<MyResultsPage />} />
+            <Route path="attempts/:attemptId/result" element={<AttemptResultPage />} />
           </Route>
 
-          <Route element={<RequireAuth roles={['admin', 'teacher']} />}>
+          {/* Manager được XEM ngân hàng câu hỏi và đề (PRD 4.2); trang tự khóa form khi không có quyền sửa. */}
+          <Route element={<RequireAuth roles={['admin', 'teacher', 'manager']} />}>
             <Route path="questions" element={<QuestionsPage />} />
-            <Route path="questions/new" element={<QuestionFormPage />} />
             <Route path="questions/:questionId" element={<QuestionFormPage />} />
-            <Route path="assessments" element={<PlaceholderPage title="Đề thi / bài tập" note="Cần API /assessments (mục 5 API_CONTRACT)." />} />
+            <Route path="assessments" element={<AssessmentsPage />} />
+            <Route path="assessments/:assessmentId" element={<AssessmentBuilderPage />} />
+          </Route>
+          <Route element={<RequireAuth roles={['admin', 'teacher']} />}>
+            <Route path="questions/new" element={<QuestionFormPage />} />
+            <Route path="questions/import" element={<QuestionImportPage />} />
+            <Route path="assessments/new" element={<AssessmentBuilderPage />} />
           </Route>
           <Route element={<RequireAuth roles={['teacher']} />}>
             <Route path="grading" element={<PlaceholderPage title="Chấm bài" note="Cần API /grading/queue và /answers/:id/grade (mục 6)." />} />
@@ -63,6 +77,11 @@ export default function App() {
             <Route path="analytics" element={<PlaceholderPage title="Thống kê" note="Cần API GET /analytics/overview (mục 8)." />} />
           </Route>
         </Route>
+      </Route>
+
+      {/* Màn làm bài: toàn màn hình, không có sidebar để học viên tập trung */}
+      <Route element={<RequireAuth roles={['student']} />}>
+        <Route path="/attempts/:attemptId" element={<AttemptPage />} />
       </Route>
 
       <Route path="/forbidden" element={<ForbiddenPage />} />

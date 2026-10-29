@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { questionsApi } from '../../api/services';
 import { useAsync } from '../../components/useAsync';
+import { useAuth } from '../../auth/AuthContext';
 import { formatDate } from '../../components/format';
 import { Alert, Button, Card, Field, PageHeader, Spinner, StatusBadge } from '../../components/ui';
 import { DIFFICULTIES, QUESTION_TYPES, SKILLS } from './questionTypes';
@@ -36,6 +37,8 @@ export default function QuestionFormPage() {
   const { questionId } = useParams();
   const isNew = !questionId;
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const canEdit = user.role === 'admin' || user.role === 'teacher'; // Manager chỉ xem
   const topics = useAsync(() => questionsApi.topics(), []);
   const existing = useAsync(() => (isNew ? Promise.resolve(null) : questionsApi.get(questionId)), [questionId]);
 
@@ -50,7 +53,7 @@ export default function QuestionFormPage() {
 
   if (existing.loading || !q) return existing.error ? <Alert error={existing.error} /> : <Spinner />;
 
-  const set = (patch) => { setSaved(false); setQ((prev) => ({ ...prev, ...patch })); };
+  const set = (patch) => { setSaved(false); setError(null); setQ((prev) => ({ ...prev, ...patch })); };
   const changeType = (type) => {
     if (type === q.questionType) return;
     const b = blankQuestion(type);
@@ -90,13 +93,13 @@ export default function QuestionFormPage() {
       <PageHeader
         title={isNew ? 'Tạo câu hỏi' : `Câu hỏi #${q.id}`}
         subtitle={<><Link to="/questions">← Ngân hàng câu hỏi</Link>{!isNew && <> · <StatusBadge status={q.status} /> · cập nhật {formatDate(q.updatedAt)}</>}</>}
-        actions={!isNew && q.status !== 'archived' && <Button variant="ghost" onClick={archive}>Lưu trữ</Button>} />
+        actions={canEdit && !isNew && q.status !== 'archived' && <Button variant="ghost" onClick={archive}>Lưu trữ</Button>} />
 
       <Alert error={error} />
       {saved && <Alert kind="success">Đã lưu.</Alert>}
 
       <div className="editor-layout">
-        <div>
+        <fieldset disabled={!canEdit} className="plain-fieldset">
           <Card title="Thông tin chung">
             <div className="form-grid">
               <Field label="Dạng câu hỏi" hint={!isNew ? 'Không đổi được sau khi tạo' : typeInfo.autoGraded ? 'Tự chấm' : 'Giáo viên chấm tay'}>
@@ -136,11 +139,13 @@ export default function QuestionFormPage() {
             </div>
           </Card>
 
-          <div className="row sticky-actions">
-            <Button variant="ghost" loading={saving} onClick={() => save('draft')}>Lưu nháp</Button>
-            <Button loading={saving} onClick={() => save('published')}>Lưu & công bố</Button>
-          </div>
-        </div>
+          {canEdit && (
+            <div className="row sticky-actions">
+              <Button variant="ghost" loading={saving} onClick={() => save('draft')}>Lưu nháp</Button>
+              <Button loading={saving} onClick={() => save('published')}>Lưu & công bố</Button>
+            </div>
+          )}
+        </fieldset>
 
         <aside>
           <Card title="Học viên sẽ thấy">

@@ -233,4 +233,27 @@ export const questionsMock = {
   async topics() {
     return delay(MOCK_TOPICS);
   },
+
+  /**
+   * Nhập nhiều câu một lần (PRD QB-05). Server KIỂM TRA LẠI từng dòng (không tin kết quả kiểm tra phía FE),
+   * nhập các dòng hợp lệ và trả lỗi theo số dòng. rows = [{ line, payload }].
+   */
+  async importRows(rows, { status = 'draft' } = {}) {
+    const created = [];
+    const failed = [];
+    const t = now();
+    for (const { line, payload } of rows) {
+      const q = { difficulty: 'medium', points: 1, rubric: null, explanation: null, topicId: null, ...pick(payload), status };
+      try {
+        validate(q);
+        const row = { ...q, id: Math.max(0, ...db.map((x) => x.id)) + 1, createdBy: author, createdAt: t, updatedAt: t };
+        db.push(row);
+        created.push({ line, id: row.id });
+      } catch (e) {
+        failed.push({ line, errors: e.details?.map((d) => d.message) || [e.message] });
+      }
+    }
+    save();
+    return delay({ createdCount: created.length, created, failed });
+  },
 };

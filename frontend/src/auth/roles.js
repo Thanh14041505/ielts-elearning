@@ -14,13 +14,15 @@ export const MENU = {
     { to: '/courses', label: 'Khóa học' },
     { to: '/classes', label: 'Lớp học' },
     { to: '/questions', label: 'Ngân hàng câu hỏi' },
-    { to: '/assessments', label: 'Đề thi / bài tập', soon: true },
+    { to: '/assessments', label: 'Đề thi / bài tập' },
     { to: '/analytics', label: 'Thống kê', soon: true },
   ],
   manager: [
     { to: '/', label: 'Tổng quan', end: true },
     { to: '/courses', label: 'Khóa học' },
     { to: '/classes', label: 'Lớp học' },
+    { to: '/questions', label: 'Ngân hàng câu hỏi' },
+    { to: '/assessments', label: 'Đề thi / bài tập' },
     { to: '/analytics', label: 'Thống kê', soon: true },
   ],
   teacher: [
@@ -28,7 +30,7 @@ export const MENU = {
     { to: '/courses', label: 'Khóa học' },
     { to: '/classes', label: 'Lớp phụ trách' },
     { to: '/questions', label: 'Ngân hàng câu hỏi' },
-    { to: '/assessments', label: 'Đề thi / bài tập', soon: true },
+    { to: '/assessments', label: 'Đề thi / bài tập' },
     { to: '/grading', label: 'Chấm bài', soon: true },
   ],
   student: [
@@ -36,7 +38,7 @@ export const MENU = {
     { to: '/classes', label: 'Lớp của tôi' },
     { to: '/courses', label: 'Khóa học' },
     { to: '/my-progress', label: 'Tiến độ học tập' },
-    { to: '/my-tests', label: 'Luyện tập & thi thử', soon: true },
-    { to: '/my-results', label: 'Lịch sử kết quả', soon: true },
+    { to: '/my-tests', label: 'Luyện tập & thi thử' },
+    { to: '/my-results', label: 'Lịch sử kết quả' },
   ],
 };
