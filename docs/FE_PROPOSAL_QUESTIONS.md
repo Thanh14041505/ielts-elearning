@@ -1,4 +1,4 @@
-# Đề xuất API ngân hàng câu hỏi, đề thi, làm bài và chấm bài (FE → BE)
+# Đề xuất API ngân hàng câu hỏi, đề thi, làm bài, chấm bài và thống kê (FE → BE)
 
 > Người viết: FE (Đức). Trạng thái: **đề xuất**, chờ Thanh xác nhận hoặc sửa.
 > FE đang chạy bằng dữ liệu giả có đúng hình dạng dưới đây (`frontend/src/api/mock/questionsMock.js`, `assessmentsMock.js`, `attemptsMock.js`, `gradingMock.js`).
@@ -214,3 +214,38 @@ Ghi chú:
 
 12. Dùng `attemptId + assessmentQuestionId` hay `answerId` cho API chấm?
 13. Học viên làm nhiều lượt: kết quả lớp lấy lượt **cao nhất** (FE đang làm) hay lượt **mới nhất**?
+
+# Phần 6 — Thống kê (PROGRESS-03, API_CONTRACT mục 8)
+
+`GET /analytics/overview?courseId=&classId=` — Admin / Manager (toàn hệ thống). Cả hai tham số tùy chọn, dùng để lọc phạm vi. Mọi số liệu tính từ dữ liệu thật (PRD AI-02), nên làm bằng SQL `GROUP BY` thay vì tải hết về Node.
+
+```json
+{
+  "data": {
+    "generatedAt": "2026-10-31T14:41:05Z",
+    "scope": { "courseId": null, "classId": null },
+    "totals": { "courses": 3, "classes": 5, "activeClasses": 4, "students": 42, "publishedAssessments": 9, "submittedAttempts": 120, "pendingGrading": 7 },
+    "learning": { "averageCompletion": 63.5, "completedStudents": 8, "notStartedStudents": 5 },
+    "scores": {
+      "averagePercent": 68.2, "gradedAttempts": 113,
+      "bySkill": [{ "skill": "listening", "answers": 540, "averagePercent": 71.4 }, { "skill": "reading", "answers": 0, "averagePercent": null }],
+      "distribution": [{ "label": "Dưới 50%", "count": 12 }, { "label": "50–64%", "count": 30 }, { "label": "65–79%", "count": 45 }, { "label": "80–100%", "count": 26 }]
+    },
+    "activity": [{ "date": "2026-10-18", "submitted": 4 }],
+    "classes": [{ "classId": 1, "code": "CA01", "name": "Demo Reading", "courseTitle": "…", "status": "active", "studentCount": 10, "averageCompletion": 55, "assessments": 2, "submittedAttempts": 18, "averageScorePercent": 70.1, "pendingGrading": 1 }],
+    "assessments": [{ "assessmentId": 3, "title": "…", "assessmentType": "mock_test", "classId": 1, "className": "Demo Reading", "studentCount": 10, "studentsSubmitted": 8, "submittedAttempts": 9, "averageScorePercent": 72, "pendingGrading": 1, "closesAt": null }]
+  }
+}
+```
+
+Cách FE đang tính (để BE làm giống, file `frontend/src/api/mock/analyticsMock.js`):
+- `students`: học viên **khác nhau** có ghi danh `active` trong các lớp thuộc phạm vi. `averageCompletion`: trung bình % hoàn thành bài học (lấy % cao nhất nếu một học viên học nhiều lớp).
+- Chỉ tính đề đã công bố (không tính `draft`) và đề **gắn với lớp**; đề luyện tập công khai không thuộc lớp nào nên không vào thống kê theo khóa/lớp.
+- Điểm một lượt = `total_score / max_score × 100`; lượt còn chờ chấm (`total_score` null) **không** tính vào điểm trung bình và phân bố.
+- `bySkill`: Σ `final_score` / Σ `points` của các câu **đã có điểm**, nhóm theo kỹ năng của phần (section). Câu tự luận chưa chấm bị bỏ qua.
+- `activity`: số lượt nộp theo ngày trong 14 ngày gần nhất (giờ địa phương), ngày không có lượt vẫn trả `0`.
+
+## Câu hỏi cần Thanh chốt (thống kê)
+
+14. Giáo viên có được xem thống kê của các lớp mình phụ trách không (PRD 4.2 có nhắc)? FE hiện chỉ mở cho Admin/Manager; nếu cho phép thì BE lọc theo phân công, FE chỉ cần thêm menu.
+15. Ngày trong `activity` tính theo múi giờ nào? FE đề xuất `Asia/Ho_Chi_Minh`.

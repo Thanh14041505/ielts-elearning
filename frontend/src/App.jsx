@@ -5,7 +5,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import HomePage from './pages/HomePage';
 import ProfilePage from './pages/ProfilePage';
-import { ForbiddenPage, NotFoundPage, PlaceholderPage } from './pages/MiscPages';
+import { ForbiddenPage, NotFoundPage } from './pages/MiscPages';
 import UsersPage from './pages/admin/UsersPage';
 import CoursesPage from './pages/courses/CoursesPage';
 import CourseDetailPage from './pages/courses/CourseDetailPage';
@@ -18,6 +18,7 @@ import QuestionFormPage from './pages/questions/QuestionFormPage';
 import QuestionImportPage from './pages/questions/QuestionImportPage';
 import AssessmentsPage from './pages/assessments/AssessmentsPage';
 import AssessmentBuilderPage from './pages/assessments/AssessmentBuilderPage';
+import AnalyticsPage from './pages/analytics/AnalyticsPage';
 import MyTestsPage from './pages/student/MyTestsPage';
 import MyResultsPage from './pages/student/MyResultsPage';
 import AttemptPage from './pages/attempts/AttemptPage';
@@ -77,7 +78,7 @@ export default function App() {
             <Route path="assessments/new" element={<AssessmentBuilderPage />} />
           </Route>
           <Route element={<RequireAuth roles={['admin', 'manager']} />}>
-            <Route path="analytics" element={<PlaceholderPage title="Thống kê" note="Cần API GET /analytics/overview (mục 8)." />} />
+            <Route path="analytics" element={<AnalyticsPage />} />
           </Route>
         </Route>
       </Route>

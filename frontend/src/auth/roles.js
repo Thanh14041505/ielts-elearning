@@ -16,7 +16,7 @@ export const MENU = {
     { to: '/questions', label: 'Ngân hàng câu hỏi' },
     { to: '/assessments', label: 'Đề thi / bài tập' },
     { to: '/grading', label: 'Chấm bài' },
-    { to: '/analytics', label: 'Thống kê', soon: true },
+    { to: '/analytics', label: 'Thống kê' },
   ],
   manager: [
     { to: '/', label: 'Tổng quan', end: true },
@@ -25,7 +25,7 @@ export const MENU = {
     { to: '/questions', label: 'Ngân hàng câu hỏi' },
     { to: '/assessments', label: 'Đề thi / bài tập' },
     { to: '/grading', label: 'Theo dõi chấm bài' },
-    { to: '/analytics', label: 'Thống kê', soon: true },
+    { to: '/analytics', label: 'Thống kê' },
   ],
   teacher: [
     { to: '/', label: 'Tổng quan', end: true },

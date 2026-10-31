@@ -11,6 +11,7 @@ import { questionsMock } from './mock/questionsMock';
 import { assessmentsMock } from './mock/assessmentsMock';
 import { attemptsMock } from './mock/attemptsMock';
 import { gradingMock } from './mock/gradingMock';
+import { analyticsMock } from './mock/analyticsMock';
 
 const data = (p) => p.then((json) => json?.data ?? null);
 
@@ -127,4 +128,13 @@ const realGradingApi = {
 
 export const gradingApi = USE_MOCK_GRADING ? gradingMock : realGradingApi;
 
-// TODO (chờ backend): files (upload bài nói), discussions, analytics.
+// ----- Thống kê (Admin/Manager) -----
+export const USE_MOCK_ANALYTICS = import.meta.env.VITE_USE_MOCK_ANALYTICS !== 'false';
+
+const realAnalyticsApi = {
+  overview: (query) => data(api.get('/analytics/overview', query)), // { courseId?, classId? } — hình dạng xem analyticsMock.js
+};
+
+export const analyticsApi = USE_MOCK_ANALYTICS ? analyticsMock : realAnalyticsApi;
+
+// TODO (chờ backend): files (upload bài nói), discussions.

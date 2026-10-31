@@ -25,6 +25,7 @@ npm run dev                     # http://localhost:5173
 | `VITE_USE_MOCK_ASSESSMENTS` | Tương tự cho đề thi `/assessments` |
 | `VITE_USE_MOCK_ATTEMPTS` | Tương tự cho làm bài / kết quả |
 | `VITE_USE_MOCK_GRADING` | Tương tự cho chấm bài |
+| `VITE_USE_MOCK_ANALYTICS` | Tương tự cho trang Thống kê (`/analytics/overview`) |
 
 ## Cấu trúc
 
@@ -64,21 +65,21 @@ src/
 | Quản lý người dùng (lọc, tạo, khóa/mở) | `/users` | Admin | ✅ |
 | Khóa học: danh sách, tạo/sửa, chi tiết | `/courses`, `/courses/:id` | Tất cả (ghi: Admin) | ✅ |
 | Bài học: tạo/sửa, nội dung, tài nguyên link | `/lessons/:id` | Admin, GV (ghi) · HV (xem) | ✅ |
-| Lớp học: danh sách, tạo/sửa, phân công GV, ghi danh/rút, tiến độ cả lớp | `/classes`, `/classes/:id` | Admin (ghi), Manager/GV (xem) | ✅ |
+| Lớp học: danh sách, tạo/sửa, phân công GV, ghi danh/rút, tiến độ cả lớp, đề đã giao + nút giao đề cho lớp | `/classes`, `/classes/:id` | Admin (ghi), Manager/GV (xem) | ✅ |
 | Lớp của tôi + đánh dấu học xong bài | `/classes/:id`, `/lessons/:id?classId=` | Học viên | ✅ |
 | Tiến độ học tập | `/my-progress` | Học viên | ✅ |
 | Ngân hàng câu hỏi: danh sách, lọc, tạo/sửa 7 dạng, xem trước phía học viên, lưu trữ; **nhập câu trắc nghiệm từ CSV** (`/questions/import`, có file mẫu, báo lỗi theo dòng, tùy chọn tạo đề luyện tập) | `/questions`, `/questions/new`, `/questions/:id` | Admin, GV (soạn) · Manager (xem) | 🟡 Chạy bằng **dữ liệu giả**, chờ API `/questions` |
 | Đề thi / bài tập: danh sách, soạn đề theo phần, chọn câu thủ công/tự động, công bố + đóng băng, xem như học viên | `/assessments`, `/assessments/new`, `/assessments/:id` | Admin, GV (soạn) · Manager (xem) | 🟡 Chạy bằng **dữ liệu giả**, chờ API `/assessments` |
 | Chấm bài Writing/Speaking: hàng đợi theo lớp phụ trách, chấm theo rubric từng tiêu chí, nhận xét từng câu + nhận xét chung, hoàn tất → học viên thấy điểm; kết quả cả lớp theo đề | `/grading`, `/grading/:attemptId`, `/assessments/:id/results` | GV, Admin (chấm) · Manager (theo dõi) | 🟡 Chạy bằng **dữ liệu giả**, chờ API grading |
 | Luyện tập & thi thử: danh sách đề được giao, làm bài (đồng hồ theo giờ server, tự lưu từng câu, đánh dấu, tự nộp khi hết giờ), kết quả theo chính sách công bố, lịch sử | `/my-tests`, `/attempts/:id`, `/attempts/:id/result`, `/my-results` | Học viên | 🟡 Chạy bằng **dữ liệu giả**, chờ API attempts |
-| Thống kê | `/analytics` | Admin, Manager | ⏳ Placeholder: chờ API `/analytics/overview` |
+| Thống kê: lọc theo khóa/lớp; số học viên, lớp, % hoàn thành bài học, lượt nộp, điểm TB, bài chờ chấm; điểm theo kỹ năng, phân bố điểm, lượt nộp 14 ngày; bảng theo lớp và theo đề | `/analytics` | Admin, Manager | 🟡 Khóa/lớp/tiến độ lấy **API thật**; đề/lượt/điểm lấy **dữ liệu giả**, chờ `GET /analytics/overview` |
 | Upload tệp tài nguyên / bài nộp | — | — | ⏳ Chờ `POST /files` |
 
 Đã kiểm thử end-to-end trên trình duyệt với backend thật (MySQL 8): Admin tạo người dùng, khóa học, lớp, phân công GV, ghi danh; GV tạo bài học và tài nguyên; HV học bài, đánh dấu hoàn thành, xem tiến độ 100%; Admin thấy tiến độ lớp; đăng xuất; đăng ký; F5 vẫn giữ phiên; GV vào `/users` bị chặn.
 
 ## Dữ liệu giả (mock) cho module backend chưa xong
 
-- `src/api/mock/questionsMock.js`, `assessmentsMock.js`, `attemptsMock.js`, `gradingMock.js` trả dữ liệu đúng hình dạng API đề xuất (`{ data, pagination }`, lỗi `ApiError` 422 theo field), lưu trong localStorage của trình duyệt.
+- `src/api/mock/questionsMock.js`, `assessmentsMock.js`, `attemptsMock.js`, `gradingMock.js`, `analyticsMock.js` trả dữ liệu đúng hình dạng API đề xuất (`{ data, pagination }`, lỗi `ApiError` 422 theo field), lưu trong localStorage của trình duyệt.
 - Page chỉ gọi `questionsApi` trong `services.js`; `services.js` tự chọn mock hay API thật theo `VITE_USE_MOCK_QUESTIONS`. Nhờ vậy khi đổi sang API thật, page không phải sửa.
 - Muốn xóa dữ liệu giả: DevTools → Application → Local Storage → xóa khóa `mock.questions.v1`, `mock.assessments.v1`, `mock.attempts.v1`.
 - **Dữ liệu giả nằm trong trình duyệt**: Admin tạo đề và học viên làm bài phải dùng **cùng một trình duyệt** (đăng xuất rồi đăng nhập tài khoản khác). Cửa sổ ẩn danh hay trình duyệt khác sẽ không thấy đề đã tạo.
