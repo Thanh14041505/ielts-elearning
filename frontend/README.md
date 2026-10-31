@@ -24,6 +24,7 @@ npm run dev                     # http://localhost:5173
 | `VITE_USE_MOCK_QUESTIONS` | `true` (mặc định) = ngân hàng câu hỏi dùng dữ liệu giả; `false` = gọi API thật `/questions` |
 | `VITE_USE_MOCK_ASSESSMENTS` | Tương tự cho đề thi `/assessments` |
 | `VITE_USE_MOCK_ATTEMPTS` | Tương tự cho làm bài / kết quả |
+| `VITE_USE_MOCK_GRADING` | Tương tự cho chấm bài |
 
 ## Cấu trúc
 
@@ -68,7 +69,7 @@ src/
 | Tiến độ học tập | `/my-progress` | Học viên | ✅ |
 | Ngân hàng câu hỏi: danh sách, lọc, tạo/sửa 7 dạng, xem trước phía học viên, lưu trữ; **nhập câu trắc nghiệm từ CSV** (`/questions/import`, có file mẫu, báo lỗi theo dòng, tùy chọn tạo đề luyện tập) | `/questions`, `/questions/new`, `/questions/:id` | Admin, GV (soạn) · Manager (xem) | 🟡 Chạy bằng **dữ liệu giả**, chờ API `/questions` |
 | Đề thi / bài tập: danh sách, soạn đề theo phần, chọn câu thủ công/tự động, công bố + đóng băng, xem như học viên | `/assessments`, `/assessments/new`, `/assessments/:id` | Admin, GV (soạn) · Manager (xem) | 🟡 Chạy bằng **dữ liệu giả**, chờ API `/assessments` |
-| Chấm bài | `/grading` | GV | ⏳ Placeholder: chờ API `/grading/queue` |
+| Chấm bài Writing/Speaking: hàng đợi theo lớp phụ trách, chấm theo rubric từng tiêu chí, nhận xét từng câu + nhận xét chung, hoàn tất → học viên thấy điểm; kết quả cả lớp theo đề | `/grading`, `/grading/:attemptId`, `/assessments/:id/results` | GV, Admin (chấm) · Manager (theo dõi) | 🟡 Chạy bằng **dữ liệu giả**, chờ API grading |
 | Luyện tập & thi thử: danh sách đề được giao, làm bài (đồng hồ theo giờ server, tự lưu từng câu, đánh dấu, tự nộp khi hết giờ), kết quả theo chính sách công bố, lịch sử | `/my-tests`, `/attempts/:id`, `/attempts/:id/result`, `/my-results` | Học viên | 🟡 Chạy bằng **dữ liệu giả**, chờ API attempts |
 | Thống kê | `/analytics` | Admin, Manager | ⏳ Placeholder: chờ API `/analytics/overview` |
 | Upload tệp tài nguyên / bài nộp | — | — | ⏳ Chờ `POST /files` |
@@ -77,7 +78,7 @@ src/
 
 ## Dữ liệu giả (mock) cho module backend chưa xong
 
-- `src/api/mock/questionsMock.js`, `assessmentsMock.js`, `attemptsMock.js` trả dữ liệu đúng hình dạng API đề xuất (`{ data, pagination }`, lỗi `ApiError` 422 theo field), lưu trong localStorage của trình duyệt.
+- `src/api/mock/questionsMock.js`, `assessmentsMock.js`, `attemptsMock.js`, `gradingMock.js` trả dữ liệu đúng hình dạng API đề xuất (`{ data, pagination }`, lỗi `ApiError` 422 theo field), lưu trong localStorage của trình duyệt.
 - Page chỉ gọi `questionsApi` trong `services.js`; `services.js` tự chọn mock hay API thật theo `VITE_USE_MOCK_QUESTIONS`. Nhờ vậy khi đổi sang API thật, page không phải sửa.
 - Muốn xóa dữ liệu giả: DevTools → Application → Local Storage → xóa khóa `mock.questions.v1`, `mock.assessments.v1`, `mock.attempts.v1`.
 - **Dữ liệu giả nằm trong trình duyệt**: Admin tạo đề và học viên làm bài phải dùng **cùng một trình duyệt** (đăng xuất rồi đăng nhập tài khoản khác). Cửa sổ ẩn danh hay trình duyệt khác sẽ không thấy đề đã tạo.

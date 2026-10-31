@@ -22,6 +22,9 @@ import MyTestsPage from './pages/student/MyTestsPage';
 import MyResultsPage from './pages/student/MyResultsPage';
 import AttemptPage from './pages/attempts/AttemptPage';
 import AttemptResultPage from './pages/attempts/AttemptResultPage';
+import GradingQueuePage from './pages/grading/GradingQueuePage';
+import GradingPage from './pages/grading/GradingPage';
+import AssessmentResultsPage from './pages/grading/AssessmentResultsPage';
 
 /**
  * Bản đồ route. `roles` ở RequireAuth chỉ để UX (ẩn trang không liên quan);
@@ -64,14 +67,14 @@ export default function App() {
             <Route path="questions/:questionId" element={<QuestionFormPage />} />
             <Route path="assessments" element={<AssessmentsPage />} />
             <Route path="assessments/:assessmentId" element={<AssessmentBuilderPage />} />
+            <Route path="assessments/:assessmentId/results" element={<AssessmentResultsPage />} />
+            <Route path="grading" element={<GradingQueuePage />} />
+            <Route path="grading/:attemptId" element={<GradingPage />} />
           </Route>
           <Route element={<RequireAuth roles={['admin', 'teacher']} />}>
             <Route path="questions/new" element={<QuestionFormPage />} />
             <Route path="questions/import" element={<QuestionImportPage />} />
             <Route path="assessments/new" element={<AssessmentBuilderPage />} />
-          </Route>
-          <Route element={<RequireAuth roles={['teacher']} />}>
-            <Route path="grading" element={<PlaceholderPage title="Chấm bài" note="Cần API /grading/queue và /answers/:id/grade (mục 6)." />} />
           </Route>
           <Route element={<RequireAuth roles={['admin', 'manager']} />}>
             <Route path="analytics" element={<PlaceholderPage title="Thống kê" note="Cần API GET /analytics/overview (mục 8)." />} />

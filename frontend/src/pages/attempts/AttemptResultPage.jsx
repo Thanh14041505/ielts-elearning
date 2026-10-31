@@ -51,7 +51,7 @@ export default function AttemptResultPage() {
               <div className="score">
                 <span className="score-big">{d.totalScore}</span><span className="muted"> / {d.maxScore} điểm</span>
                 <ProgressBar percent={d.maxScore ? Math.round((d.totalScore / d.maxScore) * 100) : 0} />
-                <small className="muted">Điểm thô theo số câu đúng — chưa quy đổi band IELTS (PRD GRADE-06).</small>
+                <small className="muted">Điểm thô = tổng điểm các câu (máy chấm + giáo viên chấm) — chưa quy đổi band IELTS (PRD GRADE-06).</small>
               </div>
             )}
             {d.overallFeedback && <p className="prewrap"><strong>Nhận xét chung:</strong> {d.overallFeedback}</p>}

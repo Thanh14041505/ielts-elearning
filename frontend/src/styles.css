@@ -237,3 +237,9 @@ a.btn:hover { text-decoration: none; }
 /* Nhập câu hỏi */
 tr.import-error td { background: #fff6f7; }
 tr.import-warning td { background: #fffbf2; }
+
+/* Chấm bài */
+.grading-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.grading-panel { background: #f8f9fb; border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; position: sticky; top: 16px; }
+.essay-box.tall { max-height: 520px; min-height: 160px; line-height: 1.7; font-size: .98rem; }
+@media (max-width: 1000px) { .grading-layout { grid-template-columns: 1fr; } .grading-panel { position: static; } }

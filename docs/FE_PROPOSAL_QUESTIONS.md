@@ -1,8 +1,8 @@
-# Đề xuất API ngân hàng câu hỏi, đề thi và làm bài (FE → BE)
+# Đề xuất API ngân hàng câu hỏi, đề thi, làm bài và chấm bài (FE → BE)
 
 > Người viết: FE (Đức). Trạng thái: **đề xuất**, chờ Thanh xác nhận hoặc sửa.
-> FE đang chạy bằng dữ liệu giả có đúng hình dạng dưới đây (`frontend/src/api/mock/questionsMock.js`, `assessmentsMock.js`, `attemptsMock.js`).
-> Khi API thật xong: đặt `VITE_USE_MOCK_QUESTIONS` / `VITE_USE_MOCK_ASSESSMENTS` / `VITE_USE_MOCK_ATTEMPTS` = `false` trong `frontend/.env`. Nếu Thanh đổi tên field hay route, ghi vào đây để FE sửa `src/api/services.js`.
+> FE đang chạy bằng dữ liệu giả có đúng hình dạng dưới đây (`frontend/src/api/mock/questionsMock.js`, `assessmentsMock.js`, `attemptsMock.js`, `gradingMock.js`).
+> Khi API thật xong: đặt `VITE_USE_MOCK_QUESTIONS` / `_ASSESSMENTS` / `_ATTEMPTS` / `_GRADING` = `false` trong `frontend/.env`. Nếu Thanh đổi tên field hay route, ghi vào đây để FE sửa `src/api/services.js`.
 
 Mọi field đều bám theo bảng `questions` trong `sql/02_schema.sql`, viết theo camelCase giống các DTO hiện có:
 `content_json` → `content`, `answer_key_json` → `answerKey`, `rubric_json` → `rubric`, `skill_id` → `skill` (mã chữ).
@@ -189,3 +189,28 @@ Khác với API_CONTRACT (đang ghi multipart XLSX): đề xuất nhận JSON đ
 
 10. Nhận JSON như trên hay nhận file xlsx/csv multipart?
 11. Chủ đề trong file không có trong bảng `topics` (vd "Grammar - Tenses"): để trống (FE đang làm) hay cho Admin tạo topic mới khi nhập?
+
+
+---
+
+# Phần 5 — Giáo viên chấm Writing/Speaking (GRADE-02, 03, 05)
+
+Quyền: **Admin** và **giáo viên được phân công lớp** của đề được chấm; **Manager chỉ xem** (theo dõi); đề luyện tập công khai chỉ Admin. Mọi lần chấm lưu `graded_by`, `graded_at`.
+
+| Method | Path | Ghi chú |
+|---|---|---|
+| GET | `/grading/queue` | Query `status=pending\|completed`, `assessmentId`. Mỗi dòng = một lượt đã nộp có câu tự luận: `{ attemptId, assessmentId, title, classId, className, student: { id, fullName }, attemptNo, submittedAt, gradingStatus, manualCount, gradedCount, objectiveScore, totalScore, maxScore }`. Sắp theo `submittedAt` tăng dần. |
+| GET | `/grading/attempts/:attemptId` | Như trên + `overallFeedback`, `canGrade`, `sections[].questions[]` gồm `content`, `answer`, `answerKey`, `rubric` (snapshot), `manual`, `isCorrect`, `autoScore`, `manualScore`, `finalScore`, `rubricScores`, `feedback`, `gradingStatus`, `gradedBy`, `gradedAt`. |
+| PATCH | `/attempts/:attemptId/answers/:assessmentQuestionId/grade` | Body `{ "rubricScores": [{ "name": "Task Response", "score": 7 }], "score": 6.5, "feedback": "…" }`. `0 ≤ score ≤ points`, mỗi tiêu chí `0 ≤ score ≤ maxScore` → sai trả `422` (field `score`, `rubricScores.<i>`). Ghi `manual_score`, `final_score`, `rubric_scores_json`, `feedback`, `graded_by/at`, `grading_status = graded`. Nếu lượt đã `completed` thì tính lại điểm tổng. |
+| POST | `/grading/attempts/:attemptId/finish` | Body `{ "overallFeedback": "…", "complete": true }`. `complete=true` khi còn câu chưa chấm → `409`. Hoàn tất: `teacher_score = Σ final_score câu tự luận`, `total_score = objective + teacher`, `grading_status = completed`, `status = graded`. |
+| GET | `/assessments/:assessmentId/results` | Kết quả cả lớp: `{ assessment, rows: [mỗi học viên: lượt điểm cao nhất + số lượt], stats: { submitted, pendingGrading, average } }`. Admin / Manager / giáo viên lớp đó. |
+
+Ghi chú:
+- API_CONTRACT đang ghi `PATCH /answers/:answerId/grade`. FE đề xuất dùng `attemptId + assessmentQuestionId` vì FE chưa có `answer_id` (câu bỏ trống có thể chưa có dòng `attempt_answers`). Nếu giữ `answerId` thì DTO ở `GET /grading/attempts/:id` cần trả `answerId` cho từng câu.
+- Điểm gợi ý từ rubric ở FE = (tổng điểm tiêu chí / tổng tối đa) × điểm câu, giáo viên sửa được. **Không** tự quy đổi band IELTS (GRADE-06).
+- Đính kèm tệp nhận xét (GRADE-02) chờ API `POST /files`.
+
+## Câu hỏi cần Thanh chốt (chấm bài)
+
+12. Dùng `attemptId + assessmentQuestionId` hay `answerId` cho API chấm?
+13. Học viên làm nhiều lượt: kết quả lớp lấy lượt **cao nhất** (FE đang làm) hay lượt **mới nhất**?

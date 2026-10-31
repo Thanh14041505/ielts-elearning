@@ -10,6 +10,7 @@ import { api } from './client';
 import { questionsMock } from './mock/questionsMock';
 import { assessmentsMock } from './mock/assessmentsMock';
 import { attemptsMock } from './mock/attemptsMock';
+import { gradingMock } from './mock/gradingMock';
 
 const data = (p) => p.then((json) => json?.data ?? null);
 
@@ -112,4 +113,18 @@ const realAttemptsApi = {
 
 export const attemptsApi = USE_MOCK_ATTEMPTS ? attemptsMock : realAttemptsApi;
 
-// TODO (chờ backend): grading, files, discussions, analytics.
+// ----- Chấm bài (giáo viên) -----
+export const USE_MOCK_GRADING = import.meta.env.VITE_USE_MOCK_GRADING !== 'false';
+
+const realGradingApi = {
+  queue: (query) => data(api.get('/grading/queue', query)), // { status: pending|completed, assessmentId }
+  get: (attemptId) => data(api.get(`/grading/attempts/${attemptId}`)),
+  gradeAnswer: (attemptId, assessmentQuestionId, payload) =>
+    data(api.patch(`/attempts/${attemptId}/answers/${assessmentQuestionId}/grade`, payload)), // { rubricScores, score, feedback }
+  finish: (attemptId, payload) => data(api.post(`/grading/attempts/${attemptId}/finish`, payload)), // { overallFeedback, complete }
+  assessmentResults: (assessmentId) => data(api.get(`/assessments/${assessmentId}/results`)),
+};
+
+export const gradingApi = USE_MOCK_GRADING ? gradingMock : realGradingApi;
+
+// TODO (chờ backend): files (upload bài nói), discussions, analytics.

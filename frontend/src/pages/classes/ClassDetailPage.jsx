@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { classesApi, meApi, usersApi } from '../../api/services';
+import { assessmentsApi, classesApi, meApi, usersApi } from '../../api/services';
 import { useAuth } from '../../auth/AuthContext';
 import { useAsync } from '../../components/useAsync';
 import { formatDate } from '../../components/format';
 import { Alert, Button, Card, EmptyState, Field, PageHeader, ProgressBar, Spinner, StatusBadge } from '../../components/ui';
 import { ClassForm } from './ClassesPage';
+import { ASSESSMENT_TYPES } from '../assessments/assessmentOptions';
 
 export default function ClassDetailPage() {
   const { classId } = useParams();
@@ -41,6 +42,7 @@ export default function ClassDetailPage() {
         <>
           {isAdmin && <TeachersCard cls={c} onChange={cls.reload} />}
           <EnrollmentsCard classId={classId} canEdit={isAdmin} onChange={cls.reload} />
+          <ClassAssessmentsCard classId={classId} canCreate={isAdmin || user.role === 'teacher'} />
           <ClassProgressCard classId={classId} />
         </>
       )}
@@ -199,6 +201,38 @@ function ClassProgressCard({ classId }) {
                   <td>{s.completedLessons}/{s.totalLessons}</td>
                   <td><ProgressBar percent={s.percent} /> <small>{s.percent}%</small></td>
                   <td>{formatDate(s.lastActivityAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Đề thi / bài tập đã giao cho lớp. Nút "Giao đề" mở trang soạn đề với lớp này được chọn sẵn. */
+function ClassAssessmentsCard({ classId, canCreate }) {
+  const list = useAsync(() => assessmentsApi.list({ classId, pageSize: 100 }), [classId]);
+  return (
+    <Card title="Đề đã giao cho lớp này"
+      actions={canCreate && <Link className="btn btn-primary" to={`/assessments/new?classId=${classId}`}>+ Giao đề cho lớp</Link>}>
+      <Alert error={list.error} />
+      {list.loading ? <Spinner /> : !list.data?.data.length ? (
+        <EmptyState>Chưa có đề nào. Đề chỉ hiện với học viên sau khi <strong>Công bố</strong>.</EmptyState>
+      ) : (
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Tên đề</th><th>Loại</th><th>Câu hỏi</th><th>Mở – đóng</th><th>Trạng thái</th><th /></tr></thead>
+            <tbody>
+              {list.data.data.map((a) => (
+                <tr key={a.id}>
+                  <td><Link to={`/assessments/${a.id}`}>{a.title}</Link></td>
+                  <td>{ASSESSMENT_TYPES[a.assessmentType]}</td>
+                  <td>{a.questionCount} câu · {a.totalPoints} điểm</td>
+                  <td className="small">{a.opensAt ? formatDate(a.opensAt) : '—'}<br />{a.closesAt ? formatDate(a.closesAt) : '—'}</td>
+                  <td><StatusBadge status={a.status} /></td>
+                  <td className="right">{a.status !== 'draft' && <Link to={`/assessments/${a.id}/results`}>Kết quả</Link>}</td>
                 </tr>
               ))}
             </tbody>

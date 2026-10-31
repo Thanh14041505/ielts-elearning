@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { assessmentsApi, classesApi } from '../../api/services';
 import { useAuth } from '../../auth/AuthContext';
 import { useAsync } from '../../components/useAsync';
@@ -13,8 +13,8 @@ import { QuestionPicker } from './QuestionPicker';
 let keySeq = 0;
 const newKey = () => `k${++keySeq}`; // khóa tạm cho React với phần/câu chưa lưu (chưa có id)
 
-const blankAssessment = () => ({
-  title: '', assessmentType: 'practice', classId: '', isPublicPractice: false, description: '', instructions: '',
+const blankAssessment = (classId = '') => ({
+  title: '', assessmentType: 'practice', classId, isPublicPractice: false, description: '', instructions: '',
   timeLimitMinutes: '', opensAt: '', closesAt: '', maxAttempts: 1, releasePolicy: 'after_grading',
   randomizeQuestions: false, shuffleOptions: false, status: 'draft',
   sections: [{ _key: newKey(), skill: 'reading', title: 'Reading', instructions: '', timeLimitMinutes: '', questions: [] }],
@@ -55,13 +55,14 @@ export default function AssessmentBuilderPage() {
   const { assessmentId } = useParams();
   const isNew = !assessmentId;
   const navigate = useNavigate();
+  const [params] = useSearchParams(); // ?classId=… khi bấm "Giao đề cho lớp" từ trang lớp
   const { user } = useAuth();
   const canEdit = user.role === 'admin' || user.role === 'teacher'; // Manager: chỉ xem
 
   const existing = useAsync(() => (isNew ? Promise.resolve(null) : assessmentsApi.get(assessmentId)), [assessmentId]);
   const classes = useAsync(() => classesApi.list({ pageSize: 100 }), []);
 
-  const [a, setA] = useState(isNew ? blankAssessment() : null);
+  const [a, setA] = useState(isNew ? blankAssessment(params.get('classId') || '') : null);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -153,6 +154,7 @@ export default function AssessmentBuilderPage() {
         subtitle={<><Link to="/assessments">← Đề thi / bài tập</Link>{!isNew && <> · <StatusBadge status={a.status} />{a.publishedAt && ` · công bố ${formatDate(a.publishedAt)}`}</>}</>}
         actions={(
           <>
+            {!isNew && a.status !== 'draft' && <Button variant="ghost" onClick={() => navigate(`/assessments/${a.id}/results`)}>Kết quả lớp</Button>}
             <Button variant="ghost" onClick={() => setPreview((v) => !v)}>{preview ? 'Về trình soạn' : 'Xem như học viên'}</Button>
             {canEdit && !isNew && a.status !== 'archived' && (
               <Button variant="ghost" onClick={() => run(() => assessmentsApi.archive(a.id), 'Đã lưu trữ.')}>Lưu trữ</Button>

@@ -18,6 +18,7 @@ const GRACE_MS = 5000; // system_settings: attempt.autosave_grace_seconds = 5
 
 let actor = null; // người đang đăng nhập — AuthContext gán qua setMockActor (backend thật đọc từ token)
 export const setMockActor = (user) => { actor = user; };
+export const getMockActor = () => actor;
 
 function load() {
   try {
@@ -279,4 +280,5 @@ export const attemptsMock = {
 };
 
 // Dùng cho màn chấm bài của giáo viên (bước sau) — export dữ liệu nội bộ cho mock khác.
-export const __attemptsDb = { all: () => db, save };
+// Dùng chung cho gradingMock (màn chấm bài của giáo viên): đọc/ghi cùng dữ liệu lượt làm bài.
+export const __attemptsDb = { all: () => db, save, finalizeExpired };
