@@ -2,6 +2,7 @@
 const request = require('supertest');
 const bcrypt = require('bcryptjs');
 const os = require('node:os');
+const fsSync = require('node:fs');
 const path = require('node:path');
 
 const { loadConfig } = require('../../src/config/env');
@@ -9,6 +10,7 @@ const { createLogger } = require('../../src/utils/logger');
 const { createApp } = require('../../src/app');
 const { buildControllers } = require('../../src/container');
 const { createMemoryRepos } = require('./memoryRepos');
+const { createLocalStorage } = require('../../src/modules/files/localStorage');
 
 const TEST_PASSWORD = 'Sup3r-secret-pass';
 
@@ -37,6 +39,7 @@ function buildRealRepos(config) {
     enrollmentRepo: make('enrollmentRepository', 'createEnrollmentRepository'),
     lessonRepo: make('lessonRepository', 'createLessonRepository'),
     progressRepo: make('progressRepository', 'createProgressRepository'),
+    fileRepo: make('fileRepository', 'createFileRepository'),
   };
   // Xóa sạch dữ liệu nghiệp vụ giữa các test, giữ lại bảng tham chiếu (roles, skills...).
   async function reset() {
@@ -66,7 +69,8 @@ function buildTestApp({ dbOk = true, env = {}, clock, real = false } = {}) {
     LOG_LEVEL: 'silent',
     JWT_ACCESS_SECRET: 'test-secret-test-secret-test-secret-123456',
     BCRYPT_ROUNDS: '4', // cost thấp để test nhanh; production dùng mặc định 12
-    UPLOAD_DIR: path.join(os.tmpdir(), 'ielts-test-uploads'),
+    // Mỗi app test có thư mục lưu tệp riêng, tránh các test ảnh hưởng lẫn nhau.
+    UPLOAD_DIR: fsSync.mkdtempSync(path.join(os.tmpdir(), 'ielts-uploads-')),
     AUTH_RATE_LIMIT_MAX: '1000',
     ...env,
   });
@@ -80,9 +84,11 @@ function buildTestApp({ dbOk = true, env = {}, clock, real = false } = {}) {
     // Pool giả: chỉ cần query() cho health check.
     pool = { query: async () => { if (!dbOk) throw new Error('connect ECONNREFUSED 10.0.0.5:3306 secret-host'); return [[{ 1: 1 }]]; } };
   }
-  const controllers = buildControllers({ config, logger, repos, pool, now: clock, version: 'test' });
-  const app = createApp({ config, logger, controllers });
-  return { app, state, repos, config, reset, audits };
+  const storage = createLocalStorage({ rootDir: config.upload.dir });
+  fsSync.mkdirSync(storage.tmpDir, { recursive: true });
+  const controllers = buildControllers({ config, logger, repos, pool, now: clock, version: 'test', storage });
+  const app = createApp({ config, logger, controllers, storage });
+  return { app, state, repos, config, reset, audits, storage };
 }
 
 // Tạo user trực tiếp qua repo (bỏ qua API) để dựng sẵn Admin/Teacher cho test phân quyền.

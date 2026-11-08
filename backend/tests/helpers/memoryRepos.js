@@ -9,8 +9,8 @@ const { errors } = require('../../src/utils/errors');
 function createMemoryRepos() {
   const state = {
     users: [], tokens: [], loginEvents: [], audits: [],
-    courses: [], classes: [], classTeachers: [], enrollments: [], lessons: [], resources: [], progress: [],
-    seq: { user: 0, token: 0, course: 0, class: 0, enrollment: 0, lesson: 0, resource: 0 },
+    courses: [], classes: [], classTeachers: [], enrollments: [], lessons: [], resources: [], progress: [], files: [],
+    seq: { user: 0, token: 0, course: 0, class: 0, enrollment: 0, lesson: 0, resource: 0, file: 0 },
   };
 
   const userRepo = {
@@ -163,6 +163,31 @@ function createMemoryRepos() {
     },
   };
 
+  const withFile = (r) => {
+    const f = r.fileId ? state.files.find((x) => x.fileId === r.fileId) : null;
+    return { ...r, file: f ? { id: f.fileId, originalName: f.originalName, mimeType: f.mimeType, sizeBytes: f.sizeBytes } : null };
+  };
+  const fileRepo = {
+    async create(f) {
+      const row = { fileId: ++state.seq.file, storageDriver: 'local', status: 'ready', createdAt: new Date(), ...f };
+      state.files.push(row); return { ...row };
+    },
+    async findById(id) { return clone(state.files.find((f) => f.fileId === id)); },
+    async list({ uploaderId, purpose, page, pageSize }) {
+      const rows = state.files.filter((f) => f.status === 'ready' && (uploaderId === null || f.uploadedBy === uploaderId) && (!purpose || f.purpose === purpose)).sort((a, b) => b.fileId - a.fileId);
+      return { rows: rows.slice((page - 1) * pageSize, page * pageSize).map(clone), total: rows.length };
+    },
+    async setAccessLevel(id, level) { state.files.find((f) => f.fileId === id).accessLevel = level; },
+    async markDeleted(id) { state.files.find((f) => f.fileId === id).status = 'deleted'; },
+    async referenceCount(id) { return state.resources.filter((r) => r.fileId === id).length; },
+    async lessonContexts(id) {
+      return state.resources.filter((r) => r.fileId === id).map((r) => {
+        const l = state.lessons.find((x) => x.lessonId === r.lessonId);
+        return { lessonId: l.lessonId, courseId: l.courseId, lessonStatus: l.status };
+      });
+    },
+  };
+
   const lessonRepo = {
     async nextPosition(courseId) { return Math.max(0, ...state.lessons.filter((l) => l.courseId === courseId).map((l) => l.position)) + 1; },
     async create(l) {
@@ -176,10 +201,11 @@ function createMemoryRepos() {
         .sort((a, b) => a.position - b.position || a.lessonId - b.lessonId).map(clone);
     },
     async update(id, fields) { Object.assign(find(state.lessons, (l) => l.lessonId === id), fields); return clone(find(state.lessons, (l) => l.lessonId === id)); },
-    async addResource({ lessonId, resourceType, title, externalUrl, position }) {
-      const r = { resourceId: ++state.seq.resource, lessonId, resourceType, title, externalUrl, position }; state.resources.push(r); return { ...r };
+    async addResource({ lessonId, resourceType, title, externalUrl, fileId, position }) {
+      const r = { resourceId: ++state.seq.resource, lessonId, resourceType, title, externalUrl: externalUrl ?? null, fileId: fileId ?? null, position };
+      state.resources.push(r); return withFile(r);
     },
-    async listResources(lessonId) { return state.resources.filter((r) => r.lessonId === lessonId).map(clone); },
+    async listResources(lessonId) { return state.resources.filter((r) => r.lessonId === lessonId).map(withFile); },
     async nextResourcePosition(lessonId) { return state.resources.filter((r) => r.lessonId === lessonId).length + 1; },
     async deleteResource(lessonId, resourceId) {
       const i = state.resources.findIndex((r) => r.lessonId === lessonId && r.resourceId === resourceId);
@@ -225,7 +251,7 @@ function createMemoryRepos() {
     },
   };
 
-  return { state, repos: { userRepo, refreshTokenRepo, loginEventRepo, auditRepo, courseRepo, classRepo, enrollmentRepo, lessonRepo, progressRepo } };
+  return { state, repos: { userRepo, refreshTokenRepo, loginEventRepo, auditRepo, courseRepo, classRepo, enrollmentRepo, lessonRepo, progressRepo, fileRepo } };
 }
 
 const clone = (o) => (o ? { ...o } : null);

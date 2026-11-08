@@ -16,4 +16,15 @@ function createAuthLimiter({ rateLimitMax, rateLimitWindowMinutes }) {
   });
 }
 
-module.exports = { createAuthLimiter };
+// Giới hạn số lần tải tệp lên (theo IP) để tránh làm đầy đĩa.
+function createUploadLimiter({ rateLimitMax }) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: rateLimitMax,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (req, res, next) => next(errors.rateLimited()),
+  });
+}
+
+module.exports = { createAuthLimiter, createUploadLimiter };

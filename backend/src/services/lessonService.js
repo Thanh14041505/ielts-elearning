@@ -1,8 +1,9 @@
 'use strict';
 const { errors } = require('../utils/errors');
 const { toPublicLesson, toPublicResource } = require('../utils/dto');
+const { FILE_TYPES, RESOURCE_KIND } = require('../utils/fileTypes');
 
-function createLessonService({ courseRepo, lessonRepo, auditRepo, access }) {
+function createLessonService({ courseRepo, lessonRepo, fileRepo, auditRepo, access }) {
   const isStudent = (actor) => actor.role === 'student';
 
   async function loadCourse(courseId) {
@@ -58,11 +59,30 @@ function createLessonService({ courseRepo, lessonRepo, auditRepo, access }) {
     async addResource(actor, lessonId, input, requestId) {
       const lesson = await loadLesson(lessonId);
       await access.assertCanManageCourseContent(actor, lesson.courseId);
+      let file = null;
+      if (input.fileId !== undefined) {
+        file = await fileRepo.findById(input.fileId);
+        if (!file || file.status !== 'ready') {
+          throw errors.validation([{ in: 'body', field: 'fileId', message: 'File does not exist.' }]);
+        }
+        // Chỉ được gắn tệp CỦA MÌNH (Admin gắn được mọi tệp). Nếu không, giáo viên có thể gắn tệp nộp bài của học viên
+        // (hoặc tệp của giáo viên khác) vào bài học rồi tự làm lộ nó cho cả lớp.
+        if (actor.role !== 'admin' && file.uploadedBy !== actor.userId) throw errors.forbidden('You can only attach files you uploaded.');
+        if (file.purpose !== 'lesson_resource') {
+          throw errors.validation([{ in: 'body', field: 'fileId', message: 'Only files uploaded with purpose "lesson_resource" can be attached to a lesson.' }]);
+        }
+        if (RESOURCE_KIND[input.type] !== FILE_TYPES[file.extension]?.kind) {
+          throw errors.validation([{ in: 'body', field: 'type', message: `Resource type "${input.type}" does not match the file (${file.extension}).` }]);
+        }
+      }
       const resource = await lessonRepo.addResource({
-        lessonId, resourceType: input.type, title: input.title, externalUrl: input.externalUrl,
+        lessonId, resourceType: input.type, title: input.title, externalUrl: input.externalUrl, fileId: input.fileId,
         position: await lessonRepo.nextResourcePosition(lessonId),
       });
-      await audit(actor, 'lesson.add_resource', lessonId, { resourceId: resource.resourceId, type: input.type }, requestId);
+      // Tệp gắn vào bài học thì thành viên lớp được phép xem: nâng từ 'private' lên 'class'
+      // (quyền thực tế vẫn do fileService kiểm tra theo khóa học/ghi danh/bài đã publish).
+      if (file && file.accessLevel === 'private') await fileRepo.setAccessLevel(file.fileId, 'class');
+      await audit(actor, 'lesson.add_resource', lessonId, { resourceId: resource.resourceId, type: input.type, fileId: input.fileId ?? null }, requestId);
       return toPublicResource(resource);
     },
 

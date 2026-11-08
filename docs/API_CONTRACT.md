@@ -2,7 +2,7 @@
 
 Đây là contract khởi đầu để frontend và backend làm song song. Khi Claude triển khai, phải cập nhật tên route/field thực tế tại đây và sinh/duy trì Swagger/OpenAPI tương ứng.
 
-## 0. Trạng thái triển khai (cập nhật sau M3)
+## 0. Trạng thái triển khai (cập nhật sau file service)
 
 | Nhóm | Trạng thái |
 |---|---|
@@ -11,7 +11,9 @@
 | `/users/*` (list, create, get, patch, patch status) | ✅ Đã triển khai |
 | `/courses`, `/classes` (CRUD, phân công giáo viên, ghi danh) — mục 3 | ✅ Đã triển khai (M3) |
 | `/courses/:courseId/lessons`, `/lessons/*`, tiến độ, `/me/progress`, `/classes/:classId/progress` — mục 4 và 8 | ✅ Đã triển khai (M3), **trừ** tài nguyên là tệp tải lên (chỉ có link ngoài) |
-| Mục 5 (câu hỏi, đề), 6 (attempt, chấm), 7 (files, thảo luận) | ⏳ **Chưa triển khai** — chỉ là định hướng, FE chưa gọi được |
+| `/files/*` (upload, metadata, download, URL có chữ ký, xóa, danh sách) — mục 7 | ✅ Đã triển khai |
+| Tài nguyên bài học là tệp (`fileId` trong `POST /lessons/:lessonId/resources`) | ✅ Đã triển khai |
+| Mục 5 (câu hỏi, đề), 6 (attempt, chấm), thảo luận | ⏳ **Chưa triển khai** — chỉ là định hướng, FE chưa gọi được. Đã có schema DB, bộ validate 3 dạng câu hỏi và dữ liệu demo (xem `QUESTION_BANK_DESIGN.md`), **chưa có endpoint** |
 | `GET /analytics/overview` | ⏳ Chưa triển khai |
 
 Nguồn sự thật cho endpoint đã chạy: Swagger UI `/api/v1/docs` hoặc `/api/v1/openapi.json`.
@@ -46,6 +48,26 @@ Nguồn sự thật cho endpoint đã chạy: Swagger UI `/api/v1/docs` hoặc `
 - **Tiến độ:** `PUT /lessons/:lessonId/progress` nhận `status` ∈ `in_progress|completed`; `completed` là trạng thái dính;
   nếu học viên ghi danh nhiều lớp của cùng khóa học thì **bắt buộc** gửi `classId` (thiếu => 422).
 - **Tài nguyên bài học:** hiện chỉ nhận `externalUrl` http/https; tệp tải lên sẽ có cùng file service (`POST /files`).
+
+### Quyết định File service
+
+- **Upload:** `POST /files`, `multipart/form-data`, field `file` (đúng 1 tệp) + field text `purpose` ∈ `lesson_resource|listening_audio|feedback|import|submission`.
+  Gửi kèm header `Authorization`; KHÔNG tự đặt `Content-Type` (để trình duyệt thêm boundary). Tên tiếng Việt được giữ nguyên.
+- **Ai tải gì:** `lesson_resource`, `listening_audio`, `feedback`, `import`: chỉ Admin/Teacher. `submission`: chỉ Student. Manager không tải lên.
+  `listening_audio` chỉ mp3/wav; `import` chỉ xlsx.
+- **Kiểm tra nội dung thật:** đổi đuôi `.exe` thành `.pdf` bị chặn. Loại hỗ trợ: pdf, doc, docx, ppt, pptx, xls, xlsx, mp3, wav, mp4, webm.
+- **Mã lỗi mới:** `413 FILE_TOO_LARGE`, `415 FILE_TYPE_NOT_ALLOWED`, `409 FILE_IN_USE` (xóa tệp đang được dùng).
+- **Response không có đường dẫn lưu trữ.** Chỉ có `{ id, originalName, mimeType, extension, sizeBytes, purpose, accessLevel, uploadedBy, createdAt }`.
+- **`accessLevel`:** `private` (mặc định: chủ tệp, Admin, Manager), `class` (thêm những ai xem được khóa học chứa bài học đang gắn tệp; tự đặt khi gắn tệp vào bài học), `public`.
+- **Tải/phát tệp, hai cách:**
+  1. `GET /files/:fileId/download` với header Bearer: dùng với fetch/axios rồi tạo blob.
+  2. **Khuyến nghị cho `<audio>`, `<video>`, `<a href>`**: gọi `POST /files/:fileId/access-url` (có Bearer) để nhận `{ url, expiresInSeconds }`,
+     ghép `url` vào origin của API rồi gán thẳng vào thẻ media. URL này sống ngắn (mặc định 5 phút), hỗ trợ tua (HTTP Range), và quyền được kiểm tra lại mỗi lần dùng.
+     **Đừng lưu URL này lâu dài; hết hạn thì xin lại.**
+- Audio/video phát `inline`, tài liệu luôn `attachment`. `?download=1` ép tải xuống.
+- **Gắn tệp vào bài học:** `POST /lessons/:lessonId/resources` với `{ type, title, fileId }` (thay cho `externalUrl`). Chỉ gắn được tệp của chính mình
+  (Admin: mọi tệp), tệp phải có `purpose = lesson_resource`, và loại tệp phải khớp `type`. Resource trả về có `fileId` và `file` (xem Swagger).
+- **Chưa có:** quét virus, hạn mức dung lượng theo người dùng, đổi `accessLevel` qua API, tệp nộp bài gắn vào attempt (làm cùng module attempt).
 
 - Rate limit `/auth/register|login|refresh`: mặc định 20 request / 15 phút / IP, vượt thì `429 RATE_LIMITED`.
 

@@ -97,7 +97,13 @@ const safeUrl = z.string().trim().max(2000).refine((v) => {
 }, 'URL phải bắt đầu bằng http:// hoặc https://');
 const resourceCreate = {
   params: idParam('lessonId'),
-  body: z.object({ type: z.enum(['video', 'audio', 'document', 'link']), title: text(200).min(1), externalUrl: safeUrl }).strict(),
+  // Đúng một nguồn: externalUrl (link ngoài) HOẶC fileId (tệp đã tải lên qua POST /files). Loại 'link' chỉ nhận URL.
+  body: z.object({
+    type: z.enum(['video', 'audio', 'document', 'link']), title: text(200).min(1),
+    externalUrl: safeUrl.optional(), fileId: z.number().int().positive().optional(),
+  }).strict()
+    .refine((b) => (b.externalUrl === undefined) !== (b.fileId === undefined), { message: 'Provide exactly one of externalUrl or fileId', path: ['externalUrl'] })
+    .refine((b) => b.type !== 'link' || b.fileId === undefined, { message: 'A "link" resource cannot use fileId', path: ['fileId'] }),
 };
 const resourceDelete = { params: z.object({ lessonId: z.coerce.number().int().positive(), resourceId: z.coerce.number().int().positive() }) };
 

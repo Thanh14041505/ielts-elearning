@@ -55,6 +55,7 @@ Không có mật khẩu mặc định nào trong code hoặc SQL.
 | `npm run smoke` | Smoke test end-to-end trên **server đang chạy** (26 bước: tạo dữ liệu, học, phép thử phân quyền). Cần `ADMIN_EMAIL`/`ADMIN_PASSWORD` trong `.env` |
 | `npm run check` | Kiểm tra cú pháp mọi file `.js` (chưa có ESLint) |
 | `npm run seed:admin` | Tạo Admin đầu tiên |
+| `npm run seed:demo-questions` | Nạp ngân hàng câu hỏi demo từ `demo-data/question_bank_demo.json` (thêm `-- --dry-run` để chỉ kiểm tra, `-- --audio-dir <thư mục>` để kèm file audio). Xem `demo-data/README.md` |
 
 Tạo database test: `sed 's/ielts_elearning/ielts_elearning_test/g' sql/0{1,2,3}_*.sql | mysql -u root -p`, rồi chạy
 `DB_NAME=ielts_elearning_test npm run test:integration`.
@@ -70,7 +71,8 @@ src/
   repositories/  toàn bộ SQL (parameterized), ánh xạ snake_case -> camelCase
   middleware/    requestId, logger, authenticate, authorize, validate, rate limit, errorHandler
   validators/    schema Zod cho body/params/query
-  utils/         errors, logger (che dữ liệu nhạy cảm), tokens, pagination, userDto
+  modules/       files/localStorage.js (adapter lưu tệp), questionBank/ (schema theo dạng câu hỏi, serializer, import demo)
+  utils/         errors, logger (che dữ liệu nhạy cảm), tokens, fileTypes, fileUrlToken, pagination, userDto
   docs/openapi.js  đặc tả OpenAPI (Swagger UI)
   container.js   nối repository -> service -> controller (composition root)
   app.js         dựng Express app (test dùng được, không cần DB)
@@ -96,6 +98,13 @@ Luồng một request: `route -> validate -> authenticate -> authorize -> contro
 - **Tiến độ** upsert bằng một câu SQL nguyên tử: `completed` là trạng thái dính, `started_at`/`completed_at` chỉ ghi lần đầu.
 - **Course vs Class:** chỉ Admin sửa khóa học/lớp; giáo viên chỉ quản lý *nội dung* (bài học, tài nguyên) của khóa học mà mình dạy ít nhất một lớp. Manager chỉ xem.
 - **Chưa làm tự ghi danh** (học viên tự tham gia lớp): PRD không mô tả rõ nên ghi danh do Admin thực hiện.
+- **File service:** tên lưu trên đĩa do hệ thống sinh (`files/YYYY/MM/<uuid>.<ext>`), tên client chỉ để hiển thị; `storage_key` được kiểm tra không thoát khỏi thư mục gốc.
+  Loại tệp kiểm tra bằng **nội dung thật** (thư viện `file-type`, ghim `^21` để còn chạy được Node 20), không tin đuôi hay Content-Type client.
+  `multer` ghi tệp xuống thư mục tạm (không giữ trong RAM) và mọi nhánh lỗi đều dọn tệp tạm; xác thực + vai trò + giới hạn tốc độ chạy TRƯỚC khi nhận byte đầu tiên.
+  Thẻ `<audio>` không gửi được header Authorization nên có **URL có chữ ký sống ngắn** (khóa ký dẫn xuất riêng, kiểm tra lại quyền mỗi lần dùng).
+  Lưu trữ nằm sau lớp `localStorage.js` (newKey/moveIn/remove/serve) để sau này thay bằng object storage mà không đụng logic nghiệp vụ.
+- **Ngân hàng câu hỏi (nền):** JSON bên trong dùng camelCase; `content_json` chỉ chứa phần học viên được thấy, đáp án chỉ nằm trong `answer_key_json`; mọi schema `.strict()`.
+  Mọi API trả câu hỏi cho học viên PHẢI đi qua `toStudentQuestion` (danh sách trắng field).
 - **Health check** (`GET /api/v1/health`): chạy `SELECT 1` (timeout 3 giây) và kiểm tra thư mục upload ghi được; 200 nếu cả hai ổn, 503 nếu không. Không trả chi tiết lỗi.
 
 ## Trạng thái triển khai
@@ -109,9 +118,12 @@ Luồng một request: `route -> validate -> authenticate -> authorize -> contro
 | Courses, classes, giáo viên được phân công, ghi danh (kiểm tra sĩ số an toàn khi đồng thời) | ✅ Xong (M3) |
 | Bài học, tài nguyên (link ngoài), tiến độ học, `/me/progress`, tiến độ cả lớp | ✅ Xong (M3) |
 | Test "Teacher lớp A không truy cập được lớp B" | ✅ Có (`tests/learning.test.js`, chạy cả trên repository giả lập và MySQL thật) |
-| Tài nguyên bài học là **tệp tải lên** | ⏳ Chờ file service (hiện chỉ link http/https) |
-| File service, ngân hàng câu hỏi, đề thi/snapshot, attempt, chấm điểm | ⏳ Chưa làm |
+| File service: upload (kiểm tra nội dung thật), tải, Range, URL có chữ ký, xóa, danh sách | ✅ Xong |
+| Tài nguyên bài học là tệp tải lên | ✅ Xong (cùng file service) |
+| Ngân hàng câu hỏi: schema DB + validate 3 dạng (multiple_choice, true_false_not_given, fill_blank) + serializer chống lộ đáp án + import demo | ✅ Xong phần nền, **chưa có endpoint CRUD** |
+| Ngân hàng câu hỏi: 4 dạng còn lại (matching, short_answer, essay, file_submission) | ⏳ Chưa có schema (cần chốt cấu trúc đáp án, xem `docs/QUESTION_BANK_DESIGN.md`) |
 | Thống kê, thảo luận, import/export XLSX | ⏳ Chưa làm |
+| API ngân hàng câu hỏi, đề thi/snapshot, attempt, chấm điểm | ⏳ Chưa làm |
 | Frontend scaffold | ⏳ Chưa làm |
 
 Chưa có endpoint "giả": những gì chưa làm thì chưa có route và chưa nằm trong OpenAPI.
@@ -119,5 +131,7 @@ Chưa có endpoint "giả": những gì chưa làm thì chưa có route và chư
 ## Lưu ý đã biết
 
 - `registration.enabled` trong `system_settings` mới được seed, **backend chưa đọc** nó; đăng ký công khai luôn bật.
+- **Chưa quét virus/macro** trong tệp tải lên (chỉ kiểm tra loại tệp bằng nội dung). Chưa có hạn mức dung lượng theo người dùng, chỉ có giới hạn mỗi tệp + rate limit theo IP.
+- Tệp lưu trên đĩa cục bộ: nhớ sao lưu `UPLOAD_DIR` cùng với database; không commit thư mục này (đã có trong `.gitignore`).
 - Chưa có ESLint; `npm run check` chỉ bắt lỗi cú pháp.
 - Rate limit đếm trong bộ nhớ tiến trình (đủ cho một instance); nhiều instance cần store dùng chung (vd Redis).

@@ -35,6 +35,13 @@ nên các cải tiến được **gộp có chọn lọc** thay vì thay hẳn. 
 | Chủ đề phân cấp `topics.parent_topic_id`, trả lời lồng `parent_reply_id` | Chưa có yêu cầu trong PRD; tránh làm phức tạp sớm |
 | `CREATE TABLE IF NOT EXISTS` | Chạy lại trên schema cũ sẽ bỏ qua bảng và giữ cấu trúc lỗi thời mà không báo. Hướng dẫn: dùng database trống (`DROP DATABASE` rồi chạy lại 01→03) |
 
+## File `04_seed_demo_question_bank.sql` của ChatGPT
+
+**Không dùng được trên schema hiện tại và không có trong repo.** File này sinh ra theo schema của ChatGPT: ghi vào các cột
+`questions.prompt`, `question_groups.stimulus_text`, `question_groups.media_file_id`... mà schema hiện tại không có, và nội dung SQL bị mã hóa hex nên khó đọc/kiểm tra.
+Thay vào đó dùng **JSON làm nguồn** và `npm run seed:demo-questions` (kiểm tra dữ liệu theo schema từng dạng câu hỏi rồi mới ghi, chạy lại không trùng).
+Cột mới để hỗ trợ import: `questions.external_id`, `questions.group_position`, `question_groups.external_id` (đều có UNIQUE/index tương ứng).
+
 ## Còn để ngỏ (quyết định sau)
 - `import_jobs`: bản ChatGPT có `status` chi tiết hơn (`queued/processing/completed_with_errors/failed`), `rows_failed`, `started_at/finished_at`. Sẽ đối chiếu lại khi làm import/export.
 - `audit_logs`: bản ChatGPT có `before_json/after_json` và `ip_address`; bản hiện tại dùng `details_json`. Có thể bổ sung `ip_address` khi cần.

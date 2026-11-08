@@ -151,7 +151,7 @@ Object.assign(spec.components.schemas, {
   Course: { type: 'object', properties: { id: I, code: T, title: T, description: { ...T, nullable: true }, levelLabel: { ...T, nullable: true }, status: { type: 'string', enum: ['draft', 'published', 'archived'] }, publishedAt: { ...T, nullable: true }, createdAt: T, updatedAt: T } },
   Class: { type: 'object', description: '`activeStudentCount` KHÔNG có với học viên; `teachers` chỉ có ở chi tiết.', properties: { id: I, courseId: I, courseTitle: T, code: T, name: T, description: { ...T, nullable: true }, scheduleText: { ...T, nullable: true }, startDate: { ...D, nullable: true }, endDate: { ...D, nullable: true }, capacity: { ...I, nullable: true }, status: { type: 'string', enum: ['planned', 'active', 'completed', 'archived'] }, activeStudentCount: I, teachers: { type: 'array', items: { type: 'object', properties: { id: I, fullName: T } } } } },
   Enrollment: { type: 'object', properties: { id: I, classId: I, status: { type: 'string', enum: ['active', 'withdrawn', 'completed'] }, enrolledAt: T, completedAt: { ...T, nullable: true }, student: { type: 'object', properties: { id: I, fullName: T, email: T } } } },
-  Resource: { type: 'object', properties: { id: I, lessonId: I, type: { type: 'string', enum: ['video', 'audio', 'document', 'link'] }, title: T, externalUrl: T, position: I } },
+  Resource: { type: 'object', description: 'Link ngoài (`externalUrl`) HOẶC tệp (`fileId` + `file`). Muốn phát/tải tệp: POST /files/{fileId}/access-url.', properties: { id: I, lessonId: I, type: { type: 'string', enum: ['video', 'audio', 'document', 'link'] }, title: T, externalUrl: { ...T, nullable: true }, fileId: { ...I, nullable: true }, file: { type: 'object', nullable: true, properties: { id: I, originalName: T, mimeType: T, sizeBytes: I } }, position: I } },
   Lesson: { type: 'object', description: '`content` và `resources` chỉ có ở chi tiết bài học.', properties: { id: I, courseId: I, title: T, description: { ...T, nullable: true }, content: { ...T, nullable: true }, position: I, estimatedMinutes: { ...I, nullable: true }, status: { type: 'string', enum: ['draft', 'published', 'archived'] }, resources: { type: 'array', items: ref('Resource') } } },
   LessonProgress: { type: 'object', properties: { lessonId: I, classId: I, status: { type: 'string', enum: ['not_started', 'in_progress', 'completed'] }, lastPositionSeconds: I, startedAt: { ...T, nullable: true }, completedAt: { ...T, nullable: true } } },
   ProgressSummary: { type: 'object', properties: { enrollmentId: I, classId: I, className: T, courseId: I, courseTitle: T, totalLessons: I, completedLessons: I, percent: { type: 'number', example: 50 }, lastActivityAt: { ...T, nullable: true }, lessons: { type: 'array', description: 'Chỉ có ở /me/classes/{classId}/progress', items: { type: 'object', properties: { lessonId: I, title: T, position: I, status: T, lastPositionSeconds: I, completedAt: { ...T, nullable: true } } } } } },
@@ -198,9 +198,9 @@ Object.assign(spec.paths, {
   },
   '/lessons/{lessonId}/resources': {
     parameters: [lessonId],
-    post: { tags: ['Lessons'], summary: 'Thêm tài nguyên dạng link ngoài', security: authed,
-      description: 'Hiện CHỈ hỗ trợ URL http/https. Tài nguyên là tệp tải lên sẽ có khi hoàn thành file service.',
-      requestBody: body({ type: { type: 'string', enum: ['video', 'audio', 'document', 'link'] }, title: T, externalUrl: { ...T, example: 'https://youtu.be/abc' } }, ['type', 'title', 'externalUrl']), responses: { 201: one('Resource', 'Created'), ...E } },
+    post: { tags: ['Lessons'], summary: 'Thêm tài nguyên: link ngoài HOẶC tệp đã tải lên', security: authed,
+      description: 'Gửi ĐÚNG MỘT trong `externalUrl` (chỉ http/https) hoặc `fileId`. Với `fileId`: chỉ gắn được tệp CỦA MÌNH (Admin: mọi tệp), tệp phải có purpose `lesson_resource`, và loại tệp phải khớp `type` (video: mp4/webm, audio: mp3/wav, document: pdf/office). Gắn xong tệp tự chuyển `accessLevel` sang `class` để học viên đã ghi danh tải được. Loại `link` không dùng `fileId`.',
+      requestBody: body({ type: { type: 'string', enum: ['video', 'audio', 'document', 'link'] }, title: T, externalUrl: { ...T, example: 'https://youtu.be/abc' }, fileId: I }, ['type', 'title']), responses: { 201: one('Resource', 'Created'), ...E } },
   },
   '/lessons/{lessonId}/resources/{resourceId}': {
     parameters: [lessonId, idPath('resourceId')],
@@ -257,6 +257,51 @@ Object.assign(spec.paths, {
   '/me/classes/{classId}/progress': {
     parameters: [classId],
     get: { tags: ['Progress'], summary: 'Tiến độ từng bài trong một lớp của chính học viên (Student)', security: authed, responses: { 200: one('ProgressSummary'), ...E } },
+  },
+});
+
+// ============================== File service ==============================
+Object.assign(spec.components.schemas, {
+  File: { type: 'object', description: 'Không có đường dẫn lưu trữ nội bộ.', properties: { id: I, originalName: T, mimeType: T, extension: T, sizeBytes: I, purpose: { type: 'string', enum: ['lesson_resource', 'listening_audio', 'feedback', 'import', 'submission'] }, accessLevel: { type: 'string', enum: ['private', 'class', 'public'] }, uploadedBy: I, createdAt: T } },
+  FileAccessUrl: { type: 'object', properties: { url: { ...T, example: '/api/v1/files/12/content?token=eyJ...' }, expiresInSeconds: I, expiresAt: T } },
+});
+spec.tags.push({ name: 'Files' });
+const fileId = idPath('fileId');
+Object.assign(spec.paths, {
+  '/files': {
+    post: { tags: ['Files'], summary: 'Tải tệp lên (multipart/form-data)', security: authed,
+      description: [
+        'Field `file` (đúng 1 tệp) + field text `purpose`. Server kiểm tra đuôi tệp, kích thước, và **nội dung thật (magic bytes)**: đổi tên .exe thành .pdf bị từ chối (415).',
+        'Quyền theo mục đích: `lesson_resource`, `listening_audio`, `feedback`, `import` chỉ Admin/Teacher; `submission` chỉ Student. Manager không tải lên.',
+        'Loại tệp theo mục đích: `listening_audio` chỉ mp3/wav; `import` chỉ xlsx; còn lại theo danh sách cho phép (`ALLOWED_FILE_TYPES`).',
+        'Mặc định `accessLevel` = `private`. Tên tệp client chỉ dùng để hiển thị; tên lưu trên đĩa do hệ thống sinh.',
+      ].join(' '),
+      requestBody: { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['file', 'purpose'], properties: { file: { type: 'string', format: 'binary' }, purpose: { type: 'string', enum: ['lesson_resource', 'listening_audio', 'feedback', 'import', 'submission'] } } } } } },
+      responses: { 201: one('File', 'Created'), 413: errResp('FILE_TOO_LARGE'), 415: errResp('FILE_TYPE_NOT_ALLOWED (sai đuôi / nội dung không khớp đuôi)'), 429: errResp('Rate limited'), ...E } },
+    get: { tags: ['Files'], summary: 'Danh sách tệp của tôi (Admin: tất cả)', security: authed,
+      parameters: [...pageParams, { name: 'purpose', in: 'query', schema: T }], responses: { 200: many('File'), ...E } },
+  },
+  '/files/{fileId}': {
+    parameters: [fileId],
+    get: { tags: ['Files'], summary: 'Thông tin tệp (theo quyền truy cập tệp)', security: authed, responses: { 200: one('File'), ...E } },
+    delete: { tags: ['Files'], summary: 'Xóa tệp (chủ tệp hoặc Admin)', security: authed, description: 'Tệp đang được bài học/nhóm câu hỏi/bài nộp dùng thì 409 `FILE_IN_USE`.', responses: { 204: { description: 'No Content' }, 409: errResp('FILE_IN_USE'), ...E } },
+  },
+  '/files/{fileId}/download': {
+    parameters: [fileId],
+    get: { tags: ['Files'], summary: 'Tải nội dung tệp (cần header Bearer)', security: authed,
+      description: 'Dùng với fetch/axios (rồi tạo blob). Hỗ trợ HTTP Range. Audio/video phát `inline`, tài liệu luôn `attachment`; `?download=1` ép tải xuống. Với thẻ <audio>/<video>/<a> hãy dùng `access-url`.',
+      parameters: [{ name: 'download', in: 'query', schema: { type: 'string', enum: ['1'] } }], responses: { 200: { description: 'Nội dung tệp' }, 206: { description: 'Một phần (Range)' }, 416: { description: 'Range không hợp lệ' }, ...E } },
+  },
+  '/files/{fileId}/access-url': {
+    parameters: [fileId],
+    post: { tags: ['Files'], summary: 'Lấy URL có chữ ký, sống ngắn, để gán vào <audio>/<video>/<a>', security: authed,
+      description: 'Thẻ media của trình duyệt không gửi được header Authorization nên cần URL có token. Quyền được kiểm tra khi cấp VÀ khi dùng (khóa tài khoản / rút khỏi lớp thì URL đã cấp vô hiệu). FE ghép origin của API vào `url`.',
+      responses: { 200: one('FileAccessUrl'), ...E } },
+  },
+  '/files/{fileId}/content': {
+    parameters: [fileId],
+    get: { tags: ['Files'], summary: 'Phát nội dung bằng token trên URL (KHÔNG cần Bearer)', description: 'Dùng URL lấy từ `access-url`. Hỗ trợ Range để tua. Token sai/hết hạn: 401.',
+      parameters: [{ name: 'token', in: 'query', required: true, schema: T }], responses: { 200: { description: 'Nội dung tệp' }, 206: { description: 'Một phần (Range)' }, 401: errResp('Token không hợp lệ/hết hạn'), 403: errResp('Hết quyền'), 404: errResp('Không tìm thấy') } },
   },
 });
 

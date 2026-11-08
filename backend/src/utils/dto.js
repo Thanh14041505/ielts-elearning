@@ -22,9 +22,10 @@ const toPublicClass = (c, { canSeeCounts = true, teachers } = {}) => ({
   createdAt: iso(c.createdAt), updatedAt: iso(c.updatedAt),
 });
 
+// Tài nguyên là link (externalUrl) HOẶC tệp (file). Muốn tải/phát tệp: POST /files/:id/access-url (hoặc GET /files/:id/download).
 const toPublicResource = (r) => ({
   id: r.resourceId, lessonId: r.lessonId, type: r.resourceType, title: r.title,
-  externalUrl: r.externalUrl ?? null, position: r.position,
+  externalUrl: r.externalUrl ?? null, fileId: r.fileId ?? null, file: r.file ?? null, position: r.position,
 });
 
 // withContent=false cho danh sách (nhẹ, không kèm nội dung đầy đủ).

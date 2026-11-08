@@ -252,11 +252,13 @@ CREATE TABLE question_groups (
   passage_text   MEDIUMTEXT NULL,
   instructions   TEXT NULL,
   audio_file_id  BIGINT UNSIGNED NULL,          -- file nghe cho Listening
+  external_id    VARCHAR(120) NULL,             -- mã ổn định từ nguồn import (JSON/Excel) để import lại không tạo trùng
   status         ENUM('draft','published','archived') NOT NULL DEFAULT 'draft',
   created_by     BIGINT UNSIGNED NOT NULL,
   created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (group_id),
+  UNIQUE KEY uq_qgroups_external (external_id),
   KEY idx_qgroups_filter (skill_id, topic_id, status),
   CONSTRAINT fk_qgroups_skill   FOREIGN KEY (skill_id)      REFERENCES skills (skill_id),
   CONSTRAINT fk_qgroups_topic   FOREIGN KEY (topic_id)      REFERENCES topics (topic_id),
@@ -271,6 +273,8 @@ CREATE TABLE questions (
   skill_id         TINYINT UNSIGNED NOT NULL,
   topic_id         INT UNSIGNED NULL,
   group_id         BIGINT UNSIGNED NULL,
+  group_position   SMALLINT UNSIGNED NULL,      -- số thứ tự câu trong nhóm (câu 1..10 của một đoạn đọc)
+  external_id      VARCHAR(120) NULL,           -- mã ổn định từ nguồn import; NULL với câu tạo tay
   question_type    ENUM('multiple_choice','fill_blank','true_false_not_given','matching','short_answer','essay','file_submission') NOT NULL,
   difficulty       ENUM('easy','medium','hard') NOT NULL DEFAULT 'medium',
   content_json     JSON NOT NULL,
@@ -283,8 +287,9 @@ CREATE TABLE questions (
   created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (question_id),
+  UNIQUE KEY uq_questions_external (external_id),
   KEY idx_questions_filter (skill_id, topic_id, difficulty, question_type, status),
-  KEY idx_questions_group (group_id),
+  KEY idx_questions_group (group_id, group_position),
   CONSTRAINT fk_questions_skill   FOREIGN KEY (skill_id)   REFERENCES skills (skill_id),
   CONSTRAINT fk_questions_topic   FOREIGN KEY (topic_id)   REFERENCES topics (topic_id),
   CONSTRAINT fk_questions_group   FOREIGN KEY (group_id)   REFERENCES question_groups (group_id),

@@ -11,5 +11,6 @@ module.exports = (deps) => {
   router.use('/classes', require('./classRoutes')(deps));
   router.use('/lessons', require('./lessonRoutes')(deps));
   router.use('/me', require('./meRoutes')(deps));
+  router.use('/files', require('./fileRoutes')(deps));
   return router;
 };
