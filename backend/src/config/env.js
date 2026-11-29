@@ -48,6 +48,9 @@ const schema = z.object({
   UPLOAD_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(60),
   // Ngưỡng thời gian URL truy cập tệp có chữ ký (dùng cho thẻ <audio>/<video> không gửi được header Authorization).
   FILE_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+
+  // Làm bài: độ trễ mạng cho phép khi nhận autosave/nộp sát deadline (giây). Sau mức này lượt bị chốt và từ chối thay đổi.
+  ATTEMPT_AUTOSAVE_GRACE_SECONDS: z.coerce.number().int().min(0).max(60).default(5),
 });
 
 function loadConfig(env = process.env) {
@@ -103,6 +106,7 @@ function loadConfig(env = process.env) {
       rateLimitMax: e.UPLOAD_RATE_LIMIT_MAX,
       urlTtlSeconds: e.FILE_URL_TTL_SECONDS,
     }),
+    attempt: Object.freeze({ autosaveGraceSeconds: e.ATTEMPT_AUTOSAVE_GRACE_SECONDS }),
   });
 }
 

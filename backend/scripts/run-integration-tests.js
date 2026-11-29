@@ -20,6 +20,17 @@ const files = [
   ...fs.readdirSync(path.join(root, 'integration')).filter((f) => f.endsWith('.integration.js')).map((f) => path.join(root, 'integration', f)),
   path.join(root, 'learning.test.js'),
   path.join(root, 'files.test.js'),
+  path.join(root, 'questionBankApi.test.js'),
+  path.join(root, 'assessments.test.js'),
+  path.join(root, 'attempts.test.js'),
+  path.join(root, 'results.test.js'),
+  path.join(root, 'questionTypesM9a.test.js'),
+  path.join(root, 'essayGrading.test.js'),
+  path.join(root, 'speakingGrading.test.js'),
+  path.join(root, 'analytics.test.js'),
+  path.join(root, 'discussions.test.js'),
+  path.join(root, 'importExport.test.js'),
+  path.join(root, 'importExportUnit.test.js'),
 ];
 const result = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit', env: { ...process.env, RUN_DB_TESTS: '1', TEST_DB: '1' } });
 process.exit(result.status ?? 1);

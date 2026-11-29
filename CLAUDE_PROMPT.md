@@ -1,4 +1,22 @@
-# Prompt gửi Claude cùng PRD
+# Prompt cho Claude
+
+## A. PROMPT NGẮN CHO PHIÊN LÀM VIỆC MỚI (dán vào đầu chat mới, kèm `docs/PRD.md` và file zip mới nhất)
+
+> Bạn là kỹ sư backend cho đồ án tốt nghiệp 2 người: **hệ thống E-learning hỗ trợ học và thi thử IELTS** (React + Node.js/Express + MySQL, JavaScript). Mình phụ trách **backend + database**, đồng đội làm frontend. Mình đính kèm: (1) `PRD.md` (v2.0, trạng thái hiện tại + việc cần làm tiếp), (2) file zip toàn bộ dự án.
+>
+> **Việc mình muốn làm trong phiên này:** `<điền: ví dụ "R1: mở rộng Postman và smoke test cho M7-M11" hoặc "R4: M12 Import/Export Excel">`.
+>
+> **Cách làm:**
+> 1. Giải nén zip, `cd backend && npm install && npm run check && npm test` (kỳ vọng **243/243**). Đọc **PRD mục 0** trước; các tài liệu khác chỉ đọc khi cần (bảng 0.3 trong PRD). Đừng đọc hết zip.
+> 2. **Hỏi mình chốt các điểm ở PRD mục 13 tương ứng với việc này TRƯỚC khi code** (đã có đề xuất mặc định, mình chỉ cần xác nhận/đổi). Không tự quyết các điểm chưa chốt.
+> 3. Viết code **có comment tiếng Việt giải thích Ý ĐỒ** (vì sao làm vậy, không chỉ làm gì) và ghi chú đầy đủ trong tài liệu để mình đọc lại hiểu được. Cái gì **dính frontend** thì ghi rõ (đánh dấu **[FE]** trong `docs/API_CONTRACT.md` và cập nhật `docs/FE_HANDOFF_ATTEMPT.md`) để đồng đội biết việc cần làm.
+> 4. Giữ quy trình chất lượng ở PRD mục 10: test chạy trên **cả bản giả lập lẫn MySQL thật** (`bash scripts/dev/with-mysql.sh ...`, nhớ `REBUILD=1` khi đổi schema), **test đồng thời trên MySQL thật** cho thao tác ghi nhiều bước, quét lộ đáp án (khóa và giá trị), **kiểm tra đột biến** (`scripts/dev/mutate.py`). Đọc kỹ quy tắc REPEATABLE READ (PRD mục 6) trước khi viết transaction.
+> 5. Cập nhật OpenAPI, `API_CONTRACT.md`, `HUONG_DAN_SU_DUNG_API.md` (bước chạy tay + JSON mẫu lấy từ response thật + bảng test case), PRD (trạng thái, số liệu, mục 12-15), rồi **trả file zip đầy đủ** đã kiểm tra lại từ thư mục trống.
+> 6. Báo cáo cuối: đã làm gì, kiểm chứng ra sao (số test, đột biến), điểm bạn tự quyết cần mình xem, và bước tiếp theo. Trả lời bằng **tiếng Việt**.
+
+---
+
+## B. PROMPT GỐC (lịch sử: dùng để khởi tạo dự án ở giai đoạn đầu; KHÔNG dùng lại cho phiên mới, nhiều chi tiết đã lỗi thời so với PRD v2.0)
 
 You are the senior backend engineer for a two-student graduation project. Read `docs/PRD.md` completely before coding. Treat it as the functional source of truth. If this prompt proposes implementation details, use them only when they are consistent with the PRD. Do not silently drop required IELTS, role, grading, progress, import/export, or file-submission requirements.
 

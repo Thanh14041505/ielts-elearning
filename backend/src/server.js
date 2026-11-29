@@ -16,6 +16,13 @@ const { createEnrollmentRepository } = require('./repositories/enrollmentReposit
 const { createLessonRepository } = require('./repositories/lessonRepository');
 const { createProgressRepository } = require('./repositories/progressRepository');
 const { createFileRepository } = require('./repositories/fileRepository');
+const { createQuestionBankRepository } = require('./repositories/questionBankRepository');
+const { createAssessmentRepository } = require('./repositories/assessmentRepository');
+const { createAttemptRepository } = require('./repositories/attemptRepository');
+const { createGradingRepository } = require('./repositories/gradingRepository');
+const { createAnalyticsRepository } = require('./repositories/analyticsRepository');
+const { createDiscussionRepository } = require('./repositories/discussionRepository');
+const { createImportJobRepository } = require('./repositories/importJobRepository');
 const { createLocalStorage } = require('./modules/files/localStorage');
 const pkg = require('../package.json');
 
@@ -36,6 +43,13 @@ async function main() {
     lessonRepo: createLessonRepository(pool),
     progressRepo: createProgressRepository(pool),
     fileRepo: createFileRepository(pool),
+    qbRepo: createQuestionBankRepository(pool),
+    assessmentRepo: createAssessmentRepository(pool),
+    attemptRepo: createAttemptRepository(pool),
+    gradingRepo: createGradingRepository(pool),
+    analyticsRepo: createAnalyticsRepository(pool),
+    discussionRepo: createDiscussionRepository(pool),
+    importJobRepo: createImportJobRepository(pool),
   };
   // Lưu tệp cục bộ (adapter có thể thay bằng object storage sau này). Tạo thư mục tạm và dọn tệp tải dở từ lần chạy trước.
   const storage = createLocalStorage({ rootDir: config.upload.dir });

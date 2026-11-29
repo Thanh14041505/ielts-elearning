@@ -7,6 +7,7 @@ const { AppError, errors } = require('../utils/errors');
 const { FILE_TYPES, PURPOSE_RULES, sanitizeDisplayName } = require('../utils/fileTypes');
 const { buildPagination } = require('../utils/pagination');
 const { signFileUrlToken, verifyFileUrlToken } = require('../utils/fileUrlToken');
+const { resultReleaseState } = require('../modules/attempt/release');
 
 // file-type là ESM thuần, nạp động để dùng được từ CommonJS (Node 20+) và chỉ nạp một lần.
 let fileTypeModule;
@@ -23,7 +24,7 @@ const toPublicFile = (f) => ({
   // Cố ý KHÔNG có storageKey / đường dẫn / sha256: lộ cấu trúc lưu trữ nội bộ là không cần thiết.
 });
 
-function createFileService({ fileRepo, courseRepo, userRepo, auditRepo, access, storage, config, logger, now = () => new Date() }) {
+function createFileService({ fileRepo, courseRepo, userRepo, attemptRepo, gradingRepo, auditRepo, access, storage, config, logger, now = () => new Date() }) {
   const allowedExts = new Set(config.upload.allowedExtensions);
 
   async function discard(tmpPath) { if (tmpPath) await fs.unlink(tmpPath).catch(() => {}); }
@@ -42,11 +43,24 @@ function createFileService({ fileRepo, courseRepo, userRepo, auditRepo, access, 
    *  - access_level 'class': người có quyền xem khóa học chứa bài học đang gắn tệp (học viên cần bài đã publish + đã ghi danh,
    *    giáo viên cần dạy khóa học đó).
    *  - 'private' (mặc định): chỉ nhóm đầu tiên. Gắn tệp vào bài học tự nâng lên 'class' (xem lessonService).
-   * Mặc định TỪ CHỐI: các quan hệ khác (tệp nộp bài, audio của đề thi) sẽ được thêm cùng module attempt/assessment.
+   *  - Audio của đề thi (listening_audio): học viên có lượt làm của đề chứa nhóm dùng audio đó (M7).
+   *  - Tệp bài nộp (submission) và tệp nhận xét (feedback) gắn vào câu trả lời (M9c): giáo viên PHỤ TRÁCH LỚP của đề được tải cả hai loại;
+   *    học viên tải được tệp nhận xét của chính lượt mình CHỈ KHI kết quả đã được công bố (cùng chính sách release.js). Bài nộp của học viên
+   *    thì chính họ (người tải lên) luôn tải được; học viên khác không bao giờ.
+   * Mặc định TỪ CHỐI mọi quan hệ không có ở trên.
    */
   async function canAccess(actor, file) {
     if (actor.role === 'admin' || actor.role === 'manager' || file.uploadedBy === actor.userId) return true;
     if (file.accessLevel === 'public') return true;
+    // Audio của đề thi: học viên có lượt làm của một đề chứa nhóm dùng audio này (kể cả khi tệp để 'private').
+    // Chỉ áp dụng cho tệp mục đích listening_audio; quan hệ lấy từ SNAPSHOT của đề nên sửa nhóm gốc không làm đổi quyền của bài đã làm.
+    if (actor.role === 'student' && file.purpose === 'listening_audio' && await attemptRepo.studentHasAttemptWithAudio(actor.userId, file.fileId)) return true;
+    // Tệp bài nộp / nhận xét của một lượt làm bài (M9c). Giáo viên: theo lớp của đề (lọc ngay trong truy vấn). Học viên: tệp nhận xét chỉ khi đã công bố.
+    if (actor.role === 'teacher' && (file.purpose === 'submission' || file.purpose === 'feedback') && await gradingRepo.teacherCanViewAttemptFile(actor.userId, file.fileId)) return true;
+    if (actor.role === 'student' && file.purpose === 'feedback') {
+      const at = now();
+      for (const ctx of await attemptRepo.feedbackFileContexts(actor.userId, file.fileId)) if (resultReleaseState({ assessment: ctx.assessment, attempt: ctx.attempt, at }).released) return true;
+    }
     if (file.accessLevel !== 'class') return false;
     for (const ctx of await fileRepo.lessonContexts(file.fileId)) {
       if (actor.role === 'student' && ctx.lessonStatus !== 'published') continue;

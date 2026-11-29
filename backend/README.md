@@ -52,8 +52,11 @@ Không có mật khẩu mặc định nào trong code hoặc SQL.
 | `npm start` | Chạy production |
 | `npm test` | Unit/API test (không cần MySQL, dùng repository giả lập) |
 | `npm run test:integration` | Test trên MySQL **thật**: repository + chạy lại bộ test API học tập với DB thật. Cần `DB_*` trỏ tới **database test riêng** (script từ chối nếu `DB_NAME` không chứa chữ "test") |
-| `npm run smoke` | Smoke test end-to-end trên **server đang chạy** (26 bước: tạo dữ liệu, học, phép thử phân quyền). Cần `ADMIN_EMAIL`/`ADMIN_PASSWORD` trong `.env` |
+| `npm run smoke` | Smoke test end-to-end trên **server đang chạy** (57 kiểm tra: tạo dữ liệu, học, tệp, ngân hàng câu hỏi, phép thử phân quyền). Cần `ADMIN_EMAIL`/`ADMIN_PASSWORD` trong `.env` |
 | `npm run check` | Kiểm tra cú pháp mọi file `.js` (chưa có ESLint) |
+| `REBUILD=1 bash scripts/dev/with-mysql.sh npm run test:integration` | Bật MySQL trong CÙNG lệnh, dựng lại DB từ `sql/01..03` rồi chạy lệnh con (dùng cho mọi lệnh cần MySQL thật; `REBUILD=1` bắt buộc sau mỗi lần sửa schema, phải đặt TRƯỚC `bash`) |
+| `python3 scripts/dev/mutate.py "M9c:"` | **Kiểm tra đột biến**: cố ý phá từng kiểm soát rồi xem test có bắt không (`MODE=mem|db` để chọn nhóm; `--check` quét file còn dính đột biến sau khi bị ngắt giữa chừng). Xem đầu file để biết cách thêm đột biến |
+| `npm run attempts:finalize` | Quét và **chốt** các lượt làm bài đã quá hạn mà không ai chạm tới (đặt cron / Task Scheduler mỗi 1–5 phút). Không bắt buộc cho tính đúng đắn (lượt quá hạn cũng được chốt ngay khi có request chạm tới) nhưng giúp trạng thái/thống kê không bị treo ở `in_progress`. Chạy thừa hoặc song song vẫn an toàn |
 | `npm run seed:admin` | Tạo Admin đầu tiên |
 | `npm run seed:demo-questions` | Nạp ngân hàng câu hỏi demo từ `demo-data/question_bank_demo.json` (thêm `-- --dry-run` để chỉ kiểm tra, `-- --audio-dir <thư mục>` để kèm file audio). Xem `demo-data/README.md` |
 
@@ -71,7 +74,7 @@ src/
   repositories/  toàn bộ SQL (parameterized), ánh xạ snake_case -> camelCase
   middleware/    requestId, logger, authenticate, authorize, validate, rate limit, errorHandler
   validators/    schema Zod cho body/params/query
-  modules/       files/localStorage.js (adapter lưu tệp), questionBank/ (schema theo dạng câu hỏi, serializer, import demo)
+  modules/       files/localStorage.js (adapter lưu tệp), questionBank/ (schema theo dạng câu hỏi, serializer, import demo), importExport/ (safeXlsx: đọc xlsx chống zip bomb; questionExcel: cột + phân tích + lỗi theo dòng; importPlan: quyết định import; excelBuilders: tệp mẫu/xuất + chống chèn công thức)
   utils/         errors, logger (che dữ liệu nhạy cảm), tokens, fileTypes, fileUrlToken, pagination, userDto
   docs/openapi.js  đặc tả OpenAPI (Swagger UI)
   container.js   nối repository -> service -> controller (composition root)
@@ -103,8 +106,26 @@ Luồng một request: `route -> validate -> authenticate -> authorize -> contro
   `multer` ghi tệp xuống thư mục tạm (không giữ trong RAM) và mọi nhánh lỗi đều dọn tệp tạm; xác thực + vai trò + giới hạn tốc độ chạy TRƯỚC khi nhận byte đầu tiên.
   Thẻ `<audio>` không gửi được header Authorization nên có **URL có chữ ký sống ngắn** (khóa ký dẫn xuất riêng, kiểm tra lại quyền mỗi lần dùng).
   Lưu trữ nằm sau lớp `localStorage.js` (newKey/moveIn/remove/serve) để sau này thay bằng object storage mà không đụng logic nghiệp vụ.
+- **Ngân hàng câu hỏi (quyền):** Admin toàn quyền; Manager chỉ đọc (kể cả đáp án); Teacher tạo mới, thấy mục đã publish của mọi người và mục của chính mình, **chỉ sửa mục do mình tạo**; Học viên bị chặn hoàn toàn (dữ liệu chứa đáp án).
+  Phạm vi nhìn thấy được lọc ngay trong SQL. Không có DELETE: lưu trữ bằng `status: "archived"` để giữ lịch sử. `skillCode` và `type` của câu hỏi không đổi được; khi sửa `content`/`answerKey` thì bản gộp được kiểm tra lại.
+  Câu `listening`/`reading` mới dùng được 5 dạng chấm tự động, câu `writing` dùng `essay` và câu `speaking` dùng `file_submission` (giáo viên chấm); nhóm chỉ nhận câu cùng kỹ năng; audio chỉ cho nhóm listening và phải là tệp của chính mình (Admin: bất kỳ).
 - **Ngân hàng câu hỏi (nền):** JSON bên trong dùng camelCase; `content_json` chỉ chứa phần học viên được thấy, đáp án chỉ nằm trong `answer_key_json`; mọi schema `.strict()`.
   Mọi API trả câu hỏi cho học viên PHẢI đi qua `toStudentQuestion` (danh sách trắng field).
+- **Đề thi (quyền):** giáo viên chỉ tạo/sửa/publish đề cho lớp mình dạy; Manager chỉ đọc; học viên chỉ thấy **thông tin** đề đã publish của lớp mình (hoặc đề công khai), qua serializer riêng (`modules/assessment/serializers.js`), không có câu hỏi/đáp án. `availability` do server tính.
+- **Đề thi (snapshot):** publish chạy trong MỘT transaction: khóa độc quyền dòng đề + khóa chia sẻ câu hỏi nguồn, kiểm tra, rồi sao chép nội dung/đáp án/rubric/điểm/đoạn đọc vào `assessment_questions` bằng một câu `UPDATE ... JOIN`. Sửa cấu trúc đề nháp giữ khóa chia sẻ cùng dòng đề nên không chen vào giữa lúc publish. Đề đã publish chỉ đọc từ snapshot.
+  Có test đồng thời trên MySQL thật (publish song song với thêm câu, hai publish cùng lúc, publish song song với sửa câu gốc). Chi tiết: `docs/ASSESSMENT_DESIGN.md`.
+- **Làm bài (M7):** mọi mốc thời gian do server quyết định (`deadline = min(bắt đầu + thời lượng, closesAt)`); mỗi học viên tối đa một lượt `in_progress` mỗi đề (ràng buộc UNIQUE qua cột sinh `open_flag`, và `start` tuần tự hóa theo học viên bằng khóa dòng `users`);
+  autosave là UPSERT, nộp/chốt idempotent. Mọi thao tác ghi trên một lượt khóa dòng `assessment_attempts` (`FOR UPDATE`) và nhận quyết định nghiệp vụ dưới dạng hàm (`guard`/`decide`) chạy **trong transaction**, nên nộp và autosave song song luôn nhất quán.
+  Ân hạn `ATTEMPT_AUTOSAVE_GRACE_SECONDS` (mặc định 5s, đọc từ `.env`, **không** từ `system_settings`); hết hạn thì chốt `auto_submitted` với `submitted_at = deadline_at` (khi có request chạm tới hoặc bằng `npm run attempts:finalize`).
+  Thứ tự trộn dẫn xuất từ `shuffle_seed` của lượt (`modules/attempt/ordering.js`), không lưu thứ tự riêng. Payload học viên đi qua `modules/attempt/attemptView.js` (danh sách trắng, đọc từ snapshot, không đáp án).
+  Audio bài nghe: học viên có lượt làm của đề chứa audio được phát (`fileService.canAccess`). Đồng hồ giả (`clock`) dùng trong test; mọi mốc thời gian được cắt về giây vì cột `DATETIME` làm tròn mili-giây.
+- **Chấm tay Writing (M9b):** câu `essay` (giáo viên chấm theo rubric 4 tiêu chí IELTS, 0-9 bước 0,5; điểm câu = trung bình / 9 × `points`, không làm tròn kiểu band). Hàng đợi `GET /grading/queue` (teacher: lớp mình; Admin/Manager: tất cả), `GET /answers/:id`, `PATCH /answers/:id/grade` (Admin + giáo viên của lớp; Manager chỉ xem). Chấm trong `gradingRepository.saveGrade` **cùng transaction** tính lại điểm lượt (`pending` → `partial` → `completed`, lượt thành `graded`).
+  **Bài học đã trả giá:** sau khi khóa dòng, mọi lần đọc trong transaction phải là đọc có khóa (`FOR UPDATE`): MySQL REPEATABLE READ khiến đọc thường vẫn thấy "ảnh chụp" cũ và làm mất điểm khi hai giáo viên chấm song song (lỗi do test MySQL thật bắt được; xem `docs/ASSESSMENT_DESIGN.md`). Rubric do server gắn vào câu, được sao vào snapshot lúc publish; nhận xét/điểm tiêu chí chỉ hiện khi kết quả đã công bố.
+- **Speaking (M9c):** câu `file_submission` (nộp tệp mp3/wav/mp4/webm, mặc định 1 tệp). Tải lên (`POST /files`, `purpose=submission`) và gắn vào câu (`PUT /attempts/:id/answers/:aqId/files/:fileId`) là **hai bước riêng** để tải tệp lớn không giữ khóa của lượt; gắn/gỡ theo đúng khuôn autosave (khóa dòng lượt, `guard` trong transaction, đọc có khóa). Lúc chốt, `finalize` **đếm tệp trong transaction chốt** rồi mới chấm (có tệp: chờ giáo viên; không: 0 điểm).
+  **Quyền tải tệp** (`fileService.canAccess`): bài nộp tải được bởi người tải, giáo viên phụ trách lớp của đề (lọc theo `class_teachers` ngay trong SQL), Admin, Manager; tệp nhận xét của giáo viên thì học viên chỉ tải được khi kết quả đã công bố (dùng chính `resultReleaseState`). Cột sinh `submission_file_id` + `UNIQUE` ở `attempt_files` chặn dùng lại một tệp bài nộp cho nhiều câu. Thời lượng ghi âm chỉ là hướng dẫn (server không đo được); tệp không tự xóa (đã chốt), tệp đang dùng không xóa được (409 `FILE_IN_USE`).
+- **Dạng câu hỏi (M9a):** `matching` (mỗi mục ghép là một câu riêng, danh sách tiêu đề cố định không trộn) và `short_answer` (như `fill_blank` nhưng không có ô trống) được thêm bằng cách **tái dùng** cơ chế đã có. Định nghĩa "dạng nào thuộc họ nào" nằm ở một nơi: `src/modules/questionBank/questionTypes.js` (họ *chọn đáp án* và họ *gõ chữ*); schema, kiểm tra câu trả lời lúc autosave, hàm chấm, trộn lựa chọn và màn hình kết quả đều đọc từ đó, nên thêm dạng mới sau này chỉ cần sửa ở đó.
+- **Tự chấm và kết quả (M8):** hàm chấm thuần `modules/grading/autoGrade.js` (`normalized_exact`: NFC, bỏ khoảng trắng thừa, không phân biệt hoa/thường, giữ dấu câu/dấu tiếng Việt; đúng = trọn điểm, sai/bỏ trống = 0) chạy **trong transaction chốt lượt** (`attemptRepo.finalize(attemptId, decide, grade)`), nên không có lượt đã nộp mà thiếu điểm và nộp/quét song song chỉ chấm một lần.
+  Công bố theo `releasePolicy` ở `modules/attempt/release.js` (hàm thuần, fail-closed; `after_close` không có `closesAt` thì không tự mở; `resultsReleased=true` mở sớm cho mọi chính sách). Chưa công bố thì `GET /attempts/:id/result` chỉ trả trạng thái. Kết quả đọc từ snapshot nên bất biến khi sửa câu gốc. Không quy đổi band.
 - **Health check** (`GET /api/v1/health`): chạy `SELECT 1` (timeout 3 giây) và kiểm tra thư mục upload ghi được; 200 nếu cả hai ổn, 503 nếu không. Không trả chi tiết lỗi.
 
 ## Trạng thái triển khai
@@ -120,10 +141,18 @@ Luồng một request: `route -> validate -> authenticate -> authorize -> contro
 | Test "Teacher lớp A không truy cập được lớp B" | ✅ Có (`tests/learning.test.js`, chạy cả trên repository giả lập và MySQL thật) |
 | File service: upload (kiểm tra nội dung thật), tải, Range, URL có chữ ký, xóa, danh sách | ✅ Xong |
 | Tài nguyên bài học là tệp tải lên | ✅ Xong (cùng file service) |
-| Ngân hàng câu hỏi: schema DB + validate 3 dạng (multiple_choice, true_false_not_given, fill_blank) + serializer chống lộ đáp án + import demo | ✅ Xong phần nền, **chưa có endpoint CRUD** |
-| Ngân hàng câu hỏi: 4 dạng còn lại (matching, short_answer, essay, file_submission) | ⏳ Chưa có schema (cần chốt cấu trúc đáp án, xem `docs/QUESTION_BANK_DESIGN.md`) |
-| Thống kê, thảo luận, import/export XLSX | ⏳ Chưa làm |
-| API ngân hàng câu hỏi, đề thi/snapshot, attempt, chấm điểm | ⏳ Chưa làm |
+| Ngân hàng câu hỏi: kỹ năng, chủ đề, nhóm câu hỏi (đoạn đọc/audio), câu hỏi 7 dạng (multiple_choice, true_false_not_given, fill_blank, matching, short_answer, essay, file_submission), lọc/tìm kiếm/phân trang, lưu trữ, quyền sở hữu | ✅ Xong (API + test) |
+| Ngân hàng câu hỏi: trắc nghiệm nhiều đáp án (chọn 2/3) | ⏳ Chưa làm (M9d, tùy chọn; cấu trúc đã chốt ở mục 13.2 của PRD) |
+| Thống kê (M10): tổng quan Admin/Manager, thống kê lớp, dashboard học viên, tình trạng nộp bài tập | ✅ Xong (API + test hai tầng + kiểm tra đột biến). **FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 13** |
+| Thảo luận lớp (M11): đăng bài/trả lời, sửa (tác giả), đóng/ẩn/mở lại (Admin + giáo viên của lớp), xóa mềm; văn bản thuần | ✅ Xong (API + test hai tầng + test đồng thời MySQL + kiểm tra đột biến). **FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 14** |
+| Import/Export Excel (M12 phần 1): import câu hỏi (kiểm tra toàn bộ trước khi ghi, một transaction, chống zip bomb), tệp mẫu, xuất câu hỏi, xuất kết quả lớp | ✅ Xong (API + test hai tầng + test đồng thời MySQL + kiểm tra đột biến). **FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 15** |
+| Import học viên từ Excel (M12 phần 2) | ⏳ Chưa làm (cần đổi mật khẩu AUTH-06) |
+| Đề thi: tạo đề, section, chọn câu thủ công/tự động (seed), publish + **snapshot**, khóa cấu trúc, nhân bản, lưu trữ; học viên xem thông tin đề | ✅ Xong (API + test, kể cả test đồng thời trên MySQL) |
+| Làm bài (M7): bắt đầu idempotent, deadline do server, autosave, nộp idempotent, tự chốt khi hết giờ (lazy + `npm run attempts:finalize`), trộn câu/lựa chọn theo seed, audio bài nghe | ✅ Xong (API + test, kể cả test đồng thời và kiểm tra đột biến trên MySQL thật). **FE: xem `docs/FE_HANDOFF_ATTEMPT.md`** |
+| Tự chấm Listening/Reading (chấm trong transaction chốt, từ snapshot), kết quả theo `releasePolicy` (`GET /attempts/:id/result`), lịch sử `GET /me/attempts` | ✅ Xong (M8; API + test, gồm test đồng thời và kiểm tra đột biến trên MySQL thật). **FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 8** |
+| Chấm tay Writing (`essay`): hàng đợi, xem bài, chấm theo rubric 4 tiêu chí IELTS, chấm lại, `graded`, công bố `after_grading` | ✅ Xong (M9b; API + test, gồm test đồng thời và kiểm tra đột biến trên MySQL thật). **FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 10-11** |
+| Speaking (`file_submission`): nộp tệp ghi âm/video, chấm theo rubric Speaking, quyền tải tệp theo lớp, tệp nhận xét của giáo viên | ✅ Xong (M9c; API + test, gồm test đồng thời và kiểm tra đột biến trên MySQL thật). **FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 12** |
+| Import học viên từ Excel | ⏳ Chưa làm |
 | Frontend scaffold | ⏳ Chưa làm |
 
 Chưa có endpoint "giả": những gì chưa làm thì chưa có route và chưa nằm trong OpenAPI.
@@ -134,4 +163,7 @@ Chưa có endpoint "giả": những gì chưa làm thì chưa có route và chư
 - **Chưa quét virus/macro** trong tệp tải lên (chỉ kiểm tra loại tệp bằng nội dung). Chưa có hạn mức dung lượng theo người dùng, chỉ có giới hạn mỗi tệp + rate limit theo IP.
 - Tệp lưu trên đĩa cục bộ: nhớ sao lưu `UPLOAD_DIR` cùng với database; không commit thư mục này (đã có trong `.gitignore`).
 - Chưa có ESLint; `npm run check` chỉ bắt lỗi cú pháp.
+- **Nâng cấp lên M9c cần dựng lại DB** (cột sinh `submission_file_id` + khóa UNIQUE ở `attempt_files`), như các lần nâng cấp M6 → M7 trước đó.
+- **Nâng cấp từ M6 lên M7 cần dựng lại DB** (chưa có migration): schema `assessment_attempts` có thêm cột `shuffle_seed`, `open_flag` và khóa `uq_attempt_one_open`. Chạy `DROP DATABASE ielts_elearning;` (và DB test) rồi chạy lại `sql/01..03`. Dữ liệu cũ sẽ mất: tạo lại Admin bằng `npm run seed:admin`.
+- **Làm bài:** quyền ghi danh chỉ kiểm tra lúc *bắt đầu* (đang làm dở mà bị rút khỏi lớp vẫn làm nốt lượt đó). Hai autosave song song cho **cùng một câu** có thể đến không đúng thứ tự (FE phải gửi tuần tự theo câu, đã ghi trong tài liệu FE). Chưa có rate limit riêng cho API làm bài.
 - Rate limit đếm trong bộ nhớ tiến trình (đủ cho một instance); nhiều instance cần store dùng chung (vd Redis).

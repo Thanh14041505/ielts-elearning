@@ -13,7 +13,7 @@ npm run dev                                           # http://localhost:4000
 ```
 
 ## Cách 1: chạy tự động cả luồng (khuyến nghị)
-Ở terminal khác: `cd backend && npm run smoke`. Script tạo giáo viên, 2 học viên, khóa học, lớp, bài học, tải tệp rồi chạy 43 kiểm tra
+Ở terminal khác: `cd backend && npm run smoke`. Script tạo giáo viên, 2 học viên, khóa học, lớp, bài học, tải tệp rồi chạy 78 kiểm tra
 (gồm các phép thử "bị chặn": Student gọi API Admin, Teacher xem lớp không được phân công, v.v.). Chạy lại nhiều lần được.
 
 ## Cách 2: Swagger UI
@@ -53,7 +53,7 @@ curl -s -X POST $B/files/1/access-url -H "Authorization: Bearer $TOKEN"
 cd backend && npm run seed:demo-questions -- --dry-run
 npm run seed:demo-questions
 ```
-Ngân hàng câu hỏi hiện **chưa có endpoint**; dữ liệu demo nằm trong bảng `question_groups` / `questions` để xem bằng SQL.
+Dữ liệu demo xem được qua API (`GET /question-groups`, `GET /questions`, cần token Admin/Giáo viên) hoặc bằng SQL. JSON mẫu tạo câu hỏi: `HUONG_DAN_SU_DUNG_API.md`, bước 10.
 
 ## Lưu ý
 - Refresh token nằm trong cookie HttpOnly (`/auth/refresh` dùng cookie). Swagger UI/curl cần `-c/-b cookiejar` nếu muốn thử refresh.

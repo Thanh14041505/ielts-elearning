@@ -7,7 +7,7 @@ const { errors } = require('../utils/errors');
  *  - không bỏ sót kiểm tra ở một endpoint nào đó;
  *  - quy tắc có thể đọc và test như một bảng quyền duy nhất.
  *
- * Tóm tắt (khớp PRD mục 4.2):
+ * Tóm tắt (khớp PRD v1.1 mục 3):
  *  - Admin: toàn quyền.
  *  - Manager: chỉ XEM mọi lớp/khóa học/tiến độ, không sửa nội dung.
  *  - Teacher: chỉ lớp/khóa học thuộc lớp mình được phân công (và lớp chưa archived).

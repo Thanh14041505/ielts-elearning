@@ -19,6 +19,7 @@ const pools = [];
 async function closeAllPools() { await Promise.all(pools.splice(0).map((p) => p.end().catch(() => {}))); }
 
 const REFERENCE_TABLES = ['roles', 'skills', 'topics', 'system_settings'];
+const SEED_TOPIC_SLUGS = ['education', 'work-career', 'environment', 'technology', 'health', 'society-culture', 'travel-transport', 'science', 'media-communication'];
 
 /**
  * real=true: dùng repository MySQL THẬT (DB_* trong môi trường, nên trỏ database test) thay vì bản giả lập.
@@ -40,6 +41,13 @@ function buildRealRepos(config) {
     lessonRepo: make('lessonRepository', 'createLessonRepository'),
     progressRepo: make('progressRepository', 'createProgressRepository'),
     fileRepo: make('fileRepository', 'createFileRepository'),
+    qbRepo: make('questionBankRepository', 'createQuestionBankRepository'),
+    assessmentRepo: make('assessmentRepository', 'createAssessmentRepository'),
+    attemptRepo: make('attemptRepository', 'createAttemptRepository'),
+    gradingRepo: make('gradingRepository', 'createGradingRepository'),
+    analyticsRepo: make('analyticsRepository', 'createAnalyticsRepository'),
+    discussionRepo: make('discussionRepository', 'createDiscussionRepository'),
+    importJobRepo: make('importJobRepository', 'createImportJobRepository'),
   };
   // Xóa sạch dữ liệu nghiệp vụ giữa các test, giữ lại bảng tham chiếu (roles, skills...).
   async function reset() {
@@ -48,13 +56,15 @@ function buildRealRepos(config) {
     try {
       await conn.query('SET FOREIGN_KEY_CHECKS = 0');
       for (const { t } of tables) if (!REFERENCE_TABLES.includes(t)) await conn.query(`TRUNCATE TABLE \`${t}\``);
+      // topics là bảng tham chiếu (có seed) nhưng test có tạo thêm chủ đề: xóa phần phát sinh, giữ 9 chủ đề seed.
+      await conn.query(`DELETE FROM topics WHERE slug NOT IN (${SEED_TOPIC_SLUGS.map(() => '?').join(',')})`, SEED_TOPIC_SLUGS);
       await conn.query('SET FOREIGN_KEY_CHECKS = 1');
     } finally { conn.release(); }
   }
   // Đọc audit từ DB cho test dùng chung (bản giả lập đọc từ bộ nhớ).
   async function audits() {
-    const [rows] = await pool.query('SELECT actor_id, action, details_json FROM audit_logs ORDER BY audit_id');
-    return rows.map((r) => ({ actorId: Number(r.actor_id), action: r.action, details: r.details_json }));
+    const [rows] = await pool.query('SELECT actor_id, action, entity_type, entity_id, details_json FROM audit_logs ORDER BY audit_id');
+    return rows.map((r) => ({ actorId: Number(r.actor_id), action: r.action, entityType: r.entity_type, entityId: r.entity_id === null ? null : Number(r.entity_id), details: r.details_json }));
   }
   return { pool, repos, reset, audits };
 }

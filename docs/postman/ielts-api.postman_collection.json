@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "IELTS E-learning API (M1-M4: Auth, Users, Học tập, Tệp)",
+    "name": "IELTS E-learning API (Auth, Users, Học tập, Tệp, Ngân hàng câu hỏi, Đề thi)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "description": "Chạy theo thứ tự từ trên xuống (nút Run collection). Mỗi request có test tự động. Xem docs/HUONG_DAN_SU_DUNG_API.md."
   },
@@ -3028,6 +3028,3298 @@
                   "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
                 ]
               }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9. Ngân hàng câu hỏi (Admin/Giáo viên; học viên bị chặn)",
+      "item": [
+        {
+          "name": "9.1 Kỹ năng và chủ đề",
+          "item": [
+            {
+              "name": "Danh sách 4 kỹ năng (giáo viên)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/skills",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"4 kỹ năng đúng thứ tự\", () => pm.expect(j.data.map(s => s.code)).to.eql([\"listening\",\"reading\",\"writing\",\"speaking\"]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Danh sách chủ đề (quản lý)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/topics",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{managerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Có chủ đề seed Education\", () => pm.expect(j.data.some(t => t.name === \"Education\")).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tạo chủ đề (slug tự sinh)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/topics",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Wetlands {{runId}}\",\n  \"description\": \"Chủ đề thử\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.collectionVariables.set(\"topicId\", j.data.id);",
+                      "pm.test(\"Có slug\", () => pm.expect(j.data.slug).to.include(\"wetlands\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tạo chủ đề trùng tên => 409",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/topics",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"wetlands {{runId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Học viên xem kỹ năng => 403",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/skills",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{studentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Ngân hàng câu hỏi chứa đáp án nên học viên bị chặn hoàn toàn."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "9.2 Nhóm câu hỏi và câu hỏi (giáo viên)",
+          "item": [
+            {
+              "name": "Tạo nhóm Reading (đoạn đọc, publish)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/question-groups",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"reading\",\n  \"title\": \"Passage: Reintroducing Wetlands\",\n  \"passageText\": \"Paragraph A: The city council announced a plan to restore the wetland...\",\n  \"instructions\": \"Choose the correct answer.\",\n  \"topicId\": {{topicId}},\n  \"status\": \"published\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.collectionVariables.set(\"qGroupId\", j.data.id);",
+                      "pm.test(\"Chưa có câu nào\", () => pm.expect(j.data.questionCount).to.eql(0));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tạo câu trắc nghiệm trong nhóm (publish)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_choice\",\n  \"difficulty\": \"medium\",\n  \"content\": {\n    \"prompt\": \"What is the main idea of the passage?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"Wetlands are being restored\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Cities are growing\"\n      },\n      {\n        \"value\": \"C\",\n        \"text\": \"Rain is increasing\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"A\",\n    \"acceptedAnswers\": [\n      \"A\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  },\n  \"explanation\": \"Paragraph A states the restoration goal.\",\n  \"groupId\": {{qGroupId}},\n  \"topicId\": {{topicId}},\n  \"status\": \"published\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.collectionVariables.set(\"qMcId\", j.data.id);",
+                      "pm.test(\"Có đáp án (mặt nhìn staff), vị trí tự động = 1\", () => { pm.expect(j.data.answerKey.answer).to.eql(\"A\"); pm.expect(j.data.groupPosition).to.eql(1); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tạo câu Đúng/Sai/Không có thông tin (nháp mặc định)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"true_false_not_given\",\n  \"difficulty\": \"easy\",\n  \"content\": {\n    \"prompt\": \"The wetland site was previously used for housing.\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"TRUE\",\n        \"text\": \"TRUE\"\n      },\n      {\n        \"value\": \"FALSE\",\n        \"text\": \"FALSE\"\n      },\n      {\n        \"value\": \"NOT GIVEN\",\n        \"text\": \"NOT GIVEN\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"FALSE\",\n    \"acceptedAnswers\": [\n      \"FALSE\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  },\n  \"groupId\": {{qGroupId}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.collectionVariables.set(\"qTfId\", j.data.id);",
+                      "pm.test(\"Mặc định là nháp, vị trí 2\", () => { pm.expect(j.data.status).to.eql(\"draft\"); pm.expect(j.data.groupPosition).to.eql(2); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tạo câu điền từ (Listening, không nhóm)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"listening\",\n  \"type\": \"fill_blank\",\n  \"difficulty\": \"hard\",\n  \"content\": {\n    \"prompt\": \"The library closes at ______ p.m.\",\n    \"responseType\": \"text\",\n    \"maxWords\": 1,\n    \"placeholder\": \"One word\"\n  },\n  \"answerKey\": {\n    \"answer\": \"nine\",\n    \"acceptedAnswers\": [\n      \"nine\",\n      \"9\"\n    ],\n    \"maxWords\": 1,\n    \"gradingMethod\": \"normalized_exact\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.collectionVariables.set(\"qFbId\", j.data.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Dạng essay chưa hỗ trợ => 422",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"essay\",\n  \"difficulty\": \"medium\",\n  \"content\": {\n    \"prompt\": \"What is the main idea of the passage?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"Wetlands are being restored\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Cities are growing\"\n      },\n      {\n        \"value\": \"C\",\n        \"text\": \"Rain is increasing\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"A\",\n    \"acceptedAnswers\": [\n      \"A\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  },\n  \"explanation\": \"Paragraph A states the restoration goal.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Thông báo rõ\", () => pm.expect(JSON.stringify(j.error.details)).to.include(\"not supported yet\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Trắc nghiệm cho kỹ năng writing => 422",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"writing\",\n  \"type\": \"multiple_choice\",\n  \"difficulty\": \"medium\",\n  \"content\": {\n    \"prompt\": \"What is the main idea of the passage?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"Wetlands are being restored\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Cities are growing\"\n      },\n      {\n        \"value\": \"C\",\n        \"text\": \"Rain is increasing\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"A\",\n    \"acceptedAnswers\": [\n      \"A\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  },\n  \"explanation\": \"Paragraph A states the restoration goal.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Đáp án không thuộc lựa chọn => 422",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_choice\",\n  \"difficulty\": \"medium\",\n  \"content\": {\n    \"prompt\": \"What is the main idea of the passage?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"Wetlands are being restored\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Cities are growing\"\n      },\n      {\n        \"value\": \"C\",\n        \"text\": \"Rain is increasing\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"Z\",\n    \"acceptedAnswers\": [\n      \"Z\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  },\n  \"explanation\": \"Paragraph A states the restoration goal.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Chỉ rõ field answerKey.answer\", () => pm.expect(j.error.details.some(d => d.field === \"answerKey.answer\")).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Điền từ có đáp án vượt giới hạn số từ => 422",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"listening\",\n  \"type\": \"fill_blank\",\n  \"difficulty\": \"hard\",\n  \"content\": {\n    \"prompt\": \"The library closes at ______ p.m.\",\n    \"responseType\": \"text\",\n    \"maxWords\": 1,\n    \"placeholder\": \"One word\"\n  },\n  \"answerKey\": {\n    \"answer\": \"nine\",\n    \"acceptedAnswers\": [\n      \"nine\",\n      \"nine pm\"\n    ],\n    \"maxWords\": 1,\n    \"gradingMethod\": \"normalized_exact\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Gắn trùng vị trí trong nhóm => 409 POSITION_TAKEN",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"true_false_not_given\",\n  \"difficulty\": \"easy\",\n  \"content\": {\n    \"prompt\": \"The wetland site was previously used for housing.\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"TRUE\",\n        \"text\": \"TRUE\"\n      },\n      {\n        \"value\": \"FALSE\",\n        \"text\": \"FALSE\"\n      },\n      {\n        \"value\": \"NOT GIVEN\",\n        \"text\": \"NOT GIVEN\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"FALSE\",\n    \"acceptedAnswers\": [\n      \"FALSE\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  },\n  \"groupId\": {{qGroupId}},\n  \"groupPosition\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Mã lỗi\", () => pm.expect(j.error.code).to.eql(\"POSITION_TAKEN\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Chi tiết nhóm kèm câu hỏi theo thứ tự",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/question-groups/{{qGroupId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"2 câu, đúng thứ tự, có đáp án\", () => { pm.expect(j.data.questions.map(q => q.groupPosition)).to.eql([1, 2]); pm.expect(j.data.questions[0].answerKey).to.be.an(\"object\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tìm câu hỏi theo đề bài (không phân biệt hoa/thường)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/questions?q=MAIN%20IDEA&skillCode=reading",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Tìm thấy\", () => pm.expect(j.pagination.totalItems).to.be.at.least(1));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Lọc theo dạng và độ khó",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/questions?type=fill_blank&difficulty=hard&mine=true",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Có câu điền từ của tôi\", () => pm.expect(j.data.every(q => q.type === \"fill_blank\")).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Sửa nội dung làm đáp án cũ không còn hợp lệ => 422",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions/{{qMcId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": {\n    \"prompt\": \"Edited?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"B\",\n        \"text\": \"x\"\n      },\n      {\n        \"value\": \"C\",\n        \"text\": \"y\"\n      }\n    ]\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Server kiểm tra lại bản gộp: đáp án cũ là A nhưng A không còn trong lựa chọn."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Không đổi được dạng câu hỏi => 422",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions/{{qMcId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"fill_blank\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Sửa điểm và giải thích",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions/{{qMcId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"points\": 2,\n  \"explanation\": \"Cập nhật giải thích\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Đã cập nhật\", () => pm.expect(j.data.points).to.eql(2));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "9.3 Quyền sở hữu và phạm vi nhìn thấy",
+          "item": [
+            {
+              "name": "Admin tạo giáo viên thứ hai",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/users",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"teacher2.{{runId}}@demo.test\",\n  \"password\": \"{{userPassword}}\",\n  \"fullName\": \"Giáo viên 2 {{runId}}\",\n  \"roleCode\": \"teacher\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Đăng nhập giáo viên 2",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"teacher2.{{runId}}@demo.test\",\n  \"password\": \"{{userPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.collectionVariables.set(\"teacher2Token\", j.data.accessToken);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Giáo viên 2 chỉ thấy câu ĐÃ PUBLISH của người khác",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/questions?skillCode=reading",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacher2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Thấy câu trắc nghiệm đã publish, KHÔNG thấy câu nháp\", () => { const ids = j.data.map(q => q.id); pm.expect(ids).to.include(pm.collectionVariables.get(\"qMcId\")); pm.expect(ids).to.not.include(pm.collectionVariables.get(\"qTfId\")); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Giáo viên 2 xem câu nháp của giáo viên 1 => 403",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/questions/{{qTfId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacher2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Giáo viên 2 xem câu đã publish => 200 (ngân hàng chung)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/questions/{{qMcId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacher2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Giáo viên 2 sửa câu của người khác => 403",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions/{{qMcId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacher2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"points\": 5\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Giáo viên 2 thêm câu vào nhóm của giáo viên 1 => 403",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacher2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"true_false_not_given\",\n  \"difficulty\": \"easy\",\n  \"content\": {\n    \"prompt\": \"The wetland site was previously used for housing.\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"TRUE\",\n        \"text\": \"TRUE\"\n      },\n      {\n        \"value\": \"FALSE\",\n        \"text\": \"FALSE\"\n      },\n      {\n        \"value\": \"NOT GIVEN\",\n        \"text\": \"NOT GIVEN\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"FALSE\",\n    \"acceptedAnswers\": [\n      \"FALSE\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  },\n  \"groupId\": {{qGroupId}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Giáo viên 2 xem nhóm nháp/đã publish",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/question-groups/{{qGroupId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacher2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Chỉ thấy câu đã publish trong nhóm\", () => pm.expect(j.data.questions.length).to.eql(1));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Quản lý xem được mọi câu kể cả nháp, có đáp án",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/questions/{{qTfId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{managerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Có đáp án\", () => pm.expect(j.data.answerKey.answer).to.eql(\"FALSE\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Quản lý tạo câu hỏi => 403",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{managerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_choice\",\n  \"difficulty\": \"medium\",\n  \"content\": {\n    \"prompt\": \"What is the main idea of the passage?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"Wetlands are being restored\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Cities are growing\"\n      },\n      {\n        \"value\": \"C\",\n        \"text\": \"Rain is increasing\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"A\",\n    \"acceptedAnswers\": [\n      \"A\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  },\n  \"explanation\": \"Paragraph A states the restoration goal.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Học viên xem câu hỏi => 403",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/questions/{{qMcId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{studentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Học viên tạo câu hỏi => 403",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{studentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_choice\",\n  \"difficulty\": \"medium\",\n  \"content\": {\n    \"prompt\": \"What is the main idea of the passage?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"Wetlands are being restored\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Cities are growing\"\n      },\n      {\n        \"value\": \"C\",\n        \"text\": \"Rain is increasing\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"A\",\n    \"acceptedAnswers\": [\n      \"A\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  },\n  \"explanation\": \"Paragraph A states the restoration goal.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Không token => 401",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/questions",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Admin sửa câu của giáo viên => 200",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions/{{qMcId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"difficulty\": \"hard\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "9.4 Lưu trữ (không xóa cứng)",
+          "item": [
+            {
+              "name": "Lưu trữ câu Đúng/Sai",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions/{{qTfId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"archived\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Mặc định ẩn câu đã lưu trữ",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/questions?groupId={{qGroupId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Chỉ còn 1 câu\", () => pm.expect(j.pagination.totalItems).to.eql(1));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Lọc status=archived vẫn xem được",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/questions?status=archived",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Có câu đã lưu trữ\", () => pm.expect(j.pagination.totalItems).to.be.at.least(1));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Khôi phục về nháp",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions/{{qTfId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"draft\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10. Đề thi: tạo, chọn câu, publish + snapshot (giáo viên; học viên chỉ xem thông tin)",
+      "item": [
+        {
+          "name": "10.1 Giáo viên dựng đề (nháp)",
+          "item": [
+            {
+              "name": "Tạo câu Reading R1 (published)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_choice\",\n  \"difficulty\": \"medium\",\n  \"status\": \"published\",\n  \"content\": {\n    \"prompt\": \"Reading question R1 {{runId}}?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"Option A\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Option B\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"B\",\n    \"acceptedAnswers\": [\n      \"B\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  },\n  \"explanation\": \"Vì B.\",\n  \"points\": 2\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.collectionVariables.set(\"aqR1\", j.data.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tạo câu Reading R2 (published)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_choice\",\n  \"difficulty\": \"medium\",\n  \"status\": \"published\",\n  \"content\": {\n    \"prompt\": \"Reading question R2 {{runId}}?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"Option A\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Option B\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"B\",\n    \"acceptedAnswers\": [\n      \"B\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  },\n  \"explanation\": \"Vì B.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.collectionVariables.set(\"aqR2\", j.data.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tạo câu Listening L1 (published)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"listening\",\n  \"type\": \"fill_blank\",\n  \"difficulty\": \"easy\",\n  \"status\": \"published\",\n  \"content\": {\n    \"prompt\": \"Listening question L1 {{runId}}: ______\",\n    \"responseType\": \"text\",\n    \"maxWords\": 1\n  },\n  \"answerKey\": {\n    \"answer\": \"nine\",\n    \"acceptedAnswers\": [\n      \"nine\",\n      \"9\"\n    ],\n    \"maxWords\": 1,\n    \"gradingMethod\": \"normalized_exact\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.collectionVariables.set(\"aqL1\", j.data.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tạo câu Reading NHÁP",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_choice\",\n  \"difficulty\": \"medium\",\n  \"status\": \"draft\",\n  \"content\": {\n    \"prompt\": \"Reading draft question {{runId}}?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"Option A\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Option B\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"B\",\n    \"acceptedAnswers\": [\n      \"B\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  },\n  \"explanation\": \"Vì B.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.collectionVariables.set(\"aqDraft\", j.data.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tạo đề cho lớp A (nháp)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"classId\": {{classId}},\n  \"title\": \"Mock test {{runId}}\",\n  \"type\": \"mock_test\",\n  \"instructions\": \"Làm bài trong 60 phút.\",\n  \"timeLimitMinutes\": 60,\n  \"closesAt\": \"2099-12-31T00:00:00Z\",\n  \"maxAttempts\": 2,\n  \"releasePolicy\": \"after_grading\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.collectionVariables.set(\"assessmentId\", j.data.id);",
+                      "pm.test(\"Là đề nháp, thuộc lớp A, chưa có câu\", () => { pm.expect(j.data.status).to.eql(\"draft\"); pm.expect(j.data.className).to.eql(\"Lớp A\"); pm.expect(j.data.questionCount).to.eql(0); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Giáo viên tạo đề cho lớp mình KHÔNG dạy => 403",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"classId\": {{class2Id}},\n  \"title\": \"Trái phép\",\n  \"type\": \"practice\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Giáo viên tạo đề luyện tập công khai => 403 (chỉ Admin)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isPublicPractice\": true,\n  \"title\": \"Công khai\",\n  \"type\": \"practice\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Học viên tạo đề => 403",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{studentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"classId\": {{classId}},\n  \"title\": \"x\",\n  \"type\": \"practice\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "closesAt trước opensAt => 422",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"classId\": {{classId}},\n  \"title\": \"x\",\n  \"type\": \"practice\",\n  \"opensAt\": \"2031-02-01T00:00:00Z\",\n  \"closesAt\": \"2031-01-01T00:00:00Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Thêm section Reading",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/sections",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"reading\",\n  \"title\": \"Reading\",\n  \"timeLimitMinutes\": 40\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.collectionVariables.set(\"secR\", j.data.sections[j.data.sections.length - 1].id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Thêm section Listening",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/sections",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"listening\",\n  \"title\": \"Listening\",\n  \"timeLimitMinutes\": 20\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.collectionVariables.set(\"secL\", j.data.sections[j.data.sections.length - 1].id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Chọn thủ công 2 câu Reading vào section Reading",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/sections/{{secR}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"questionIds\": [{{aqR1}}, {{aqR2}}] }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Có 2 câu, tổng 3 điểm (R1 = 2 điểm)\", () => { pm.expect(j.data.questionCount).to.eql(2); pm.expect(j.data.totalPoints).to.eql(3); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Câu Listening vào section Reading => 422",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/sections/{{secR}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"questionIds\": [{{aqL1}}] }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Thêm lại câu đã có => 409 QUESTION_ALREADY_ADDED",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/sections/{{secR}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"questionIds\": [{{aqR1}}] }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Mã lỗi\", () => pm.expect(j.error.code).to.eql(\"QUESTION_ALREADY_ADDED\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Thêm câu NHÁP của mình vào đề nháp (được phép)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/sections/{{secR}}/questions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"questionIds\": [{{aqDraft}}] }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.collectionVariables.set(\"itemDraft\", j.data.sections[0].questions.find(q => q.questionId === pm.collectionVariables.get(\"aqDraft\")).id);",
+                      "pm.test(\"Hiện trạng thái câu = draft\", () => pm.expect(j.data.sections[0].questions.find(q => q.questionId === pm.collectionVariables.get(\"aqDraft\")).questionStatus).to.eql(\"draft\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tạo tự động 1 câu Listening (seed cố định)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/generate",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sectionId\": {{secL}},\n  \"count\": 1,\n  \"type\": \"fill_blank\",\n  \"seed\": 7\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Có seed, 1 câu, ghi lại tiêu chí\", () => { pm.expect(j.data.generated.seed).to.eql(7); pm.expect(j.data.generated.count).to.eql(1); pm.expect(j.data.assessment.selectionCriteria[0].seed).to.eql(7); pm.expect(j.data.assessment.questionCount).to.eql(4); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Yêu cầu nhiều hơn số câu hiện có => 422 nêu số còn lại",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/generate",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sectionId\": {{secL}},\n  \"count\": 100,\n  \"type\": \"fill_blank\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Có thông báo Only N matching\", () => pm.expect(JSON.stringify(j.error.details)).to.match(/Only \\d+ matching/));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Publish khi còn câu nháp => 422",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/publish",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Nêu rõ câu nháp\", () => pm.expect(JSON.stringify(j.error.details)).to.include(\"still a draft\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Bỏ câu nháp khỏi đề",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/questions/{{itemDraft}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Còn 3 câu\", () => pm.expect(j.data.questionCount).to.eql(3));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Xem đề nháp (staff: có đáp án)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Có đáp án\", () => pm.expect(j.data.sections[0].questions[0].answerKey.answer).to.eql(\"B\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Học viên xem đề NHÁP => 404",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{studentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "10.2 Publish và SNAPSHOT",
+          "item": [
+            {
+              "name": "Học viên publish => 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/publish",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{studentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Giáo viên 2 (không dạy lớp A) publish => 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/publish",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacher2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Giáo viên publish đề",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/publish",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Đã publish, có thời điểm publish\", () => { pm.expect(j.data.status).to.eql(\"published\"); pm.expect(j.data.publishedAt).to.be.a(\"string\"); pm.expect(j.data.questionCount).to.eql(3); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Publish lần 2 => 409 ASSESSMENT_NOT_DRAFT",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/publish",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Mã lỗi\", () => pm.expect(j.error.code).to.eql(\"ASSESSMENT_NOT_DRAFT\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "SỬA câu hỏi gốc R1 (đề bài, điểm) sau khi publish",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions/{{aqR1}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": {\n    \"prompt\": \"Reading question R1 ĐÃ SỬA?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"Option A\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Option B\"\n      }\n    ]\n  },\n  \"points\": 9\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "LƯU TRỮ câu hỏi gốc R2 sau khi publish",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/questions/{{aqR2}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"archived\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Đề đã publish KHÔNG đổi (đề bài cũ, điểm cũ, vẫn đủ 3 câu)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "const r1 = j.data.sections[0].questions.find(q => q.questionId === pm.collectionVariables.get(\"aqR1\"));",
+                      "pm.test(\"Đề bài vẫn là bản lúc publish\", () => { pm.expect(r1.content.prompt).to.include(\"R1 \" ).and.to.not.include(\"ĐÃ SỬA\"); });",
+                      "pm.test(\"Điểm vẫn là 2 (không thành 9), tổng vẫn 4\", () => { pm.expect(r1.points).to.eql(2); pm.expect(j.data.totalPoints).to.eql(4); });",
+                      "pm.test(\"Câu đã lưu trữ vẫn nằm trong đề\", () => pm.expect(j.data.questionCount).to.eql(3));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Thêm section vào đề đã publish => 409",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/sections",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"reading\",\n  \"title\": \"Thêm\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Đổi thời lượng sau publish => 409 ASSESSMENT_PUBLISHED",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"timeLimitMinutes\": 90\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Mã lỗi\", () => pm.expect(j.error.code).to.eql(\"ASSESSMENT_PUBLISHED\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Giảm số lượt sau publish => 409",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"maxAttempts\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Đổi tên đề và tăng số lượt (được phép)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Mock test {{runId}} (v1)\",\n  \"maxAttempts\": 3\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Đã đổi\", () => pm.expect(j.data.maxAttempts).to.eql(3));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "10.3 Học viên và Manager",
+          "item": [
+            {
+              "name": "Học viên xem danh sách đề (thấy đề đã publish)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/assessments",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{studentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Có đề vừa publish\", () => pm.expect(j.data.some(a => a.id === pm.collectionVariables.get(\"assessmentId\"))).to.eql(true));",
+                      "pm.test(\"KHÔNG lộ đáp án hay nội dung câu hỏi\", () => { const t = JSON.stringify(j); pm.expect(t).to.not.include(\"answerKey\"); pm.expect(t).to.not.include(\"Reading question R1\"); pm.expect(t).to.not.include(\"explanation\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Học viên xem chi tiết đề: chỉ thông tin, không có câu hỏi",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{studentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Thông tin đề + availability do server tính\", () => { pm.expect(j.data.availability).to.eql(\"open\"); pm.expect(j.data.questionCount).to.eql(3); pm.expect(j.data.sections.length).to.eql(2); });",
+                      "pm.test(\"Không có questions/answerKey/passageText trong response\", () => { const t = JSON.stringify(j); [\"answerKey\",\"acceptedAnswers\",\"passageText\",\"questions\",\"content\",\"prompt\"].forEach(k => pm.expect(t).to.not.include(\"\\\"\" + k + \"\\\"\")); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Học viên 2 (chưa ghi danh lớp A) xem đề => 403",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{student2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Học viên sửa đề => 403",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{studentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"hack\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Quản lý xem được đề kèm đáp án (chỉ đọc)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{managerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Có đáp án\", () => pm.expect(j.data.sections[0].questions[0].answerKey).to.be.an(\"object\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Quản lý tạo đề => 403",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{managerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"classId\": {{classId}},\n  \"title\": \"x\",\n  \"type\": \"practice\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Giáo viên 2 xem đề của lớp A => 403",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacher2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Giáo viên 2 chỉ thấy đề của lớp mình dạy (không có đề này)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/assessments",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacher2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Không có đề của lớp A\", () => pm.expect(j.data.some(a => a.id === pm.collectionVariables.get(\"assessmentId\"))).to.eql(false));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "10.4 Nhân bản và lưu trữ",
+          "item": [
+            {
+              "name": "Giáo viên 2 nhân bản đề lớp A => 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/duplicate",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacher2Token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Nhân bản đề đã publish thành đề nháp mới",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}/duplicate",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "const j = pm.response.json();",
+                      "pm.collectionVariables.set(\"copyId\", j.data.id);",
+                      "pm.test(\"Là bản nháp mới, giữ section/câu, bỏ mốc thời gian\", () => { pm.expect(j.data.status).to.eql(\"draft\"); pm.expect(j.data.title).to.include(\"(copy)\"); pm.expect(j.data.sections.length).to.eql(2); pm.expect(j.data.closesAt).to.eql(null); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Bản sao sửa được cấu trúc",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments/{{copyId}}/sections",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"skillCode\": \"writing\",\n  \"title\": \"Writing (thêm vào bản sao)\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Lưu trữ đề gốc",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"archived\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Học viên không còn thấy đề đã lưu trữ => 404",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{studentToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Đề đã lưu trữ không sửa được => 409 ASSESSMENT_ARCHIVED",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/assessments/{{assessmentId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{teacherToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"x\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                      "const j = pm.response.json();",
+                      "pm.test(\"Mã lỗi\", () => pm.expect(j.error.code).to.eql(\"ASSESSMENT_ARCHIVED\"));"
+                    ]
+                  }
+                }
+              ]
             }
           ]
         }

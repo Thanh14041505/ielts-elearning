@@ -1,0 +1,198 @@
+'use strict';
+const { errors } = require('../utils/errors');
+const { buildPagination } = require('../utils/pagination');
+const { validateQuestionPayload } = require('../modules/questionBank/questionSchemas');
+const { toStaffQuestion, toStaffGroup } = require('../modules/questionBank/serializers');
+
+// Các dạng chấm tự động được (Listening/Reading). Writing/Speaking có dạng riêng (essay, file_submission) chưa hỗ trợ.
+const { allowedSkillsFor, isManualType } = require('../modules/questionBank/questionTypes');
+
+const toPublicTopic = (t) => ({ id: t.topicId, slug: t.slug, name: t.name, description: t.description ?? null });
+const slugify = (name) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+/**
+ * Quy tắc quyền của ngân hàng câu hỏi (PRD v1.1 mục 3):
+ *  - Admin: toàn quyền. Manager: chỉ XEM (kể cả đáp án, để giám sát). Teacher: tạo mới; chỉ SỬA/lưu trữ mục do MÌNH tạo.
+ *  - Teacher xem được mục đã publish của mọi người và mọi mục của chính mình (nháp, lưu trữ).
+ *  - Học viên không có đường vào ngân hàng này (đáp án là dữ liệu nội bộ); route đã chặn, đề thi cho học viên đi qua serializer riêng.
+ * Quyền xem ở danh sách được lọc ngay trong SQL (scope), quyền theo từng mục kiểm tra ở đây.
+ */
+function createQuestionBankService({ qbRepo, fileRepo, auditRepo }) {
+  const scopeFor = (actor) => (actor.role === 'teacher' ? { type: 'shared', userId: actor.userId } : { type: 'all' });
+  const canView = (actor, row) => actor.role !== 'teacher' || row.status === 'published' || row.createdBy === actor.userId;
+  const assertCanView = (actor, row) => { if (!canView(actor, row)) throw errors.forbidden(); };
+  const assertCanEdit = (actor, row) => {
+    if (actor.role === 'admin' || (actor.role === 'teacher' && row.createdBy === actor.userId)) return;
+    throw errors.forbidden('You can only modify items you created.');
+  };
+  const invalid = (field, message) => errors.validation([{ in: 'body', field, message }]);
+  const audit = (actor, action, entityType, entityId, details, requestId) =>
+    auditRepo.record({ actorId: actor.userId, action, entityType, entityId, details, requestId });
+
+  async function skillIdOf(code) {
+    const id = await qbRepo.findSkillIdByCode(code);
+    if (!id) throw invalid('skillCode', `Unknown skill "${code}".`);
+    return id;
+  }
+  async function assertTopic(topicId) {
+    if (topicId != null && !(await qbRepo.findTopicById(topicId))) throw invalid('topicId', 'Topic does not exist.');
+  }
+
+  // Kiểm tra nội dung + đáp án theo schema của dạng câu hỏi (cấu trúc, đáp án nằm trong lựa chọn, giới hạn số từ...).
+  function assertPayload(skillCode, type, content, answerKey) {
+    const result = validateQuestionPayload({ type, content, answerKey });
+    if (!result.ok) throw errors.validation(result.issues.map((i) => ({ in: 'body', field: i.path, message: i.message })));
+    // Quy tắc kỹ năng theo dạng lấy từ nguồn duy nhất (questionTypes.allowedSkillsFor): dạng tự chấm chỉ cho Listening/Reading,
+    // essay chỉ cho Writing. (M9c sẽ thêm file_submission chỉ cho Speaking.)
+    if (!allowedSkillsFor(type).includes(skillCode)) {
+      // Thông báo nói đúng kỹ năng được phép của dạng đó (essay: writing; file_submission: speaking; dạng tự chấm: listening hoặc reading).
+      throw invalid('type', isManualType(type)
+        ? `Type "${type}" is graded by a teacher and only valid for ${allowedSkillsFor(type).join(' or ')} questions.`
+        : `Type "${type}" is auto-graded and only valid for ${allowedSkillsFor(type).join(' or ')} questions.`);
+    }
+    return result;
+  }
+
+  // Nhóm mà câu hỏi sẽ thuộc về: phải tồn tại, cùng kỹ năng, chưa lưu trữ, và người thêm phải có quyền sửa nhóm.
+  async function resolveGroup(actor, groupId, skillCode) {
+    const group = await qbRepo.findGroupDetail(groupId);
+    if (!group) throw invalid('groupId', 'Group does not exist.');
+    if (group.skillCode !== skillCode) throw invalid('groupId', `Group skill is "${group.skillCode}" but the question skill is "${skillCode}".`);
+    if (group.status === 'archived') throw errors.conflict('Cannot add questions to an archived group.');
+    assertCanEdit(actor, group);
+    return group;
+  }
+  async function assertPositionFree(groupId, position, excludeQuestionId) {
+    if (await qbRepo.positionTaken(groupId, position, excludeQuestionId)) {
+      throw errors.conflict(`Position ${position} is already used by another question in this group.`, 'POSITION_TAKEN');
+    }
+  }
+
+  // Audio của nhóm Listening: tệp phải do chính mình tải lên (Admin: bất kỳ), đúng mục đích, tồn tại.
+  async function checkAudio(actor, audioFileId, skillCode) {
+    if (skillCode !== 'listening') throw invalid('audioFileId', 'Audio can only be attached to listening groups.');
+    const file = await fileRepo.findById(audioFileId);
+    if (!file || file.status !== 'ready') throw invalid('audioFileId', 'File does not exist.');
+    if (file.purpose !== 'listening_audio') throw invalid('audioFileId', 'Only files uploaded with purpose "listening_audio" can be attached.');
+    if (actor.role !== 'admin' && file.uploadedBy !== actor.userId) throw errors.forbidden('You can only attach audio you uploaded.');
+    return file;
+  }
+  // Tệp audio gắn vào nhóm thì nâng lên 'class' để sau này học viên đang làm bài nghe được (quyền thật do fileService kiểm tra).
+  const promoteFile = (file) => (file && file.accessLevel === 'private' ? fileRepo.setAccessLevel(file.fileId, 'class') : undefined);
+
+  return {
+    async listSkills() { return (await qbRepo.listSkills()).map((s) => ({ id: s.skillId, code: s.code, name: s.name, description: s.description ?? null })); },
+    async listTopics() { return (await qbRepo.listTopics()).map(toPublicTopic); },
+    async createTopic(actor, input, requestId) {
+      const slug = input.slug ?? slugify(input.name);
+      if (!slug) throw invalid('name', 'Name must contain letters or digits.');
+      const topic = await qbRepo.createTopic({ slug, name: input.name, description: input.description });
+      await audit(actor, 'topic.create', 'topic', topic.topicId, { slug }, requestId);
+      return toPublicTopic(topic);
+    },
+
+    // ---------------------------------- Nhóm câu hỏi ----------------------------------
+    async createGroup(actor, input, requestId) {
+      const skillId = await skillIdOf(input.skillCode);
+      await assertTopic(input.topicId);
+      const file = input.audioFileId ? await checkAudio(actor, input.audioFileId, input.skillCode) : null;
+      const group = await qbRepo.createGroup({ ...input, skillId, createdBy: actor.userId });
+      await promoteFile(file);
+      await audit(actor, 'question_group.create', 'question_group', group.groupId, { skill: input.skillCode, status: input.status }, requestId);
+      return toStaffGroup(group);
+    },
+    async listGroups(actor, query) {
+      const { rows, total } = await qbRepo.listGroups({ ...query, scope: scopeFor(actor) });
+      return { items: rows.map((g) => toStaffGroup(g)), pagination: buildPagination(query, total) };
+    },
+    async getGroup(actor, groupId) {
+      const group = await qbRepo.findGroupDetail(groupId);
+      if (!group) throw errors.notFound('Group not found.');
+      assertCanView(actor, group);
+      const questions = (await qbRepo.listGroupQuestions(groupId)).filter((q) => canView(actor, q));
+      return toStaffGroup(group, questions);
+    },
+    async updateGroup(actor, groupId, input, requestId) {
+      const existing = await qbRepo.findGroupDetail(groupId);
+      if (!existing) throw errors.notFound('Group not found.');
+      assertCanEdit(actor, existing);
+      await assertTopic(input.topicId);
+      const file = input.audioFileId ? await checkAudio(actor, input.audioFileId, existing.skillCode) : null;
+      const updated = await qbRepo.updateGroup(groupId, input);
+      await promoteFile(file);
+      await audit(actor, 'question_group.update', 'question_group', groupId,
+        { fields: Object.keys(input), ...(input.status ? { status: { from: existing.status, to: input.status } } : {}) }, requestId);
+      return toStaffGroup(updated);
+    },
+
+    // ---------------------------------- Câu hỏi ----------------------------------
+    async createQuestion(actor, input, requestId) {
+      const skillId = await skillIdOf(input.skillCode);
+      const payload = assertPayload(input.skillCode, input.type, input.content, input.answerKey);
+      await assertTopic(input.topicId);
+
+      let groupId = null; let groupPosition = null;
+      if (input.groupId !== undefined) {
+        await resolveGroup(actor, input.groupId, input.skillCode);
+        groupId = input.groupId;
+        groupPosition = input.groupPosition ?? (await qbRepo.nextGroupPosition(groupId));
+        await assertPositionFree(groupId, groupPosition, 0);
+      } else if (input.groupPosition !== undefined) {
+        throw invalid('groupPosition', 'groupPosition requires groupId.');
+      }
+      const question = await qbRepo.createQuestion({
+        skillId, topicId: input.topicId, groupId, groupPosition, type: input.type, difficulty: input.difficulty,
+        content: payload.content, answerKey: payload.answerKey, rubric: payload.rubric, explanation: input.explanation,
+        // Điểm mặc định theo dạng: tự chấm 1 điểm/câu; essay 9 điểm (khớp thang 0-9 của rubric nên điểm câu = trung bình tiêu chí).
+        points: input.points ?? (isManualType(input.type) ? 9 : 1), status: input.status, createdBy: actor.userId,
+      });
+      // Audit không ghi nội dung/đáp án.
+      await audit(actor, 'question.create', 'question', question.questionId, { type: input.type, skill: input.skillCode, status: input.status }, requestId);
+      return toStaffQuestion(question);
+    },
+
+    async listQuestions(actor, query) {
+      const { mine, ...filters } = query;
+      const { rows, total } = await qbRepo.listQuestions({ ...filters, scope: scopeFor(actor), mineUserId: mine ? actor.userId : undefined });
+      return { items: rows.map(toStaffQuestion), pagination: buildPagination(query, total) };
+    },
+    async getQuestion(actor, questionId) {
+      const q = await qbRepo.findQuestionDetail(questionId);
+      if (!q) throw errors.notFound('Question not found.');
+      assertCanView(actor, q);
+      return toStaffQuestion(q);
+    },
+
+    async updateQuestion(actor, questionId, input, requestId) {
+      const existing = await qbRepo.findQuestionDetail(questionId);
+      if (!existing) throw errors.notFound('Question not found.');
+      assertCanEdit(actor, existing);
+      const fields = { ...input };
+
+      // Nội dung/đáp án được kiểm tra LẠI trên bản gộp (PATCH có thể chỉ gửi một trong hai).
+      if (input.content !== undefined || input.answerKey !== undefined) {
+        const payload = assertPayload(existing.skillCode, existing.type, input.content ?? existing.content, input.answerKey ?? existing.answerKey);
+        fields.content = payload.content; fields.answerKey = payload.answerKey;
+      }
+      if (input.topicId !== undefined) await assertTopic(input.topicId);
+
+      if (input.groupId === null) {
+        fields.groupPosition = null; // rời khỏi nhóm thì không còn vị trí
+      } else if (input.groupId !== undefined) {
+        await resolveGroup(actor, input.groupId, existing.skillCode);
+        const sameGroup = existing.groupId === input.groupId;
+        fields.groupPosition = input.groupPosition ?? (sameGroup ? existing.groupPosition : await qbRepo.nextGroupPosition(input.groupId));
+        await assertPositionFree(input.groupId, fields.groupPosition, questionId);
+      } else if (input.groupPosition !== undefined) {
+        if (existing.groupId === null) throw invalid('groupPosition', 'groupPosition requires the question to belong to a group.');
+        await assertPositionFree(existing.groupId, input.groupPosition, questionId);
+      }
+      const updated = await qbRepo.updateQuestion(questionId, fields);
+      await audit(actor, 'question.update', 'question', questionId,
+        { fields: Object.keys(input), ...(input.status ? { status: { from: existing.status, to: input.status } } : {}) }, requestId);
+      return toStaffQuestion(updated);
+    },
+  };
+}
+
+module.exports = { createQuestionBankService, slugify };

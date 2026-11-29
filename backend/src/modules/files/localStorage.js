@@ -54,6 +54,18 @@ function createLocalStorage({ rootDir }) {
       }
     },
 
+    /**
+     * Đọc TOÀN BỘ nội dung một tệp vào bộ nhớ (dùng cho tệp nhỏ cần phân tích như bảng import .xlsx). Từ chối tệp lớn hơn `maxBytes`
+     * (kiểm tra bằng stat TRƯỚC khi đọc) để một tệp bất ngờ không làm tràn RAM. Trả null nếu tệp không còn trên đĩa.
+     */
+    async read(key, { maxBytes }) {
+      const abs = resolveKey(key);
+      let st;
+      try { st = await fs.stat(abs); } catch (err) { if (err.code === 'ENOENT') return null; throw err; }
+      if (st.size > maxBytes) throw new Error('File is larger than the allowed read size');
+      return fs.readFile(abs);
+    },
+
     async remove(key) {
       try { await fs.unlink(resolveKey(key)); } catch (err) { if (err.code !== 'ENOENT') throw err; }
     },

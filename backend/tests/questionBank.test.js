@@ -59,9 +59,53 @@ const mc = () => ({ type: 'multiple_choice', content: { prompt: 'Q?', responseTy
 const tf = () => ({ type: 'true_false_not_given', content: { prompt: 'S.', responseType: 'single_choice', options: ['TRUE', 'FALSE', 'NOT GIVEN'].map((v) => ({ value: v, text: v })) }, answerKey: { answer: 'FALSE', acceptedAnswers: ['FALSE'], gradingMethod: 'normalized_exact' } });
 const fb = () => ({ type: 'fill_blank', content: { prompt: 'Year: ____', responseType: 'text', maxWords: 2, placeholder: 'x' }, answerKey: { answer: 'two words', acceptedAnswers: ['two words', '12'], maxWords: 2, gradingMethod: 'normalized_exact' } });
 
+// M9a: matching (ghép tiêu đề: mỗi mục một câu, lựa chọn là danh sách tiêu đề) và short_answer (như fill_blank nhưng không có ô trống).
+const HEADINGS = ['i', 'ii', 'iii', 'iv', 'v', 'vi'].map((v) => ({ value: v, text: `Heading ${v}` }));
+const ma = () => ({ type: 'matching', content: { prompt: 'Paragraph B', responseType: 'single_choice', options: HEADINGS }, answerKey: { answer: 'iii', acceptedAnswers: ['iii'], gradingMethod: 'normalized_exact' } });
+const fsub = () => ({ type: 'file_submission', content: { prompt: 'Describe your hometown.', responseType: 'file' }, answerKey: undefined });
+const es = () => ({ type: 'essay', content: { prompt: 'Write about the chart.', responseType: 'long_text', minWords: 150 }, answerKey: undefined });
+const sa = () => ({ type: 'short_answer', content: { prompt: 'Who designed the bridge?', responseType: 'text', maxWords: 2, placeholder: 'No more than two words' }, answerKey: { answer: 'John Smith', acceptedAnswers: ['John Smith', 'Smith'], maxWords: 2, gradingMethod: 'normalized_exact' } });
+
 test('Câu mẫu hợp lệ cho từng dạng', () => {
-  for (const make of [mc, tf, fb]) assert.equal(validateQuestionPayload(make()).ok, true, make().type);
-  assert.deepEqual(SUPPORTED_TYPES, ['multiple_choice', 'true_false_not_given', 'fill_blank']);
+  for (const make of [mc, tf, fb, ma, sa, es, fsub]) assert.equal(validateQuestionPayload(make()).ok, true, make().type);
+  assert.deepEqual(SUPPORTED_TYPES, ['multiple_choice', 'true_false_not_given', 'fill_blank', 'matching', 'short_answer', 'essay', 'file_submission']);
+});
+
+test('matching: một tiêu đề có thể dùng cho nhiều mục, tới 20 lựa chọn; sai cấu trúc bị từ chối đúng chỗ', () => {
+  // Nhiều mục dùng chung một danh sách tiêu đề và cùng một đáp án (được phép: IELTS cho dùng một tiêu đề nhiều lần khi đề ghi rõ)
+  const reuse = ma(); reuse.answerKey = { answer: 'i', acceptedAnswers: ['i'], gradingMethod: 'normalized_exact' };
+  assert.equal(validateQuestionPayload(reuse).ok, true);
+  const twenty = ma(); twenty.content.options = Array.from({ length: 20 }, (_, i) => ({ value: `h${i}`, text: `H ${i}` })); twenty.answerKey = { answer: 'h19', acceptedAnswers: ['h19'], gradingMethod: 'normalized_exact' };
+  assert.equal(validateQuestionPayload(twenty).ok, true, '20 lựa chọn là mức tối đa');
+  const bad = (label, mutate, fragment) => {
+    const q = ma(); mutate(q);
+    const r = validateQuestionPayload(q);
+    assert.equal(r.ok, false, label);
+    assert.ok(r.issues.map((i) => `${i.path} ${i.message}`).join(' | ').includes(fragment), `${label}: ${JSON.stringify(r.issues)}`);
+  };
+  bad('21 lựa chọn', (q) => { q.content.options = Array.from({ length: 21 }, (_, i) => ({ value: `h${i}`, text: `H ${i}` })); }, 'content.options');
+  bad('1 lựa chọn', (q) => { q.content.options = [HEADINGS[0]]; q.answerKey = { answer: 'i', acceptedAnswers: ['i'], gradingMethod: 'normalized_exact' }; }, 'content.options');
+  bad('đáp án ngoài danh sách tiêu đề', (q) => { q.answerKey = { answer: 'x', acceptedAnswers: ['x'], gradingMethod: 'normalized_exact' }; }, 'answerKey.answer');
+  bad('tiêu đề trùng giá trị', (q) => { q.content.options = [HEADINGS[0], { value: 'I', text: 'dup' }, HEADINGS[2]]; }, 'unique');
+  bad('responseType sai (text)', (q) => { q.content.responseType = 'text'; }, 'content.responseType');
+  bad('có maxWords (field của dạng gõ chữ)', (q) => { q.content.maxWords = 2; }, 'content');
+  bad('đáp án thiếu gradingMethod', (q) => { delete q.answerKey.gradingMethod; }, 'answerKey.gradingMethod');
+});
+
+test('short_answer: cùng luật với fill_blank (số từ, đáp án chấp nhận), khác ở chỗ không bắt buộc có ô trống', () => {
+  assert.equal(validateQuestionPayload(sa()).ok, true, 'câu hỏi đứng riêng, không có ______');
+  const bad = (label, mutate, fragment) => {
+    const q = sa(); mutate(q);
+    const r = validateQuestionPayload(q);
+    assert.equal(r.ok, false, label);
+    assert.ok(r.issues.map((i) => `${i.path} ${i.message}`).join(' | ').includes(fragment), `${label}: ${JSON.stringify(r.issues)}`);
+  };
+  bad('maxWords của đáp án lệch với câu hỏi', (q) => { q.answerKey.maxWords = 3; }, 'maxWords must equal');
+  bad('đáp án chấp nhận vượt số từ', (q) => { q.answerKey.acceptedAnswers = ['John Smith', 'John Q Smith']; }, 'more than 2 word');
+  bad('thiếu đáp án chính trong danh sách chấp nhận', (q) => { q.answerKey.acceptedAnswers = ['Smith']; }, 'must include the main answer');
+  bad('đáp án chấp nhận trùng', (q) => { q.answerKey.acceptedAnswers = ['John Smith', 'john  smith']; }, 'duplicates');
+  bad('responseType sai (single_choice)', (q) => { q.content.responseType = 'single_choice'; }, 'content.responseType');
+  bad('có options (field của dạng chọn)', (q) => { q.content.options = HEADINGS; }, 'content');
 });
 
 test('Các dữ liệu sai bị từ chối với thông báo đúng chỗ', () => {
@@ -95,8 +139,9 @@ test('Các dữ liệu sai bị từ chối với thông báo đúng chỗ', () 
   }
 });
 
-test('Dạng chưa hỗ trợ (matching, short_answer, essay, file_submission) bị từ chối rõ ràng, không lưu nhầm', () => {
-  for (const type of ['matching', 'short_answer', 'essay', 'file_submission', 'bogus']) {
+test('Dạng lạ bị từ chối rõ ràng, không lưu nhầm', () => {
+  // Cả 7 dạng của PRD đã được hỗ trợ (matching, short_answer: M9a; essay: M9b; file_submission: M9c); dạng không có trong danh sách thì từ chối.
+  for (const type of ['bogus', 'multiple_select']) {
     const r = validateQuestionPayload({ type, content: { prompt: 'x' }, answerKey: null });
     assert.equal(r.ok, false);
     assert.match(r.issues[0].message, /not supported yet/);
