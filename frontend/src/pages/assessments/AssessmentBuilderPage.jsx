@@ -97,7 +97,7 @@ export default function AssessmentBuilderPage() {
 
   const addFromBank = (i, bankQuestions) => {
     const added = bankQuestions.filter((q) => !usedIds.has(q.id)).map((q) => ({
-      _key: newKey(), questionId: q.id, questionType: q.questionType, points: q.points,
+      _key: newKey(), questionId: q.id, type: q.type, points: q.points,
       question: { id: q.id, skill: q.skill, difficulty: q.difficulty, topicName: q.topicName, content: q.content },
     }));
     setQuestions(i, [...a.sections[i].questions, ...added]);
@@ -145,7 +145,7 @@ export default function AssessmentBuilderPage() {
 
   const totalPoints = a.sections.reduce((t, s) => t + s.questions.reduce((u, q) => u + Number(q.points || 0), 0), 0);
   const questionCount = a.sections.reduce((t, s) => t + s.questions.length, 0);
-  const manualCount = a.sections.reduce((t, s) => t + s.questions.filter((q) => !QUESTION_TYPES[q.questionType]?.autoGraded).length, 0);
+  const manualCount = a.sections.reduce((t, s) => t + s.questions.filter((q) => !QUESTION_TYPES[q.type]?.autoGraded).length, 0);
 
   return (
     <>
@@ -250,7 +250,7 @@ export default function AssessmentBuilderPage() {
                           <tr key={q._key}>
                             <td className="muted">{qi + 1}</td>
                             <td><span className="clamp">{questionSummary(q.question || {})}</span><small className="muted">Ngân hàng #{q.questionId}</small></td>
-                            <td>{typeName(q.questionType)}</td>
+                            <td>{typeName(q.type)}</td>
                             <td>{difficultyName(q.question?.difficulty)}</td>
                             <td><input type="number" className="narrow-select" min={0} step={0.5} disabled={locked} value={q.points}
                               onChange={(e) => setQuestions(i, s.questions.map((x, j) => (j === qi ? { ...x, points: e.target.value } : x)))} /></td>
@@ -327,7 +327,7 @@ function StudentPreview({ a }) {
           {s.questions.map((q) => (
             <div key={q._key} className="preview-question">
               <div className="row-between"><strong>Câu {++n}</strong><span className="muted small">{q.points} điểm</span></div>
-              <QuestionPreview type={q.questionType} content={q.contentSnapshot || q.question?.content} />
+              <QuestionPreview type={q.type} content={q.contentSnapshot || q.question?.content} />
             </div>
           ))}
         </section>

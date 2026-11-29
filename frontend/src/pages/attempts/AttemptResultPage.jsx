@@ -62,7 +62,7 @@ export default function AttemptResultPage() {
               {s.questions.map((q, qi) => (
                 <div key={q.id} className={`review ${q.isCorrect === true ? 'ok' : q.isCorrect === false ? 'bad' : 'wait'}`}>
                   <div className="row-between">
-                    <strong>Câu {startIndex[si] + qi + 1} <span className="muted small">· {typeName(q.questionType)}</span></strong>
+                    <strong>Câu {startIndex[si] + qi + 1} <span className="muted small">· {typeName(q.type)}</span></strong>
                     <span>
                       {q.finalScore == null ? <span className="badge badge-planned">Chờ chấm</span> : <strong>{q.finalScore}/{q.points}</strong>}
                     </span>
@@ -86,34 +86,29 @@ function AnswerReview({ q }) {
   const a = q.answer || {};
   const k = q.answerKey || {};
   const none = <em className="muted">(bỏ trống)</em>;
-  switch (q.questionType) {
-    case 'multiple_choice': {
-      const txt = (ids) => (ids?.length ? ids.map((id) => `${id}. ${c.options?.find((o) => o.id === id)?.text ?? ''}`).join('; ') : null);
+  switch (q.type) {
+    case 'multiple_choice':
+    case 'true_false_not_given': {
+      const label = (val) => {
+        if (!val) return null;
+        const o = c.options?.find((x) => x.value === val);
+        return q.type === 'multiple_choice' ? `${val}. ${o?.text ?? ''}` : val;
+      };
       return (
         <div className="small">
           <p className="prewrap">{c.prompt}</p>
-          <div>Bạn chọn: {txt(a.selected) || none}</div>
-          {q.isCorrect === false && <div className="right-answer">Đáp án đúng: {txt(k.acceptedOptionIds)}</div>}
-        </div>
-      );
-    }
-    case 'true_false_not_given': {
-      const label = (v) => (v ? v.replace('_', ' ') : null);
-      return (
-        <div className="small">
-          <p className="prewrap">{c.statement}</p>
-          <div>Bạn chọn: {label(a.answer) || none}</div>
+          <div>Bạn chọn: {label(a.value) || none}</div>
           {q.isCorrect === false && <div className="right-answer">Đáp án đúng: {label(k.answer)}</div>}
         </div>
       );
     }
     case 'fill_blank':
+    case 'short_answer':
       return (
         <div className="small">
           <p className="prewrap">{c.prompt}</p>
-          {Object.keys(k.blanks || {}).map((id) => (
-            <div key={id}>[{id}] Bạn điền: {a.blanks?.[id] || none} <span className="right-answer">· Chấp nhận: {k.blanks[id].join(' / ')}</span></div>
-          ))}
+          <div>Bạn {q.type === 'fill_blank' ? 'điền' : 'trả lời'}: {a.text || none}</div>
+          {q.isCorrect === false && <div className="right-answer">Chấp nhận: {(k.acceptedAnswers || []).join(' / ')}</div>}
         </div>
       );
     case 'matching':
@@ -125,14 +120,6 @@ function AnswerReview({ q }) {
               {a.pairs?.[it.id] !== k.pairs?.[it.id] && <span className="right-answer"> · đúng: {k.pairs?.[it.id]}</span>}
             </div>
           ))}
-        </div>
-      );
-    case 'short_answer':
-      return (
-        <div className="small">
-          <p className="prewrap">{c.prompt}</p>
-          <div>Bạn trả lời: {a.text || none}</div>
-          {q.isCorrect === false && <div className="right-answer">Chấp nhận: {k.accepted?.join(' / ')}</div>}
         </div>
       );
     case 'essay':

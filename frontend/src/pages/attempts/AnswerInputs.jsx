@@ -2,7 +2,8 @@
  * Ô trả lời của học viên theo từng dạng câu hỏi. Chỉ dùng `content` (không bao giờ có đáp án).
  * value/onChange theo định dạng `answer` mô tả trong src/api/mock/grading.js.
  */
-import { countWords } from '../../api/mock/grading';
+import { countWords } from '../questions/questionTypes';
+import { FillBlankText } from '../questions/QuestionEditors';
 
 export function AnswerInput({ qid, type, content, value, onChange, disabled }) {
   const c = content || {};
@@ -10,57 +11,36 @@ export function AnswerInput({ qid, type, content, value, onChange, disabled }) {
   const name = `q-${qid}`;
 
   switch (type) {
-    case 'multiple_choice': {
-      const selected = v.selected || [];
-      const pick = (id) => {
-        if (c.allowMultiple) onChange({ selected: selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id] });
-        else onChange({ selected: [id] });
-      };
+    // Một đáp án (trắc nghiệm, True/False/Not Given): answer = { value }
+    case 'multiple_choice':
+    case 'true_false_not_given': {
+      const tf = type === 'true_false_not_given';
       return (
         <div className="stack tight">
           <p className="prewrap q-prompt">{c.prompt}</p>
-          {c.allowMultiple && <small className="muted">Chọn tất cả đáp án đúng.</small>}
-          {c.options?.map((o) => (
-            <label key={o.id} className={`choice ${selected.includes(o.id) ? 'on' : ''}`}>
-              <input type={c.allowMultiple ? 'checkbox' : 'radio'} name={name} disabled={disabled}
-                checked={selected.includes(o.id)} onChange={() => pick(o.id)} />
-              <strong>{o.id}.</strong> {o.text}
-            </label>
-          ))}
-        </div>
-      );
-    }
-
-    case 'fill_blank': {
-      const blanks = v.blanks || {};
-      return (
-        <p className="prewrap q-prompt fill">
-          {String(c.prompt || '').split(/(\[\d+\])/g).map((part, i) => {
-            const m = part.match(/^\[(\d+)\]$/);
-            if (!m) return <span key={i}>{part}</span>;
-            return (
-              <input key={i} className="blank" aria-label={`Chỗ trống ${m[1]}`} placeholder={m[1]} disabled={disabled}
-                value={blanks[m[1]] || ''} onChange={(e) => onChange({ blanks: { ...blanks, [m[1]]: e.target.value } })} />
-            );
-          })}
-        </p>
-      );
-    }
-
-    case 'true_false_not_given': {
-      const labels = c.variant === 'YNNG' ? ['YES', 'NO', 'NOT GIVEN'] : ['TRUE', 'FALSE', 'NOT GIVEN'];
-      return (
-        <div className="stack tight">
-          <p className="prewrap q-prompt">{c.statement}</p>
-          <div className="row">
-            {['TRUE', 'FALSE', 'NOT_GIVEN'].map((val, i) => (
-              <label key={val} className={`choice pill ${v.answer === val ? 'on' : ''}`}>
-                <input type="radio" name={name} disabled={disabled} checked={v.answer === val} onChange={() => onChange({ answer: val })} />
-                {labels[i]}
+          <div className={tf ? 'row' : 'stack tight'}>
+            {c.options?.map((o) => (
+              <label key={o.value} className={`choice${tf ? ' pill' : ''} ${v.value === o.value ? 'on' : ''}`}>
+                <input type="radio" name={name} disabled={disabled} checked={v.value === o.value} onChange={() => onChange({ value: o.value })} />
+                {tf ? o.text : <><strong>{o.value}.</strong> {o.text}</>}
               </label>
             ))}
           </div>
         </div>
+      );
+    }
+
+    // Điền từ: một ô, đặt vào chỗ ______ của đề. answer = { text }
+    case 'fill_blank': {
+      const words = countWords(v.text);
+      return (
+        <>
+          <FillBlankText prompt={c.prompt || ''} maxWords={c.maxWords}
+            input={<input className="blank" aria-label="Câu trả lời" placeholder={c.placeholder || ''} disabled={disabled}
+              style={{ width: `${Math.min(40, 8 + 6 * (c.maxWords || 1))}ch` }}
+              value={v.text || ''} onChange={(e) => onChange({ text: e.target.value })} />} />
+          {words > c.maxWords && <small className="field-error">Đang có {words} từ, vượt giới hạn {c.maxWords} từ.</small>}
+        </>
       );
     }
 
@@ -97,7 +77,7 @@ export function AnswerInput({ qid, type, content, value, onChange, disabled }) {
           <p className="prewrap q-prompt">{c.prompt}</p>
           <small className="muted">Không quá {c.maxWords} từ</small>
           <input disabled={disabled} value={v.text || ''} onChange={(e) => onChange({ text: e.target.value })} />
-          {words > c.maxWords && <small className="field-error">Đang có {words} từ — vượt giới hạn {c.maxWords} từ, câu trả lời sẽ bị tính sai.</small>}
+          {words > c.maxWords && <small className="field-error">Đang có {words} từ, vượt giới hạn {c.maxWords} từ.</small>}
         </div>
       );
     }

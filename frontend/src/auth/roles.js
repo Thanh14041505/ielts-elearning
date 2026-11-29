@@ -16,6 +16,7 @@ export const MENU = {
     { to: '/questions', label: 'Ngân hàng câu hỏi' },
     { to: '/assessments', label: 'Đề thi / bài tập' },
     { to: '/grading', label: 'Chấm bài' },
+    { to: '/discussions', label: 'Hỏi đáp' },
     { to: '/analytics', label: 'Thống kê' },
   ],
   manager: [
@@ -25,6 +26,7 @@ export const MENU = {
     { to: '/questions', label: 'Ngân hàng câu hỏi' },
     { to: '/assessments', label: 'Đề thi / bài tập' },
     { to: '/grading', label: 'Theo dõi chấm bài' },
+    { to: '/discussions', label: 'Hỏi đáp' },
     { to: '/analytics', label: 'Thống kê' },
   ],
   teacher: [
@@ -34,6 +36,7 @@ export const MENU = {
     { to: '/questions', label: 'Ngân hàng câu hỏi' },
     { to: '/assessments', label: 'Đề thi / bài tập' },
     { to: '/grading', label: 'Chấm bài' },
+    { to: '/discussions', label: 'Hỏi đáp' },
   ],
   student: [
     { to: '/', label: 'Tổng quan', end: true },
@@ -42,5 +45,6 @@ export const MENU = {
     { to: '/my-progress', label: 'Tiến độ học tập' },
     { to: '/my-tests', label: 'Luyện tập & thi thử' },
     { to: '/my-results', label: 'Lịch sử kết quả' },
+    { to: '/discussions', label: 'Hỏi đáp' },
   ],
 };

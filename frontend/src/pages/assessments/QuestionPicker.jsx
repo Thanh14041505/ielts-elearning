@@ -12,7 +12,7 @@ import { DIFFICULTIES, QUESTION_TYPES, SKILLS, difficultyName, questionSummary, 
  */
 export function QuestionPicker({ skill, usedIds, onAdd, onClose }) {
   const [mode, setMode] = useState('manual');
-  const [filter, setFilter] = useState({ skill, questionType: '', difficulty: '', topicId: '', q: '' });
+  const [filter, setFilter] = useState({ skill, type: '', difficulty: '', topicId: '', q: '' });
   const [checked, setChecked] = useState(new Set());
   const [count, setCount] = useState(5);
   const [autoMsg, setAutoMsg] = useState('');
@@ -58,7 +58,7 @@ export function QuestionPicker({ skill, usedIds, onAdd, onClose }) {
         <select value={filter.skill} onChange={set('skill')}>
           {SKILLS.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
         </select>
-        <select value={filter.questionType} onChange={set('questionType')}>
+        <select value={filter.type} onChange={set('type')}>
           <option value="">Mọi dạng</option>
           {Object.entries(QUESTION_TYPES).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}
         </select>
@@ -92,7 +92,7 @@ export function QuestionPicker({ skill, usedIds, onAdd, onClose }) {
                 <input type="checkbox" checked={checked.has(q.id)} onChange={() => toggle(q.id)} />
                 <span className="grow">
                   <span className="clamp">{questionSummary(q)}</span>
-                  <small className="muted">#{q.id} · {typeName(q.questionType)} · {difficultyName(q.difficulty)} · {q.topicName || 'không chủ đề'} · {q.points} điểm</small>
+                  <small className="muted">#{q.id} · {typeName(q.type)} · {difficultyName(q.difficulty)} · {q.topicName || 'không chủ đề'} · {q.points} điểm</small>
                 </span>
               </label>
             ))}

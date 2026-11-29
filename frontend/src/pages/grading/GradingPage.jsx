@@ -135,12 +135,12 @@ function ManualQuestion({ q, index, attemptId, canGrade, onSaved }) {
   const fe = error?.fieldErrors || {};
 
   return (
-    <Card title={`Câu tự luận ${index + 1} · ${skillName(q.section.skill)} · ${typeName(q.questionType)}`}
+    <Card title={`Câu tự luận ${index + 1} · ${skillName(q.section.skill)} · ${typeName(q.type)}`}
       actions={q.gradingStatus === 'graded' ? <span className="badge badge-completed">Đã chấm: {q.finalScore}/{q.points}</span> : <span className="badge badge-planned">Chờ chấm</span>}>
       <div className="grading-layout">
         <div>
           <p className="prewrap q-prompt">{q.content?.prompt}</p>
-          {q.questionType === 'essay' ? (
+          {q.type === 'essay' ? (
             <>
               <div className="essay-box tall prewrap">{text || <em className="muted">(học viên để trống)</em>}</div>
               <small className={words < (q.content?.minWords || 0) ? 'field-error' : 'muted'}>{words} từ · yêu cầu tối thiểu {q.content?.minWords}</small>

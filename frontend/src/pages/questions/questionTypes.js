@@ -16,29 +16,44 @@ export const DIFFICULTIES = [
   { code: 'hard', name: 'Khó' },
 ];
 
+/** Giá trị lựa chọn hợp lệ cho dạng True/False/Not Given — khớp TFNG_OPTION_SETS của backend. */
+export const TFNG_SETS = {
+  TFNG: ['TRUE', 'FALSE', 'NOT GIVEN'],
+  YNNG: ['YES', 'NO', 'NOT GIVEN'],
+};
+export const tfngOptions = (variant) => TFNG_SETS[variant].map((v) => ({ value: v, text: v }));
+export const tfngVariant = (content) => (content?.options?.some((o) => o.value === 'YES') ? 'YNNG' : 'TFNG');
+
+/** Đáp án kiểu backend: { answer, acceptedAnswers, gradingMethod } (xem docs/QUESTION_BANK_DESIGN.md). */
+export const choiceKey = (answer = '') => ({ answer, acceptedAnswers: answer ? [answer] : [], gradingMethod: 'normalized_exact' });
+
 export const QUESTION_TYPES = {
+  // 3 dạng đầu: cấu trúc GIỐNG HỆT backend (backend/src/modules/questionBank/questionSchemas.js).
   multiple_choice: {
     name: 'Trắc nghiệm',
     autoGraded: true,
+    backendReady: true,
     newContent: () => ({
       prompt: '',
-      options: ['A', 'B', 'C', 'D'].map((id) => ({ id, text: '' })),
-      allowMultiple: false,
+      responseType: 'single_choice',
+      options: ['A', 'B', 'C', 'D'].map((value) => ({ value, text: '' })),
     }),
-    newAnswerKey: () => ({ acceptedOptionIds: [] }),
+    newAnswerKey: () => choiceKey(),
   },
   fill_blank: {
     name: 'Điền vào chỗ trống',
     autoGraded: true,
-    // Chỗ trống đánh dấu trong đề bằng [1], [2]...
-    newContent: () => ({ prompt: '', blanks: [{ id: '1' }] }),
-    newAnswerKey: () => ({ blanks: { 1: [] }, caseSensitive: false }),
+    backendReady: true,
+    // Mỗi câu MỘT chỗ trống, đánh dấu bằng ______ trong đề. maxWords: "không quá N từ".
+    newContent: () => ({ prompt: '', responseType: 'text', maxWords: 1 }),
+    newAnswerKey: () => ({ ...choiceKey(), maxWords: 1 }),
   },
   true_false_not_given: {
     name: 'True / False / Not Given',
     autoGraded: true,
-    newContent: () => ({ statement: '', variant: 'TFNG' }), // TFNG hoặc YNNG (Yes/No/Not Given)
-    newAnswerKey: () => ({ answer: '' }),
+    backendReady: true,
+    newContent: () => ({ prompt: '', responseType: 'single_choice', options: tfngOptions('TFNG') }),
+    newAnswerKey: () => choiceKey(),
   },
   matching: {
     name: 'Ghép nối',
@@ -53,8 +68,9 @@ export const QUESTION_TYPES = {
   short_answer: {
     name: 'Trả lời ngắn',
     autoGraded: true,
-    newContent: () => ({ prompt: '', maxWords: 3 }),
-    newAnswerKey: () => ({ accepted: [], caseSensitive: false }),
+    // Chưa chốt với backend: FE đề xuất dùng chung cấu trúc với fill_blank (không có ô trống trong đề).
+    newContent: () => ({ prompt: '', responseType: 'text', maxWords: 3 }),
+    newAnswerKey: () => ({ ...choiceKey(), maxWords: 3 }),
   },
   essay: {
     name: 'Viết bài (essay)',
@@ -92,6 +108,11 @@ export const difficultyName = (d) => DIFFICULTIES.find((x) => x.code === d)?.nam
 
 /** Tóm tắt ngắn nội dung câu hỏi để hiện trong bảng. */
 export function questionSummary(q) {
-  const c = q.content || {};
-  return c.prompt || c.statement || '(chưa có nội dung)';
+  return q.content?.prompt || '(chưa có nội dung)';
 }
+
+/** Chỗ trống trong đề điền từ: một dãy từ 3 dấu gạch dưới trở lên. */
+export const BLANK_RE = /_{3,}/;
+
+/** Đếm từ, giống countWords của backend. */
+export const countWords = (s) => String(s ?? '').trim().split(/\s+/).filter(Boolean).length;

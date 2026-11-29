@@ -14,21 +14,22 @@ const DEFAULT_SKILL = { essay: 'writing', file_submission: 'speaking' };
 function blankQuestion(type = 'multiple_choice') {
   const t = QUESTION_TYPES[type];
   return {
-    questionType: type, skill: DEFAULT_SKILL[type] || 'reading', topicId: '', difficulty: 'medium', points: 1,
+    type: type, skill: DEFAULT_SKILL[type] || 'reading', topicId: '', difficulty: 'medium', points: 1,
     content: t.newContent(), answerKey: t.newAnswerKey(), rubric: t.newRubric ? t.newRubric() : null, explanation: '', status: 'draft',
   };
 }
 
-// Dọn dữ liệu trước khi gửi: bỏ đáp án rỗng, đổi topicId '' -> null.
+// Dọn dữ liệu trước khi gửi: bỏ khoảng trắng thừa và đáp án rỗng, đổi topicId '' -> null.
 function toPayload(q, status) {
-  const clean = (arr) => (arr || []).map((s) => String(s).trim()).filter(Boolean);
   let answerKey = q.answerKey;
-  if (q.questionType === 'fill_blank') {
-    answerKey = { ...answerKey, blanks: Object.fromEntries(Object.entries(answerKey.blanks || {}).map(([k, v]) => [k, clean(v)])) };
+  if (answerKey && 'acceptedAnswers' in answerKey) {
+    const answer = String(answerKey.answer || '').trim();
+    const acceptedAnswers = [answer, ...(answerKey.acceptedAnswers || []).map((s) => String(s).trim())]
+      .filter((x, i, arr) => x && arr.indexOf(x) === i);
+    answerKey = { ...answerKey, answer, acceptedAnswers };
   }
-  if (q.questionType === 'short_answer') answerKey = { ...answerKey, accepted: clean(answerKey.accepted) };
   return {
-    skill: q.skill, questionType: q.questionType, topicId: q.topicId ? Number(q.topicId) : null, difficulty: q.difficulty,
+    skill: q.skill, type: q.type, topicId: q.topicId ? Number(q.topicId) : null, difficulty: q.difficulty,
     points: Number(q.points), content: q.content, answerKey, rubric: q.rubric, explanation: q.explanation || null, status,
   };
 }
@@ -55,9 +56,9 @@ export default function QuestionFormPage() {
 
   const set = (patch) => { setSaved(false); setError(null); setQ((prev) => ({ ...prev, ...patch })); };
   const changeType = (type) => {
-    if (type === q.questionType) return;
+    if (type === q.type) return;
     const b = blankQuestion(type);
-    set({ questionType: type, content: b.content, answerKey: b.answerKey, rubric: b.rubric, skill: DEFAULT_SKILL[type] || q.skill });
+    set({ type: type, content: b.content, answerKey: b.answerKey, rubric: b.rubric, skill: DEFAULT_SKILL[type] || q.skill });
   };
 
   const save = async (status) => {
@@ -86,7 +87,7 @@ export default function QuestionFormPage() {
   };
 
   const fe = error?.fieldErrors || {};
-  const typeInfo = QUESTION_TYPES[q.questionType];
+  const typeInfo = QUESTION_TYPES[q.type];
 
   return (
     <>
@@ -103,7 +104,7 @@ export default function QuestionFormPage() {
           <Card title="Thông tin chung">
             <div className="form-grid">
               <Field label="Dạng câu hỏi" hint={!isNew ? 'Không đổi được sau khi tạo' : typeInfo.autoGraded ? 'Tự chấm' : 'Giáo viên chấm tay'}>
-                <select value={q.questionType} disabled={!isNew} onChange={(e) => changeType(e.target.value)}>
+                <select value={q.type} disabled={!isNew} onChange={(e) => changeType(e.target.value)}>
                   {Object.entries(QUESTION_TYPES).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}
                 </select>
               </Field>
@@ -131,7 +132,7 @@ export default function QuestionFormPage() {
 
           <Card title={`Nội dung & đáp án — ${typeInfo.name}`}>
             <div className="stack">
-              <QuestionEditor type={q.questionType} content={q.content} answerKey={q.answerKey} rubric={q.rubric} fe={fe}
+              <QuestionEditor type={q.type} content={q.content} answerKey={q.answerKey} rubric={q.rubric} fe={fe}
                 onContent={(content) => set({ content })} onAnswerKey={(answerKey) => set({ answerKey })} onRubric={(rubric) => set({ rubric })} />
               <Field label="Giải thích (hiện cho học viên sau khi công bố kết quả)">
                 <textarea rows={2} value={q.explanation} onChange={(e) => set({ explanation: e.target.value })} />
@@ -150,7 +151,7 @@ export default function QuestionFormPage() {
         <aside>
           <Card title="Học viên sẽ thấy">
             <div className="preview">
-              <QuestionPreview type={q.questionType} content={q.content} />
+              <QuestionPreview type={q.type} content={q.content} />
             </div>
             <p className="muted small">Đáp án và rubric không bao giờ hiện ở đây — backend cũng không gửi chúng cho học viên.</p>
           </Card>

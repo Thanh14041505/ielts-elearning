@@ -5,7 +5,8 @@ import { useAuth } from '../../auth/AuthContext';
 import { useAsync } from '../../components/useAsync';
 import { Alert, Button, Card, Field, PageHeader, Spinner } from '../../components/ui';
 import { SKILLS, difficultyName } from './questionTypes';
-import { TEMPLATE_CSV, buildRows, parseCsv, readTextFile } from './importCsv';
+import { TEMPLATE_CSV, buildRows } from './importCsv';
+import { MAX_FILE_BYTES, downloadTemplateXlsx, readQuestionTable } from './questionExcel';
 
 const STATUS_LABEL = { ok: 'Hợp lệ', warning: 'Cảnh báo', error: 'Lỗi' };
 
@@ -50,27 +51,24 @@ export default function QuestionImportPage() {
     setReadError('');
     setTable(null);
     if (!f) return;
-    if (!/\.csv$/i.test(f.name)) {
-      setReadError('Hiện chỉ nhận file .csv. Với Excel: File → Save As → chọn "CSV UTF-8 (Comma delimited)".');
-      return;
-    }
-    if (f.size > 2 * 1024 * 1024) {
+    if (f.size > MAX_FILE_BYTES) {
       setReadError('File quá lớn (tối đa 2 MB).');
       return;
     }
     setFileName(f.name);
     try {
-      const rows = parseCsv(await readTextFile(f));
+      const rows = await readQuestionTable(f);
       if (rows.length < 2) setReadError('File không có dòng dữ liệu nào (cần dòng tiêu đề + ít nhất 1 câu).');
       else if (rows.length > 501) setReadError('Tối đa 500 câu mỗi lần nhập.');
       else setTable(rows);
-    } catch {
-      setReadError('Không đọc được file.');
+    } catch (err) {
+      setReadError(err.message || 'Không đọc được file.');
+      return;
     }
-    if (!titleTouched) setTest((t) => ({ ...t, title: `Luyện tập: ${f.name.replace(/\.csv$/i, '')}` }));
+    if (!titleTouched) setTest((t) => ({ ...t, title: `Luyện tập: ${f.name.replace(/\.(csv|xlsx)$/i, '')}` }));
   };
 
-  const downloadTemplate = () => {
+  const downloadTemplateCsv = () => {
     const url = URL.createObjectURL(new Blob([TEMPLATE_CSV], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
@@ -130,16 +128,18 @@ export default function QuestionImportPage() {
       )}
       <Alert error={error} />
 
-      <Card title="1. Chọn file CSV">
+      <Card title="1. Chọn file Excel hoặc CSV">
         <div className="stack">
           <p className="small muted">
             Cột bắt buộc: <code>question_text</code>, <code>option_a</code>, <code>option_b</code>, <code>correct_answer</code>.
             Không bắt buộc: <code>option_c</code>, <code>option_d</code>, <code>difficulty</code> (Easy/Medium/Hard), <code>topic</code>, <code>skill</code>, <code>explanation</code>, <code>points</code>.
-            Nhiều đáp án đúng ghi dạng <code>A,C</code>. Nhận cả dấu phân cách <code>,</code> hoặc <code>;</code>.
+            Mỗi câu <strong>một</strong> đáp án đúng (A, B, C hoặc D). Nhận file <strong>.xlsx</strong> (đọc sheet đầu tiên) hoặc <strong>.csv</strong> (dấu phân cách <code>,</code> hoặc <code>;</code>).
+            File xuất từ ngân hàng câu hỏi cũng nhập lại được.
           </p>
           <div className="row">
-            <input type="file" accept=".csv,text/csv" onChange={onFile} aria-label="Chọn file CSV" />
-            <Button variant="ghost" onClick={downloadTemplate}>Tải file mẫu</Button>
+            <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} aria-label="Chọn file Excel hoặc CSV" />
+            <Button variant="ghost" onClick={() => downloadTemplateXlsx().catch(() => setReadError('Không tạo được file mẫu.'))}>Tải file mẫu (.xlsx)</Button>
+            <Button variant="ghost" onClick={downloadTemplateCsv}>Mẫu .csv</Button>
           </div>
           {readError && <Alert>{readError}</Alert>}
           <div className="form-grid">
@@ -150,7 +150,7 @@ export default function QuestionImportPage() {
             </Field>
             <Field label="Trạng thái sau khi nhập" hint={makeTest ? 'Tạo đề cần câu đã công bố' : ''}>
               <select value={publish || makeTest ? 'published' : 'draft'} disabled={makeTest} onChange={(e) => setPublish(e.target.value === 'published')}>
-                <option value="published">Công bố luôn</option>
+                <option value="published">Công bố</option>
                 <option value="draft">Để nháp (duyệt lại sau)</option>
               </select>
             </Field>
@@ -180,7 +180,8 @@ export default function QuestionImportPage() {
                 <tbody>
                   {shown.map((r) => {
                     const c = r.payload.content;
-                    const right = r.payload.answerKey.acceptedOptionIds.map((id) => `${id}. ${c.options.find((o) => o.id === id)?.text ?? '?'}`).join('; ');
+                    const ans = r.payload.answerKey.answer;
+                    const right = ans ? `${ans}. ${c.options.find((o) => o.value === ans)?.text ?? '?'}` : '';
                     return (
                       <tr key={r.line} className={`import-${r.status}`}>
                         <td className="muted">{r.line}</td>

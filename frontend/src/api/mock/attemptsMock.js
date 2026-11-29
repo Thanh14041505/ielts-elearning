@@ -13,7 +13,7 @@ import { api, ApiError } from '../client';
 import { assessmentsMock } from './assessmentsMock';
 import { gradeAnswer } from './grading';
 
-const KEY = 'mock.attempts.v1';
+const KEY = 'mock.attempts.v2';
 const GRACE_MS = 5000; // system_settings: attempt.autosave_grace_seconds = 5
 
 let actor = null; // người đang đăng nhập — AuthContext gán qua setMockActor (backend thật đọc từ token)
@@ -87,7 +87,7 @@ async function finalize(att, status) {
   att.graded = {};
   for (const q of allQuestions(a)) {
     const answer = att.answers[q.id]?.answer ?? null;
-    const g = gradeAnswer(q.questionType, q.answerKeySnapshot, answer, q.points);
+    const g = gradeAnswer(q.type, q.answerKeySnapshot, answer, q.points);
     if (g.autoGraded) objective += g.score;
     else pending += 1;
     att.graded[q.id] = {
@@ -137,8 +137,8 @@ function studentView(a, att) {
         const q = s.questions.find((x) => x.id === qid);
         const content = structuredClone(q.contentSnapshot);
         const order = att.optionOrder[q.id];
-        if (order && content.options) content.options = order.map((id) => content.options.find((o) => o.id === id)).filter(Boolean);
-        return { id: q.id, questionType: q.questionType, points: q.points, content };
+        if (order && content.options) content.options = order.map((v) => content.options.find((o) => o.value === v)).filter(Boolean);
+        return { id: q.id, type: q.type, points: q.points, content };
       }),
     })),
     answers: Object.fromEntries(Object.entries(att.answers).map(([k, v]) => [k, v.answer])),
@@ -191,7 +191,7 @@ export const attemptsMock = {
       answers: {},
       layout: Object.fromEntries(a.sections.map((s) => [s.id, a.randomizeQuestions ? shuffle(s.questions.map((q) => q.id)) : s.questions.map((q) => q.id)])),
       optionOrder: a.shuffleOptions
-        ? Object.fromEntries(allQuestions(a).filter((q) => q.questionType === 'multiple_choice').map((q) => [q.id, shuffle(q.contentSnapshot.options.map((o) => o.id))]))
+        ? Object.fromEntries(allQuestions(a).filter((q) => q.type === 'multiple_choice').map((q) => [q.id, shuffle(q.contentSnapshot.options.map((o) => o.value))]))
         : {},
     };
     db.push(att);
@@ -250,7 +250,7 @@ export const attemptsMock = {
       sections: a.sections.map((s) => ({
         id: s.id, skill: s.skill, title: s.title,
         questions: s.questions.map((q) => ({
-          id: q.id, questionType: q.questionType, points: q.points, content: q.contentSnapshot,
+          id: q.id, type: q.type, points: q.points, content: q.contentSnapshot,
           answer: att.answers[q.id]?.answer ?? null,
           // Đã công bố kết quả mới gửi đáp án đúng + giải thích.
           answerKey: q.answerKeySnapshot, explanation: q.explanationSnapshot ?? null,

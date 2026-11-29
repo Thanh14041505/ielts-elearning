@@ -46,7 +46,7 @@ async function loadScoped(attemptId, opts) {
   return { att, a, className: classes.get(a.classId) ?? null };
 }
 
-const manualQuestions = (a) => a.sections.flatMap((s) => s.questions).filter((q) => MANUAL.includes(q.questionType));
+const manualQuestions = (a) => a.sections.flatMap((s) => s.questions).filter((q) => MANUAL.includes(q.type));
 
 function summary(att, a, className) {
   const manual = manualQuestions(a);
@@ -93,10 +93,10 @@ export const gradingMock = {
       sections: a.sections.map((s) => ({
         id: s.id, skill: s.skill, title: s.title,
         questions: s.questions.map((q) => ({
-          id: q.id, questionType: q.questionType, points: q.points, content: q.contentSnapshot,
+          id: q.id, type: q.type, points: q.points, content: q.contentSnapshot,
           answerKey: q.answerKeySnapshot, rubric: q.rubricSnapshot,
           answer: att.answers?.[q.id]?.answer ?? null,
-          manual: MANUAL.includes(q.questionType),
+          manual: MANUAL.includes(q.type),
           ...(att.graded?.[q.id] || {}),
         })),
       })),
@@ -109,7 +109,7 @@ export const gradingMock = {
     const { att, a } = await loadScoped(attemptId, { write: true });
     if (att.status === 'in_progress') throw err(409, 'CONFLICT', 'Học viên chưa nộp bài.');
     const q = a.sections.flatMap((s) => s.questions).find((x) => x.id === Number(assessmentQuestionId));
-    if (!q || !MANUAL.includes(q.questionType)) throw err(404, 'NOT_FOUND', 'Không có câu tự luận này trong bài.');
+    if (!q || !MANUAL.includes(q.type)) throw err(404, 'NOT_FOUND', 'Không có câu tự luận này trong bài.');
 
     const details = [];
     const score = Number(body.score);

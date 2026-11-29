@@ -19,6 +19,8 @@ import QuestionImportPage from './pages/questions/QuestionImportPage';
 import AssessmentsPage from './pages/assessments/AssessmentsPage';
 import AssessmentBuilderPage from './pages/assessments/AssessmentBuilderPage';
 import AnalyticsPage from './pages/analytics/AnalyticsPage';
+import DiscussionsPage from './pages/discussions/DiscussionsPage';
+import DiscussionThreadPage from './pages/discussions/DiscussionThreadPage';
 import MyTestsPage from './pages/student/MyTestsPage';
 import MyResultsPage from './pages/student/MyResultsPage';
 import AttemptPage from './pages/attempts/AttemptPage';
@@ -50,6 +52,8 @@ export default function App() {
           <Route path="classes" element={<ClassesPage />} />
           <Route path="classes/:classId" element={<ClassDetailPage />} />
           <Route path="lessons/:lessonId" element={<LessonPage />} />
+          <Route path="discussions" element={<DiscussionsPage />} />
+          <Route path="discussions/:threadId" element={<DiscussionThreadPage />} />
 
           <Route element={<RequireAuth roles={['admin']} />}>
             <Route path="users" element={<UsersPage />} />

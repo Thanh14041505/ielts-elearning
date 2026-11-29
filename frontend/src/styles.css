@@ -269,3 +269,22 @@ tr.import-warning td { background: #fffbf2; }
 .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; }
 .grid.two .card { margin-bottom: 0; }
 @media (max-width: 900px) { .grid.two { grid-template-columns: 1fr; } }
+
+/* ---- Hỏi đáp ---- */
+.thread-list { list-style: none; margin: 0; padding: 0; }
+.thread-list li { display: grid; grid-template-columns: 1fr 120px; grid-template-areas: "main meta" "sub meta"; gap: 4px 16px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.thread-list li:last-child { border-bottom: 0; }
+.thread-main { grid-area: main; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.thread-list li > .muted { grid-area: sub; }
+.thread-meta { grid-area: meta; text-align: right; align-self: center; }
+.thread-title { font-weight: 600; font-size: 1.02rem; }
+.author { display: inline-flex; gap: 6px; align-items: center; }
+.role-tag { font-size: .7rem; padding: 1px 6px; border-radius: 4px; background: #eef1f5; color: var(--muted); font-weight: 600; }
+.role-tag.staff { background: #e3f4ea; color: var(--ok); }
+.post p { margin: 10px 0 0; }
+.replies { display: flex; flex-direction: column; gap: 12px; }
+.reply { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); }
+.reply.from-staff { border-left: 3px solid var(--ok); }
+.reply.is-hidden { opacity: .6; background: #fafafa; }
+.reply-form { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+@media (max-width: 600px) { .thread-list li { grid-template-columns: 1fr; grid-template-areas: "main" "sub" "meta"; } .thread-meta { text-align: left; } }

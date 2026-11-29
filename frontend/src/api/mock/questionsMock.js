@@ -7,7 +7,7 @@
  * - Đề xuất contract gửi backend: docs/FE_PROPOSAL_QUESTIONS.md
  */
 import { ApiError } from '../client';
-import { QUESTION_TYPES } from '../../pages/questions/questionTypes';
+import { QUESTION_TYPES, TFNG_SETS, choiceKey, countWords, tfngOptions } from '../../pages/questions/questionTypes';
 
 // Khớp sql/03_seed_reference_data.sql (topic_id theo thứ tự insert).
 export const MOCK_TOPICS = [
@@ -22,40 +22,40 @@ export const MOCK_TOPICS = [
   { id: 9, slug: 'media-communication', name: 'Media and Communication' },
 ];
 
-const KEY = 'mock.questions.v1';
+const KEY = 'mock.questions.v2';
 const now = () => new Date().toISOString();
 const author = { id: 1, fullName: 'System Admin' };
 
 const SEED = [
   {
-    skill: 'listening', topicId: 1, questionType: 'multiple_choice', difficulty: 'easy', points: 1, status: 'published',
+    skill: 'listening', topicId: 1, type: 'multiple_choice', difficulty: 'easy', points: 1, status: 'published',
     content: {
       prompt: 'What is the main purpose of the announcement?',
+      responseType: 'single_choice',
       options: [
-        { id: 'A', text: 'To announce a schedule change' },
-        { id: 'B', text: 'To request payment' },
-        { id: 'C', text: 'To introduce a new teacher' },
-        { id: 'D', text: 'To cancel a course' },
+        { value: 'A', text: 'To announce a schedule change' },
+        { value: 'B', text: 'To request payment' },
+        { value: 'C', text: 'To introduce a new teacher' },
+        { value: 'D', text: 'To cancel a course' },
       ],
-      allowMultiple: false,
     },
-    answerKey: { acceptedOptionIds: ['A'] },
+    answerKey: choiceKey('A'),
     explanation: 'The speaker says the Monday class will move to Wednesday.',
   },
   {
-    skill: 'listening', topicId: 7, questionType: 'fill_blank', difficulty: 'medium', points: 2, status: 'published',
-    content: { prompt: 'The tour bus leaves at [1] from the [2] entrance.', blanks: [{ id: '1' }, { id: '2' }] },
-    answerKey: { blanks: { 1: ['7.30', '7:30', 'half past seven'], 2: ['north'] }, caseSensitive: false },
+    skill: 'listening', topicId: 7, type: 'fill_blank', difficulty: 'medium', points: 1, status: 'published',
+    content: { prompt: 'The tour bus leaves from the ______ entrance.', responseType: 'text', maxWords: 1, placeholder: 'One word' },
+    answerKey: { answer: 'north', acceptedAnswers: ['north'], maxWords: 1, gradingMethod: 'normalized_exact' },
     explanation: null,
   },
   {
-    skill: 'reading', topicId: 3, questionType: 'true_false_not_given', difficulty: 'medium', points: 1, status: 'published',
-    content: { statement: 'Plastic recycling rates have doubled in the last decade.', variant: 'TFNG' },
-    answerKey: { answer: 'NOT_GIVEN' },
+    skill: 'reading', topicId: 3, type: 'true_false_not_given', difficulty: 'medium', points: 1, status: 'published',
+    content: { prompt: 'Plastic recycling rates have doubled in the last decade.', responseType: 'single_choice', options: tfngOptions('TFNG') },
+    answerKey: choiceKey('NOT GIVEN'),
     explanation: 'The passage mentions recycling but gives no figures for the decade.',
   },
   {
-    skill: 'reading', topicId: 8, questionType: 'matching', difficulty: 'hard', points: 3, status: 'draft',
+    skill: 'reading', topicId: 8, type: 'matching', difficulty: 'hard', points: 3, status: 'draft',
     content: {
       prompt: 'Match each scientist with their discovery.',
       items: [{ id: '1', text: 'Marie Curie' }, { id: '2', text: 'Alexander Fleming' }, { id: '3', text: 'Gregor Mendel' }],
@@ -65,13 +65,13 @@ const SEED = [
     explanation: null,
   },
   {
-    skill: 'reading', topicId: 4, questionType: 'short_answer', difficulty: 'medium', points: 1, status: 'published',
-    content: { prompt: 'What device did the inventor first test the battery in?', maxWords: 2 },
-    answerKey: { accepted: ['a radio', 'radio'], caseSensitive: false },
+    skill: 'reading', topicId: 4, type: 'short_answer', difficulty: 'medium', points: 1, status: 'published',
+    content: { prompt: 'What device did the inventor first test the battery in?', responseType: 'text', maxWords: 2 },
+    answerKey: { answer: 'a radio', acceptedAnswers: ['a radio', 'radio'], maxWords: 2, gradingMethod: 'normalized_exact' },
     explanation: null,
   },
   {
-    skill: 'writing', topicId: 1, questionType: 'essay', difficulty: 'hard', points: 9, status: 'published',
+    skill: 'writing', topicId: 1, type: 'essay', difficulty: 'hard', points: 9, status: 'published',
     content: {
       prompt: 'Some people believe that university education should be free for everyone. To what extent do you agree or disagree?',
       minWords: 250,
@@ -81,7 +81,7 @@ const SEED = [
     explanation: null,
   },
   {
-    skill: 'speaking', topicId: 5, questionType: 'file_submission', difficulty: 'medium', points: 9, status: 'draft',
+    skill: 'speaking', topicId: 5, type: 'file_submission', difficulty: 'medium', points: 9, status: 'draft',
     content: { prompt: 'Describe a healthy habit you have. You should say what it is, when you started it, and why it is important to you.', allowedTypes: ['mp3', 'wav', 'webm'], maxFiles: 1 },
     answerKey: null,
     rubric: QUESTION_TYPES.file_submission.newRubric(),
@@ -123,6 +123,18 @@ const withTopic = (q) => ({ ...q, topicName: MOCK_TOPICS.find((t) => t.id === q.
 const notFound = () => new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Question not found.' });
 
 // ---------- Validate giống backend (422 + details theo field) ----------
+// 3 dạng multiple_choice / true_false_not_given / fill_blank kiểm tra theo đúng questionSchemas.js của backend:
+// đáp án phải là một lựa chọn, acceptedAnswers chứa answer và không trùng, fill_blank không vượt maxWords...
+const norm = (s) => String(s ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+
+function checkAnswerList(k, add) {
+  const list = k.acceptedAnswers || [];
+  if (!String(k.answer || '').trim()) add('answerKey.answer', 'Chọn / nhập đáp án đúng');
+  else if (!list.map(norm).includes(norm(k.answer))) add('answerKey.acceptedAnswers', 'Danh sách đáp án chấp nhận phải gồm đáp án chính');
+  if (new Set(list.map(norm)).size !== list.length) add('answerKey.acceptedAnswers', 'Đáp án chấp nhận bị trùng');
+  if (k.gradingMethod !== 'normalized_exact') add('answerKey.gradingMethod', 'gradingMethod phải là normalized_exact');
+}
+
 function validate(q) {
   const errs = [];
   const add = (field, message) => errs.push({ in: 'body', field, message });
@@ -130,37 +142,44 @@ function validate(q) {
   const k = q.answerKey || {};
   const blank = (s) => !s || !String(s).trim();
 
-  if (!QUESTION_TYPES[q.questionType]) add('questionType', 'Dạng câu hỏi không hợp lệ');
+  if (!QUESTION_TYPES[q.type]) add('type', 'Dạng câu hỏi không hợp lệ');
   if (!['listening', 'reading', 'writing', 'speaking'].includes(q.skill)) add('skill', 'Chọn kỹ năng');
   if (!(q.points >= 0)) add('points', 'Điểm phải ≥ 0');
 
-  switch (q.questionType) {
+  switch (q.type) {
     case 'multiple_choice':
-      if (blank(c.prompt)) add('content.prompt', 'Nhập câu hỏi');
-      if ((c.options || []).length < 2) add('content.options', 'Cần ít nhất 2 lựa chọn');
-      if ((c.options || []).some((o) => blank(o.text))) add('content.options', 'Không để trống lựa chọn');
-      if (!k.acceptedOptionIds?.length) add('answerKey', 'Chọn ít nhất một đáp án đúng');
-      if (!c.allowMultiple && k.acceptedOptionIds?.length > 1) add('answerKey', 'Chỉ được một đáp án đúng (hoặc bật "nhiều đáp án")');
-      break;
-    case 'fill_blank': {
-      if (blank(c.prompt)) add('content.prompt', 'Nhập đề có chỗ trống');
-      const ids = [...String(c.prompt || '').matchAll(/\[(\d+)\]/g)].map((m) => m[1]);
-      if (!ids.length) add('content.prompt', 'Đánh dấu chỗ trống bằng [1], [2]...');
-      ids.forEach((id) => { if (!k.blanks?.[id]?.length) add(`answerKey.blanks.${id}`, `Nhập đáp án cho chỗ trống [${id}]`); });
+    case 'true_false_not_given': {
+      const values = (c.options || []).map((o) => o.value);
+      if (blank(c.prompt)) add('content.prompt', q.type === 'multiple_choice' ? 'Nhập câu hỏi' : 'Nhập nhận định');
+      if (c.responseType !== 'single_choice') add('content.responseType', 'responseType phải là single_choice');
+      if (q.type === 'multiple_choice') {
+        if (values.length < 2 || values.length > 8) add('content.options', 'Cần 2–8 lựa chọn');
+        if ((c.options || []).some((o) => blank(o.text) || blank(o.value))) add('content.options', 'Không để trống lựa chọn');
+      } else if (!Object.values(TFNG_SETS).some((set) => set.length === values.length && set.every((v) => values.includes(v)))) {
+        add('content.options', 'Lựa chọn phải là TRUE/FALSE/NOT GIVEN hoặc YES/NO/NOT GIVEN');
+      }
+      if (new Set(values.map(norm)).size !== values.length) add('content.options', 'Giá trị lựa chọn bị trùng');
+      checkAnswerList(k, add);
+      if (k.answer && !values.includes(k.answer)) add('answerKey.answer', 'Đáp án phải là một trong các lựa chọn');
+      (k.acceptedAnswers || []).forEach((v) => { if (!values.includes(v)) add('answerKey.acceptedAnswers', `"${v}" không phải một lựa chọn`); });
       break;
     }
-    case 'true_false_not_given':
-      if (blank(c.statement)) add('content.statement', 'Nhập nhận định');
-      if (!['TRUE', 'FALSE', 'NOT_GIVEN'].includes(k.answer)) add('answerKey', 'Chọn đáp án');
+    case 'fill_blank':
+    case 'short_answer': {
+      if (blank(c.prompt)) add('content.prompt', q.type === 'fill_blank' ? 'Nhập đề có chỗ trống ______' : 'Nhập câu hỏi');
+      if (c.responseType !== 'text') add('content.responseType', 'responseType phải là text');
+      if (!(Number.isInteger(c.maxWords) && c.maxWords >= 1 && c.maxWords <= 10)) add('content.maxWords', 'Số từ tối đa từ 1 đến 10');
+      if (k.maxWords !== c.maxWords) add('answerKey.maxWords', 'maxWords của đáp án phải bằng của đề');
+      checkAnswerList(k, add);
+      (k.acceptedAnswers || []).forEach((v) => {
+        if (countWords(v) > c.maxWords) add('answerKey.acceptedAnswers', `Đáp án "${v}" dài hơn ${c.maxWords} từ`);
+      });
       break;
+    }
     case 'matching':
       if ((c.items || []).some((i) => blank(i.text)) || !(c.items || []).length) add('content.items', 'Nhập đủ các mục cần ghép');
       if ((c.options || []).some((o) => blank(o.text)) || (c.options || []).length < 2) add('content.options', 'Nhập đủ các lựa chọn');
       if ((c.items || []).some((i) => !k.pairs?.[i.id])) add('answerKey', 'Chọn đáp án cho mọi mục');
-      break;
-    case 'short_answer':
-      if (blank(c.prompt)) add('content.prompt', 'Nhập câu hỏi');
-      if (!k.accepted?.length) add('answerKey', 'Nhập ít nhất một đáp án chấp nhận');
       break;
     case 'essay':
     case 'file_submission':
@@ -173,17 +192,17 @@ function validate(q) {
 }
 
 // Chỉ nhận các field được phép (giống .strict() phía backend).
-const FIELDS = ['skill', 'topicId', 'questionType', 'difficulty', 'content', 'answerKey', 'rubric', 'explanation', 'points', 'status'];
+const FIELDS = ['skill', 'topicId', 'type', 'difficulty', 'content', 'answerKey', 'rubric', 'explanation', 'points', 'status'];
 const pick = (b) => Object.fromEntries(Object.entries(b).filter(([k]) => FIELDS.includes(k)));
 
 export const questionsMock = {
-  async list({ page = 1, pageSize = 20, q, skill, topicId, difficulty, questionType, status } = {}) {
+  async list({ page = 1, pageSize = 20, q, skill, topicId, difficulty, type, status } = {}) {
     const term = (q || '').trim().toLowerCase();
     const rows = db
       .filter((x) => (!skill || x.skill === skill)
         && (!topicId || x.topicId === Number(topicId))
         && (!difficulty || x.difficulty === difficulty)
-        && (!questionType || x.questionType === questionType)
+        && (!type || x.type === type)
         && (status ? x.status === status : x.status !== 'archived')
         && (!term || JSON.stringify(x.content).toLowerCase().includes(term)))
       .sort((a, b) => b.id - a.id);
@@ -214,7 +233,7 @@ export const questionsMock = {
     const i = db.findIndex((x) => x.id === Number(id));
     if (i < 0) throw notFound();
     // Không cho đổi dạng câu hỏi sau khi tạo (đề đã dùng câu này sẽ lệch).
-    const next = { ...db[i], ...pick(body), questionType: db[i].questionType, updatedAt: now() };
+    const next = { ...db[i], ...pick(body), type: db[i].type, updatedAt: now() };
     validate(next);
     db[i] = next;
     save();

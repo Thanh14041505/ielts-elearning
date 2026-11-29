@@ -12,6 +12,7 @@ import { assessmentsMock } from './mock/assessmentsMock';
 import { attemptsMock } from './mock/attemptsMock';
 import { gradingMock } from './mock/gradingMock';
 import { analyticsMock } from './mock/analyticsMock';
+import { discussionsMock } from './mock/discussionsMock';
 
 const data = (p) => p.then((json) => json?.data ?? null);
 
@@ -72,7 +73,7 @@ export const meApi = {
 export const USE_MOCK_QUESTIONS = import.meta.env.VITE_USE_MOCK_QUESTIONS !== 'false';
 
 const realQuestionsApi = {
-  list: (query) => api.get('/questions', query), // { page, pageSize, q, skill, topicId, difficulty, questionType, status }
+  list: (query) => api.get('/questions', query), // { page, pageSize, q, skill, topicId, difficulty, type, status }
   get: (id) => data(api.get(`/questions/${id}`)),
   create: (payload) => data(api.post('/questions', payload)),
   update: (id, payload) => data(api.patch(`/questions/${id}`, payload)),
@@ -137,4 +138,21 @@ const realAnalyticsApi = {
 
 export const analyticsApi = USE_MOCK_ANALYTICS ? analyticsMock : realAnalyticsApi;
 
-// TODO (chờ backend): files (upload bài nói), discussions.
+// ----- Hỏi đáp trong lớp (API_CONTRACT mục 7) -----
+export const USE_MOCK_DISCUSSIONS = import.meta.env.VITE_USE_MOCK_DISCUSSIONS !== 'false';
+
+const realDiscussionsApi = {
+  list: (query) => api.get('/discussions', query), // { classId, status, q, mine, page, pageSize }
+  get: (threadId) => data(api.get(`/discussions/${threadId}`)),
+  create: (classId, payload) => data(api.post(`/classes/${classId}/discussions`, payload)), // { title, body }
+  reply: (threadId, payload) => data(api.post(`/discussions/${threadId}/replies`, payload)), // { body }
+  setStatus: (threadId, status) => data(api.patch(`/discussions/${threadId}`, { status })),
+  setReplyStatus: async (threadId, replyId, status) => {
+    await api.patch(`/discussion-replies/${replyId}`, { status });
+    return data(api.get(`/discussions/${threadId}`));
+  },
+};
+
+export const discussionsApi = USE_MOCK_DISCUSSIONS ? discussionsMock : realDiscussionsApi;
+
+// TODO (chờ backend): files (upload bài nói, tài liệu).

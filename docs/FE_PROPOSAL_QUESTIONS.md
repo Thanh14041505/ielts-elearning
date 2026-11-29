@@ -1,23 +1,28 @@
-# Đề xuất API ngân hàng câu hỏi, đề thi, làm bài, chấm bài và thống kê (FE → BE)
+# Đề xuất API ngân hàng câu hỏi, đề thi, làm bài, chấm bài, thống kê và hỏi đáp (FE → BE)
 
 > Người viết: FE (Đức). Trạng thái: **đề xuất**, chờ Thanh xác nhận hoặc sửa.
 > FE đang chạy bằng dữ liệu giả có đúng hình dạng dưới đây (`frontend/src/api/mock/questionsMock.js`, `assessmentsMock.js`, `attemptsMock.js`, `gradingMock.js`).
 > Khi API thật xong: đặt `VITE_USE_MOCK_QUESTIONS` / `_ASSESSMENTS` / `_ATTEMPTS` / `_GRADING` = `false` trong `frontend/.env`. Nếu Thanh đổi tên field hay route, ghi vào đây để FE sửa `src/api/services.js`.
 
 Mọi field đều bám theo bảng `questions` trong `sql/02_schema.sql`, viết theo camelCase giống các DTO hiện có:
-`content_json` → `content`, `answer_key_json` → `answerKey`, `rubric_json` → `rubric`, `skill_id` → `skill` (mã chữ).
+`content_json` → `content`, `answer_key_json` → `answerKey`, `rubric_json` → `rubric`, `skill_id` → `skill` (mã chữ), `question_type` → `type`.
+
+> **Cập nhật 29/11:** FE đã đổi theo `docs/QUESTION_BANK_DESIGN.md` và `questionSchemas.js` của Thanh (commit `6af4f8c` trên `main`):
+> field `type` (không còn `questionType`), lựa chọn `{ value, text }`, đáp án `{ answer, acceptedAnswers, gradingMethod: "normalized_exact" }`,
+> trắc nghiệm một đáp án (`responseType: "single_choice"`), điền từ mỗi câu một chỗ trống có `maxWords`. FE kiểm tra dữ liệu giống hệt `validateQuestionPayload`.
+> 4 dạng còn lại (`matching`, `short_answer`, `essay`, `file_submission`) vẫn là **đề xuất của FE**, chờ Thanh chốt (xem câu hỏi cuối `QUESTION_BANK_DESIGN.md`).
 
 ## Endpoint
 
 | Method | Path | Quyền | Ghi chú |
 |---|---|---|---|
-| GET | `/questions` | Admin, Teacher | Query: `page, pageSize, q, skill, topicId, difficulty, questionType, status`. Bỏ trống `status` thì trả nháp + đã công bố (ẩn `archived`). |
+| GET | `/questions` | Admin, Teacher | Query: `page, pageSize, q, skill, topicId, difficulty, type, status`. Bỏ trống `status` thì trả nháp + đã công bố (ẩn `archived`). |
 | GET | `/questions/:questionId` | Admin, Teacher | Có `answerKey`, `rubric` (màn quản trị). |
 | POST | `/questions` | Admin, Teacher | Body như DTO, trừ `id`, `createdBy`, các mốc thời gian. Trả `201 { data }`. |
-| PATCH | `/questions/:questionId` | Admin, Teacher (chủ câu hỏi?) | Gửi từng phần. **Không đổi được `questionType`.** Lưu trữ = `{ "status": "archived" }`. |
+| PATCH | `/questions/:questionId` | Admin, Teacher (chủ câu hỏi?) | Gửi từng phần. **Không đổi được `type`.** Lưu trữ = `{ "status": "archived" }`. |
 | GET | `/topics` | Đã đăng nhập | `[{ id, slug, name }]`, chỉ topic `active`. |
 
-Lỗi validate dùng format hiện tại: `422 VALIDATION_ERROR` với `details[].field` dạng đường dẫn, ví dụ `content.prompt`, `content.options`, `answerKey`, `answerKey.blanks.1`, `rubric`. FE đang hiển thị lỗi dưới đúng ô theo các tên này.
+Lỗi validate dùng format hiện tại: `422 VALIDATION_ERROR` với `details[].field` dạng đường dẫn, ví dụ `content.prompt`, `content.options`, `content.maxWords`, `answerKey.answer`, `answerKey.acceptedAnswers`, `answerKey.maxWords`, `rubric` (giống `path` trong `validateQuestionPayload`). FE đang hiển thị lỗi dưới đúng ô theo các tên này.
 
 ## Question DTO
 
@@ -27,7 +32,7 @@ Lỗi validate dùng format hiện tại: `422 VALIDATION_ERROR` với `details[
   "skill": "listening",
   "topicId": 1,
   "topicName": "Education",
-  "questionType": "multiple_choice",
+  "type": "multiple_choice",
   "difficulty": "easy",
   "points": 1,
   "status": "published",
@@ -43,24 +48,24 @@ Lỗi validate dùng format hiện tại: `422 VALIDATION_ERROR` với `details[
 
 ## `content` / `answerKey` theo từng dạng
 
-| questionType | content | answerKey |
-|---|---|---|
-| `multiple_choice` | `{ prompt, options: [{ id: "A", text }], allowMultiple }` | `{ acceptedOptionIds: ["A"] }` |
-| `fill_blank` | `{ prompt: "The bus leaves at [1] from [2].", blanks: [{ id: "1" }, { id: "2" }] }` | `{ blanks: { "1": ["7.30", "7:30"], "2": ["north"] }, caseSensitive: false }` |
-| `true_false_not_given` | `{ statement, variant: "TFNG" \| "YNNG" }` | `{ answer: "TRUE" \| "FALSE" \| "NOT_GIVEN" }` (YNNG cũng dùng 3 giá trị này) |
-| `matching` | `{ prompt, items: [{ id: "1", text }], options: [{ id: "A", text }] }` | `{ pairs: { "1": "B", "2": "A" } }` |
-| `short_answer` | `{ prompt, maxWords }` | `{ accepted: ["a radio", "radio"], caseSensitive: false }` |
-| `essay` | `{ prompt, minWords }` | `null`; `rubric: { criteria: [{ name, maxScore }] }` |
-| `file_submission` | `{ prompt, allowedTypes: ["mp3","wav","webm"], maxFiles }` | `null`; `rubric` như essay |
+| type | content | answerKey | Trạng thái |
+|---|---|---|---|
+| `multiple_choice` | `{ prompt, responseType: "single_choice", options: [{ value: "A", text }] }` (2–8 lựa chọn) | `{ answer: "A", acceptedAnswers: ["A"], gradingMethod: "normalized_exact" }` | ✅ giống BE |
+| `true_false_not_given` | `{ prompt, responseType: "single_choice", options: [TRUE, FALSE, NOT GIVEN] }` hoặc YES/NO/NOT GIVEN, mỗi option `{ value, text }` | `{ answer: "NOT GIVEN", acceptedAnswers: ["NOT GIVEN"], gradingMethod }` | ✅ giống BE |
+| `fill_blank` | `{ prompt: "The project began in ______.", responseType: "text", maxWords: 1, placeholder? }` | `{ answer: "2019", acceptedAnswers: ["2019"], maxWords: 1, gradingMethod }` | ✅ giống BE |
+| `short_answer` | `{ prompt, responseType: "text", maxWords }` | `{ answer, acceptedAnswers, maxWords, gradingMethod }` (giống `fill_blank`, chỉ khác là đề không có ô trống) | ⏳ FE đề xuất |
+| `matching` | `{ prompt, items: [{ id: "1", text }], options: [{ id: "A", text }] }` | `{ pairs: { "1": "B", "2": "A" } }` | ⏳ FE đề xuất |
+| `essay` | `{ prompt, minWords }` | `null`; `rubric: { criteria: [{ name, maxScore }] }` | ⏳ FE đề xuất |
+| `file_submission` | `{ prompt, allowedTypes: ["mp3","wav","webm"], maxFiles }` | `null`; `rubric` như essay | ⏳ FE đề xuất |
 
-Quy tắc chấm tự động FE đang giả định (để thống nhất với code chấm của BE):
-- So khớp đáp án text: bỏ khoảng trắng hai đầu, gộp nhiều khoảng trắng thành một, không phân biệt hoa/thường trừ khi `caseSensitive: true`.
-- `multiple_choice` có `allowMultiple`: đúng khi chọn **đủ và chỉ** các đáp án đúng.
+Quy tắc chấm tự động FE đang dùng (giống `normalized_exact` của BE):
+- Bỏ khoảng trắng thừa, chuẩn hóa NFC, không phân biệt hoa/thường; đúng khi khớp **một** giá trị trong `acceptedAnswers`.
+- Câu trắc nghiệm, TFNG, điền từ, trả lời ngắn: đúng thì được đủ `points`, sai thì 0.
 
 ## Câu hỏi cần Thanh chốt
 
 1. Giáo viên được sửa câu hỏi của người khác không, hay chỉ câu mình tạo? (FE chưa chặn.)
-2. Có cần nhóm câu hỏi (`question_groups`: đoạn đọc/audio dùng chung) ngay ở API đầu tiên không? FE sẽ làm màn này sau khi có upload file.
+2. ~~Có cần nhóm câu hỏi ngay không?~~ Thanh đã có `question_groups` + `group_position`. FE sẽ làm màn soạn nhóm (đoạn đọc/audio + các câu) khi có API; cần chốt route, vd `GET/POST /question-groups`.
 3. Đồng ý dùng `skill` dạng mã chữ (`listening`…) thay vì `skillId` số?
 
 
@@ -111,7 +116,7 @@ Bám theo bảng `assessments`, `assessment_sections`, `assessment_questions`. F
       "id": 10, "skill": "listening", "title": "Listening", "instructions": "", "position": 0, "timeLimitMinutes": null,
       "questions": [
         {
-          "id": 100, "questionId": 2, "position": 0, "questionType": "fill_blank", "points": 2.5,
+          "id": 100, "questionId": 2, "position": 0, "type": "fill_blank", "points": 2.5,
           "question": { "id": 2, "skill": "listening", "difficulty": "medium", "topicName": "Travel and Transport", "content": { "...": "..." } }
         }
       ]
@@ -155,29 +160,32 @@ Server cần một job định kỳ chốt các lượt `in_progress` đã quá 
 
 ## Định dạng `answer` theo dạng câu
 
-| questionType | answer |
-|---|---|
-| `multiple_choice` | `{ "selected": ["A"] }` |
-| `fill_blank` | `{ "blanks": { "1": "7:30", "2": "north" } }` |
-| `true_false_not_given` | `{ "answer": "NOT_GIVEN" }` |
-| `matching` | `{ "pairs": { "1": "B", "2": "A" } }` |
-| `short_answer` / `essay` | `{ "text": "..." }` |
-| `file_submission` | `{ "files": [{ "fileId": 12 }] }` — FE hiện chỉ có `{ name, size }` vì chưa có `POST /files` |
+Theo `content.responseType` của câu:
 
-Chấm: câu nhiều ý (`fill_blank`, `matching`) chấm từng ý, điểm chia đều; `short_answer` vượt `maxWords` vẫn so khớp bình thường (FE chỉ cảnh báo) — **cần Thanh chốt**.
+| type | answer |
+|---|---|
+| `multiple_choice`, `true_false_not_given` (`single_choice`) | `{ "value": "A" }` / `{ "value": "NOT GIVEN" }` |
+| `fill_blank`, `short_answer` (`text`) | `{ "text": "2019" }` |
+| `matching` | `{ "pairs": { "1": "B", "2": "A" } }` |
+| `essay` | `{ "text": "..." }` |
+| `file_submission` | `{ "files": [{ "fileId": 12 }] }`. FE hiện chỉ có `{ name, size }`, sẽ đổi sang `fileId` khi nối `POST /files` (purpose `submission`) |
+
+Chấm: `matching` chấm từng mục, điểm chia đều. Câu dạng text vượt `maxWords` không thể khớp đáp án (vì `acceptedAnswers` đã ≤ `maxWords`), nên tự động bị tính sai; FE chỉ cảnh báo khi đang gõ.
 
 ## Câu hỏi cần Thanh chốt (làm bài)
 
 7. Đồng ý thêm `GET /me/assessments` cho màn "Luyện tập & thi thử" không?
 8. Điểm từng phần cho câu nhiều chỗ trống/ghép nối (partial credit) — giữ hay chấm cả câu đúng/sai?
-9. Trả lời ngắn vượt số từ tối đa: tính sai luôn hay vẫn chấm theo nội dung?
+9. ~~Trả lời ngắn vượt số từ~~: theo cách chấm của Thanh thì tự bị sai, FE làm theo.
 
 
 ---
 
 # Phần 4 — Nhập câu hỏi từ file (QB-05)
 
-FE đã làm màn `/questions/import`: **FE đọc file CSV** (UTF-8 hoặc Windows-1258, dấu `,` hoặc `;`), kiểm tra từng dòng để xem trước, rồi gửi các dòng hợp lệ dạng JSON. Logic đọc/kiểm tra ở `frontend/src/pages/questions/importCsv.js`.
+FE đã làm màn `/questions/import`: **FE đọc file Excel `.xlsx`** (sheet đầu tiên) **hoặc CSV** (UTF-8 hoặc Windows-1258, dấu `,` hoặc `;`), kiểm tra từng dòng để xem trước, rồi gửi các dòng hợp lệ dạng JSON. Logic đọc/kiểm tra ở `frontend/src/pages/questions/importCsv.js` và `questionExcel.js`.
+
+**Xuất Excel:** nút "Xuất Excel" ở `/questions` (Admin, GV, Manager) xuất các câu đang lọc, FE tự tạo file `.xlsx` từ `GET /questions` (gọi lần lượt từng trang, `pageSize=100`). Cột giống file nhập nên sửa xong nhập lại được (câu trắc nghiệm).
 
 | Method | Path | Ghi chú |
 |---|---|---|
@@ -189,6 +197,7 @@ Khác với API_CONTRACT (đang ghi multipart XLSX): đề xuất nhận JSON đ
 
 10. Nhận JSON như trên hay nhận file xlsx/csv multipart?
 11. Chủ đề trong file không có trong bảng `topics` (vd "Grammar - Tenses"): để trống (FE đang làm) hay cho Admin tạo topic mới khi nhập?
+18. Để xuất Excel, `GET /questions` (với Admin/GV/Manager) có trả kèm `answerKey` và `explanation` không? Nếu danh sách không trả đáp án thì cần thêm `GET /questions/export?…bộ lọc…` trả đủ, hoặc FE phải gọi `GET /questions/:id` cho từng câu (chậm).
 
 
 ---
@@ -249,3 +258,33 @@ Cách FE đang tính (để BE làm giống, file `frontend/src/api/mock/analyti
 
 14. Giáo viên có được xem thống kê của các lớp mình phụ trách không (PRD 4.2 có nhắc)? FE hiện chỉ mở cho Admin/Manager; nếu cho phép thì BE lọc theo phân công, FE chỉ cần thêm menu.
 15. Ngày trong `activity` tính theo múi giờ nào? FE đề xuất `Asia/Ho_Chi_Minh`.
+
+# Phần 7 — Hỏi đáp trong lớp (COMM-01, COMM-02, API_CONTRACT mục 7)
+
+Dùng đúng 2 bảng có sẵn trong `sql/02_schema.sql`: `discussion_threads` (`status` open | closed | hidden) và `discussion_replies` (`status` visible | hidden). Không cần đổi schema.
+
+Quyền (COMM-02, BE kiểm tra ở mọi endpoint):
+- **Xem:** học viên có ghi danh `active` trong lớp, giáo viên được phân công lớp, Admin, Cán bộ quản lý.
+- **Đặt câu hỏi / trả lời:** học viên của lớp, giáo viên của lớp, Admin. **Manager chỉ xem.**
+- **Đóng / mở lại:** người hỏi, giáo viên của lớp, Admin. Chủ đề `closed` không nhận trả lời mới (`409 CONFLICT`).
+- **Ẩn / hiện (kiểm duyệt):** giáo viên của lớp, Admin. Học viên không thấy chủ đề/câu trả lời bị ẩn: chủ đề ẩn trả `404`, câu trả lời ẩn bị lọc khỏi danh sách.
+
+| Method | Path | Ghi chú |
+|---|---|---|
+| GET | `/discussions` | **FE đề xuất thêm.** Chủ đề trong mọi lớp người dùng được xem. Query `classId`, `status`, `q` (tìm trong tiêu đề + nội dung), `mine=true`, `page`, `pageSize`. Mặc định bỏ `hidden`; sắp theo `lastActivityAt` giảm dần. Mỗi dòng: `{ id, classId, className, classCode, title, status, author: { id, fullName, role }, replyCount, teacherReplied, createdAt, lastActivityAt, isMine }`. |
+| GET | `/classes/:classId/discussions` | Giống trên nhưng một lớp (như API_CONTRACT). FE dùng được cả hai. |
+| POST | `/classes/:classId/discussions` | Body `{ "title": "…", "body": "…" }`. `title` 5–200 ký tự, `body` 1–5000 → sai trả `422` theo field. Trả về chi tiết chủ đề. |
+| GET | `/discussions/:threadId` | Như dòng danh sách + `body`, `replies: [{ id, author, body, status, createdAt }]`, `permissions: { reply, close, moderate }` để FE ẩn/hiện nút. |
+| POST | `/discussions/:threadId/replies` | Body `{ "body": "…" }`. Cập nhật `lastActivityAt` của chủ đề. Trả về chi tiết chủ đề. |
+| PATCH | `/discussions/:threadId` | Body `{ "status": "open" \| "closed" \| "hidden" }`. Trả về chi tiết chủ đề. |
+| PATCH | `/discussion-replies/:replyId` | Body `{ "status": "visible" \| "hidden" }`. |
+
+Ghi chú:
+- `replyCount` và `teacherReplied` chỉ tính câu trả lời `visible`. `teacherReplied` = có câu trả lời của giáo viên/Admin (để học viên biết câu hỏi đã được giải đáp).
+- `lastActivityAt` = thời điểm câu trả lời mới nhất, hoặc `created_at` nếu chưa có. Có thể tính bằng `MAX(reply.created_at)` hoặc thêm cột.
+- Nội dung là văn bản thuần, FE hiển thị qua React (tự escape), không render HTML.
+
+## Câu hỏi cần Thanh chốt (hỏi đáp)
+
+16. Có thêm `GET /discussions` (gộp mọi lớp) được không, hay FE chỉ gọi theo từng lớp?
+17. Người viết có được **sửa / xóa** câu hỏi, câu trả lời của mình không? FE hiện chưa làm (schema không có cột `edited_at`).

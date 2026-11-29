@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { assessmentsApi, classesApi, meApi, usersApi } from '../../api/services';
+import { assessmentsApi, classesApi, discussionsApi, meApi, usersApi } from '../../api/services';
 import { useAuth } from '../../auth/AuthContext';
 import { useAsync } from '../../components/useAsync';
 import { formatDate } from '../../components/format';
@@ -37,13 +37,17 @@ export default function ClassDetailPage() {
       </Card>
 
       {user.role === 'student' ? (
-        <StudentLessons classId={Number(classId)} />
+        <>
+          <StudentLessons classId={Number(classId)} />
+          <ClassDiscussionsCard classId={classId} canPost />
+        </>
       ) : (
         <>
           {isAdmin && <TeachersCard cls={c} onChange={cls.reload} />}
           <EnrollmentsCard classId={classId} canEdit={isAdmin} onChange={cls.reload} />
           <ClassAssessmentsCard classId={classId} canCreate={isAdmin || user.role === 'teacher'} />
           <ClassProgressCard classId={classId} />
+          <ClassDiscussionsCard classId={classId} canPost={user.role !== 'manager'} />
         </>
       )}
     </>
@@ -238,6 +242,34 @@ function ClassAssessmentsCard({ classId, canCreate }) {
             </tbody>
           </table>
         </div>
+      )}
+    </Card>
+  );
+}
+
+/** 5 câu hỏi mới hoạt động gần nhất của lớp + lối vào trang Hỏi đáp. */
+function ClassDiscussionsCard({ classId, canPost }) {
+  const list = useAsync(() => discussionsApi.list({ classId, pageSize: 5 }), [classId]);
+  const total = list.data?.pagination?.totalItems ?? 0;
+  return (
+    <Card title="Hỏi đáp của lớp"
+      actions={(
+        <div className="row">
+          {canPost && <Link className="btn btn-primary" to={`/discussions?classId=${classId}&new=1`}>+ Đặt câu hỏi</Link>}
+          {total > 0 && <Link to={`/discussions?classId=${classId}`}>Xem tất cả ({total})</Link>}
+        </div>
+      )}>
+      <Alert error={list.error} />
+      {list.loading ? <Spinner /> : !list.data?.data.length ? <EmptyState>Chưa có câu hỏi nào trong lớp.</EmptyState> : (
+        <ul className="list">
+          {list.data.data.map((t) => (
+            <li key={t.id}>
+              <Link to={`/discussions/${t.id}`}>{t.title}</Link>
+              <span className="muted small">{t.author.fullName} · {t.replyCount} trả lời · {formatDate(t.lastActivityAt)}</span>
+              {t.status === 'closed' && <span className="badge">Đã đóng</span>}
+            </li>
+          ))}
+        </ul>
       )}
     </Card>
   );

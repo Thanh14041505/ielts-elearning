@@ -12,7 +12,7 @@
 import { ApiError } from '../client';
 import { questionsMock } from './questionsMock';
 
-const KEY = 'mock.assessments.v1';
+const KEY = 'mock.assessments.v2';
 const now = () => new Date().toISOString();
 const author = { id: 1, fullName: 'System Admin' };
 
@@ -51,7 +51,7 @@ function withStats(a) {
     ...a,
     questionCount: qs.length,
     totalPoints: Math.round(qs.reduce((t, q) => t + Number(q.points || 0), 0) * 100) / 100,
-    manualGradedCount: qs.filter((q) => ['essay', 'file_submission'].includes(q.questionType)).length,
+    manualGradedCount: qs.filter((q) => ['essay', 'file_submission'].includes(q.type)).length,
   };
 }
 
@@ -70,7 +70,7 @@ function validateMeta(a) {
   return d;
 }
 
-/** Nhận cây phần/câu hỏi từ client, gán id mới cho phần/câu mới, lấy questionType từ ngân hàng. */
+/** Nhận cây phần/câu hỏi từ client, gán id mới cho phần/câu mới, lấy type từ ngân hàng. */
 async function normalizeSections(sections = []) {
   const out = [];
   for (const [si, s] of sections.entries()) {
@@ -79,7 +79,7 @@ async function normalizeSections(sections = []) {
       const src = await questionsMock.get(q.questionId).catch(() => null);
       if (!src) throw invalid([{ in: 'body', field: `sections.${si}.questions.${qi}`, message: `Câu hỏi #${q.questionId} không tồn tại` }]);
       questions.push({
-        id: q.id || ++seq.q, questionId: src.id, position: qi, questionType: src.questionType,
+        id: q.id || ++seq.q, questionId: src.id, position: qi, type: src.type,
         points: q.points != null && q.points !== '' ? Number(q.points) : src.points,
         question: { id: src.id, skill: src.skill, difficulty: src.difficulty, topicName: src.topicName, status: src.status, content: src.content },
       });

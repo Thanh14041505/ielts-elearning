@@ -146,7 +146,7 @@ export default function AttemptPage() {
   if (!att) return <Spinner full />;
 
   const q = flat[current];
-  const answeredCount = flat.filter((x) => isAnswered(x.questionType, answers[x.id])).length;
+  const answeredCount = flat.filter((x) => isAnswered(x.type, answers[x.id])).length;
   const unanswered = flat.length - answeredCount;
   const lowTime = remaining != null && remaining < 5 * 60 * 1000;
   const toggleFlag = (id) => {
@@ -199,7 +199,7 @@ export default function AttemptPage() {
               <div className="q-grid">
                 {flat.map((x, i) => (x.sectionIndex !== si ? null : (
                   <button type="button" key={x.id} onClick={() => setCurrent(i)}
-                    className={`q-cell ${i === current ? 'current' : ''} ${isAnswered(x.questionType, answers[x.id]) ? 'done' : ''} ${flagged.has(x.id) ? 'flag' : ''}`}
+                    className={`q-cell ${i === current ? 'current' : ''} ${isAnswered(x.type, answers[x.id]) ? 'done' : ''} ${flagged.has(x.id) ? 'flag' : ''}`}
                     aria-label={`Câu ${i + 1}`}>
                     {i + 1}
                   </button>
@@ -224,7 +224,7 @@ export default function AttemptPage() {
               <Button variant="ghost" onClick={() => toggleFlag(q.id)}>{flagged.has(q.id) ? '★ Bỏ đánh dấu' : '☆ Đánh dấu xem lại'}</Button>
             </div>
           </div>
-          <AnswerInput qid={q.id} type={q.questionType} content={q.content} value={answers[q.id]}
+          <AnswerInput qid={q.id} type={q.type} content={q.content} value={answers[q.id]}
             onChange={(v) => change(q.id, v)} disabled={submitting} />
           <div className="row-between top-gap">
             <Button variant="ghost" disabled={current === 0} onClick={() => setCurrent(current - 1)}>‹ Câu trước</Button>

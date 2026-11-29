@@ -1,7 +1,8 @@
 /**
- * Đọc file CSV câu hỏi trắc nghiệm và kiểm tra từng dòng (PRD QB-05: báo dòng lỗi, không âm thầm bỏ qua).
+ * Đọc file CSV (và bảng từ Excel, xem questionExcel.js) câu hỏi trắc nghiệm và kiểm tra từng dòng (PRD QB-05: báo dòng lỗi, không âm thầm bỏ qua).
  * Hàm thuần — không gọi API, dễ test. Dữ liệu trong file là DỮ LIỆU, không bao giờ được thực thi (PRD quy tắc 9).
  */
+import { choiceKey } from './questionTypes';
 
 /** Tách CSV theo RFC 4180: hỗ trợ ô có dấu phẩy/xuống dòng trong "ngoặc kép" và "" để ghi dấu ngoặc. */
 export function parseCsv(text) {
@@ -61,6 +62,7 @@ const ALIASES = {
   explanation: ['explanation', 'giai_thich'],
   points: ['points', 'diem'],
   externalId: ['question_id', 'id', 'ma_cau'],
+  type: ['question_type', 'dang_cau', 'type'],
 };
 const key = (h) => h.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[\s-]+/g, '_');
 
@@ -97,16 +99,20 @@ export function buildRows(table, { defaultSkill, topics, existingPrompts = new S
     const errors = [];
     const warnings = [];
     const prompt = get('prompt');
-    const options = ['A', 'B', 'C', 'D'].map((id) => ({ id, text: get(id) })).filter((o) => o.text);
+    const options = ['A', 'B', 'C', 'D'].map((value) => ({ value, text: get(value) })).filter((o) => o.text);
     const correct = get('correct').toUpperCase();
 
     if (!prompt) errors.push('Thiếu nội dung câu hỏi');
     if (options.length < 2) errors.push('Cần ít nhất 2 đáp án');
-    const ids = options.map((o) => o.id);
-    // Cho phép nhiều đáp án đúng dạng "A,C" hoặc "A;C"
-    const accepted = correct.split(/[,;\s]+/).filter(Boolean);
+    const ids = options.map((o) => o.value);
+    // File xuất từ ngân hàng có cột question_type: chỉ nhập lại được câu trắc nghiệm.
+    const qType = key(get('type'));
+    const notMc = Boolean(qType) && !['multiple_choice', 'trac_nghiem', 'mc'].includes(qType);
+    // Backend hiện chỉ có trắc nghiệm MỘT đáp án đúng.
+    const accepted = notMc ? [] : correct.split(/[,;\s]+/).filter(Boolean);
     if (!accepted.length) errors.push('Thiếu đáp án đúng');
-    else if (accepted.some((a) => !ids.includes(a))) errors.push(`Đáp án đúng "${correct}" không khớp lựa chọn có nội dung (${ids.join(', ')})`);
+    else if (accepted.length > 1) errors.push(`Chỉ được một đáp án đúng (đang ghi "${correct}")`);
+    else if (!ids.includes(accepted[0])) errors.push(`Đáp án đúng "${correct}" không khớp lựa chọn có nội dung (${ids.join(', ')})`);
     // Lựa chọn phải liên tục A, B, C… (không để trống B rồi có C)
     if (ids.join('') !== 'ABCD'.slice(0, ids.length)) errors.push('Các đáp án phải điền liên tục từ A (không bỏ trống ở giữa)');
 
@@ -129,6 +135,11 @@ export function buildRows(table, { defaultSkill, topics, existingPrompts = new S
       if (!(points >= 0)) { errors.push(`Điểm "${pRaw}" không hợp lệ`); points = 1; }
     }
 
+    if (notMc) {
+      // Thay toàn bộ lỗi khác (thiếu đáp án A/B…) bằng một lỗi rõ ràng.
+      errors.splice(0, errors.length, `Dạng "${get('type')}" chưa nhập được từ file (chỉ hỗ trợ trắc nghiệm)`);
+    }
+
     const norm = prompt.toLowerCase().replace(/\s+/g, ' ');
     if (prompt && existingPrompts.has(norm)) warnings.push('Trùng nội dung với câu đã có trong ngân hàng');
     if (prompt && seen.has(norm)) errors.push('Trùng với một dòng phía trên trong file');
@@ -141,9 +152,9 @@ export function buildRows(table, { defaultSkill, topics, existingPrompts = new S
       errors,
       warnings,
       payload: {
-        questionType: 'multiple_choice', skill, difficulty, topicId: topic?.id ?? null, points,
-        content: { prompt, options, allowMultiple: accepted.length > 1 },
-        answerKey: { acceptedOptionIds: accepted },
+        type: 'multiple_choice', skill, difficulty, topicId: topic?.id ?? null, points,
+        content: { prompt, responseType: 'single_choice', options },
+        answerKey: choiceKey(accepted[0] || ''),
         explanation: get('explanation') || null,
         rubric: null,
       },

@@ -23,7 +23,7 @@ export function PageHeader({ title, subtitle, actions }) {
 
 export function Button({ variant = 'primary', loading, children, ...props }) {
   return (
-    <button className={`btn btn-${variant}`} disabled={loading || props.disabled} {...props}>
+    <button className={`btn btn-${variant}`} {...props} disabled={loading || props.disabled}>
       {loading ? 'Đang xử lý…' : children}
     </button>
   );
