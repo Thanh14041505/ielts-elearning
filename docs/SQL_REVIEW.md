@@ -35,6 +35,21 @@ nên các cải tiến được **gộp có chọn lọc** thay vì thay hẳn. 
 | Chủ đề phân cấp `topics.parent_topic_id`, trả lời lồng `parent_reply_id` | Chưa có yêu cầu trong PRD; tránh làm phức tạp sớm |
 | `CREATE TABLE IF NOT EXISTS` | Chạy lại trên schema cũ sẽ bỏ qua bảng và giữ cấu trúc lỗi thời mà không báo. Hướng dẫn: dùng database trống (`DROP DATABASE` rồi chạy lại 01→03) |
 
+## File `04_seed_demo_question_bank.sql` của ChatGPT
+
+**Không dùng được trên schema hiện tại và không có trong repo.** File này sinh ra theo schema của ChatGPT: ghi vào các cột
+`questions.prompt`, `question_groups.stimulus_text`, `question_groups.media_file_id`... mà schema hiện tại không có, và nội dung SQL bị mã hóa hex nên khó đọc/kiểm tra.
+Thay vào đó dùng **JSON làm nguồn** và `npm run seed:demo-questions` (kiểm tra dữ liệu theo schema từng dạng câu hỏi rồi mới ghi, chạy lại không trùng).
+Cột mới để hỗ trợ import: `questions.external_id`, `questions.group_position`, `question_groups.external_id` (đều có UNIQUE/index tương ứng).
+
+## Thay đổi ở M7 (làm bài)
+
+`assessment_attempts` thêm `shuffle_seed` (hạt giống trộn thứ tự câu, sinh lúc bắt đầu) và cột sinh `open_flag` với `UNIQUE (assessment_id, student_id, open_flag)` (tối đa một lượt `in_progress` mỗi học viên mỗi đề; UNIQUE bỏ qua NULL nên các lượt đã chốt không bị ảnh hưởng). Đã chạy thử trên MySQL 8.0.46.
+
+## Thay đổi ở M9c (Speaking)
+
+`attempt_files` thêm cột sinh `submission_file_id` = `file_id` khi `kind = 'submission'`, NULL khi là tệp nhận xét, với `UNIQUE (submission_file_id)`: ở tầng DB, một tệp bài nộp chỉ thuộc một câu trả lời (UNIQUE bỏ qua NULL nên tệp nhận xét vẫn đính kèm được cho nhiều câu). Đã chạy thử trên MySQL 8.0.46. Nâng cấp từ M9b cần dựng lại DB.
+
 ## Còn để ngỏ (quyết định sau)
 - `import_jobs`: bản ChatGPT có `status` chi tiết hơn (`queued/processing/completed_with_errors/failed`), `rows_failed`, `started_at/finished_at`. Sẽ đối chiếu lại khi làm import/export.
 - `audit_logs`: bản ChatGPT có `before_json/after_json` và `ip_address`; bản hiện tại dùng `details_json`. Có thể bổ sung `ip_address` khi cần.

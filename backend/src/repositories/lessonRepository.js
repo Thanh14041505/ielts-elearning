@@ -8,7 +8,12 @@ const mapLesson = (r) => r && ({
 const mapResource = (r) => r && ({
   resourceId: Number(r.resource_id), lessonId: Number(r.lesson_id), resourceType: r.resource_type, title: r.title,
   externalUrl: r.external_url, position: r.position,
+  fileId: r.file_id === null ? null : Number(r.file_id),
+  file: r.file_id === null ? null : { id: Number(r.file_id), originalName: r.file_name, mimeType: r.file_mime, sizeBytes: Number(r.file_size) },
 });
+const RESOURCE_SELECT = `SELECT r.resource_id, r.lesson_id, r.resource_type, r.title, r.external_url, r.position, r.file_id,
+       f.original_name AS file_name, f.mime_type AS file_mime, f.size_bytes AS file_size
+  FROM lesson_resources r LEFT JOIN files f ON f.file_id = r.file_id`;
 
 const LESSON_COLS = 'lesson_id, course_id, title, description, content, position, estimated_minutes, status, created_at, updated_at';
 
@@ -48,17 +53,18 @@ function createLessonRepository(pool) {
     },
 
     // ----- Tài nguyên (hiện chỉ link ngoài; tệp upload sẽ có khi làm file service) -----
-    async addResource({ lessonId, resourceType, title, externalUrl, position }) {
+    // Đúng MỘT trong externalUrl / fileId (DB cũng có CHECK ràng buộc điều này).
+    async addResource({ lessonId, resourceType, title, externalUrl, fileId, position }) {
       try {
         const [r] = await pool.execute(
-          'INSERT INTO lesson_resources (lesson_id, resource_type, title, external_url, position) VALUES (?, ?, ?, ?, ?)',
-          [lessonId, resourceType, title, externalUrl, position]);
-        const [rows] = await pool.execute('SELECT * FROM lesson_resources WHERE resource_id = ?', [r.insertId]);
+          'INSERT INTO lesson_resources (lesson_id, resource_type, title, external_url, file_id, position) VALUES (?, ?, ?, ?, ?, ?)',
+          [lessonId, resourceType, title, externalUrl ?? null, fileId ?? null, position]);
+        const [rows] = await pool.execute(`${RESOURCE_SELECT} WHERE r.resource_id = ?`, [r.insertId]);
         return mapResource(rows[0]);
       } catch (err) { return rethrowDbError(err); }
     },
     async listResources(lessonId) {
-      const [rows] = await pool.execute('SELECT * FROM lesson_resources WHERE lesson_id = ? ORDER BY position, resource_id', [lessonId]);
+      const [rows] = await pool.execute(`${RESOURCE_SELECT} WHERE r.lesson_id = ? ORDER BY r.position, r.resource_id`, [lessonId]);
       return rows.map(mapResource);
     },
     async nextResourcePosition(lessonId) {

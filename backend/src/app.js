@@ -9,14 +9,15 @@ const { requestId } = require('./middleware/requestId');
 const { requestLogger } = require('./middleware/requestLogger');
 const { notFoundHandler, createErrorHandler } = require('./middleware/errorHandler');
 const { createAuthenticate } = require('./middleware/authenticate');
-const { createAuthLimiter } = require('./middleware/rateLimiters');
+const { createAuthLimiter, createUploadLimiter } = require('./middleware/rateLimiters');
+const { createUploadMiddleware } = require('./middleware/upload');
 const { spec } = require('./docs/openapi');
 
 /**
  * Tạo Express app từ các dependency đã được dựng sẵn (services, controllers...).
  * Tách khỏi server.js để test (supertest) có thể truyền repository giả lập mà không cần MySQL thật.
  */
-function createApp({ config, logger, controllers }) {
+function createApp({ config, logger, controllers, storage }) {
   const app = express();
   app.disable('x-powered-by');
   // Sau reverse proxy (nginx, cloud) cần bật để req.ip và rate limit dùng IP thật của client.
@@ -43,7 +44,9 @@ function createApp({ config, logger, controllers }) {
 
   const authenticate = createAuthenticate(config.auth);
   const authLimiter = createAuthLimiter(config.auth);
-  const deps = { ...controllers, authenticate, authLimiter };
+  const uploadLimiter = createUploadLimiter(config.upload);
+  const uploadMiddleware = createUploadMiddleware({ config, storage });
+  const deps = { ...controllers, authenticate, authLimiter, uploadLimiter, uploadMiddleware };
 
   if (config.enableApiDocs) {
     app.get('/api/v1/openapi.json', (req, res) => res.json(spec));

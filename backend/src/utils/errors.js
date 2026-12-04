@@ -22,6 +22,8 @@ const errors = {
     new AppError(403, code, message),
   notFound: (message = 'Resource not found.') => new AppError(404, 'NOT_FOUND', message),
   conflict: (message = 'The request conflicts with the current state.', code = 'CONFLICT') => new AppError(409, code, message),
+  fileTooLarge: (message = 'File is too large.') => new AppError(413, 'FILE_TOO_LARGE', message),
+  fileTypeNotAllowed: (message = 'File type is not allowed.') => new AppError(415, 'FILE_TYPE_NOT_ALLOWED', message),
   rateLimited: (message = 'Too many requests, please try again later.') =>
     new AppError(429, 'RATE_LIMITED', message),
 };

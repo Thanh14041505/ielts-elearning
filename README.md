@@ -10,7 +10,7 @@ Website học và thi thử IELTS với bốn vai trò: **Admin, Cán bộ quả
 
 - **Gửi Claude code backend:** mở repository/project folder, cung cấp quyền đọc các file này, yêu cầu Claude đọc `CLAUDE_PROMPT.md` và `docs/PRD.md` trước khi sửa code. Để Claude triển khai theo từng milestone và commit/diff rõ ràng nếu workflow nhóm có Git.
 - **Bàn giao cho teammate làm frontend:** chia sẻ repository cùng `README.md`, `docs/PRD.md` và `docs/API_CONTRACT.md`; yêu cầu AI của teammate đọc cả ba file trước khi tạo page hoặc gọi API.
-- **Trạng thái hiện tại:** đã có SQL (3 file), nền tảng backend, Auth, Users/RBAC, **khóa học/lớp/ghi danh/bài học/tiến độ** chạy được và có test. Các module còn lại (ngân hàng câu hỏi, đề thi, attempt, chấm điểm, file service, thống kê, thảo luận, import/export, frontend scaffold) **chưa làm**. Bảng trạng thái chi tiết nằm trong `backend/README.md`, mục "Trạng thái triển khai". Hướng dẫn cài đặt và chạy backend cũng ở file đó.
+- **Trạng thái hiện tại:** đã có SQL (3 file), nền tảng backend, Auth, Users/RBAC, khóa học/lớp/ghi danh/bài học/tiến độ, file service (upload an toàn, tải, URL có chữ ký), API ngân hàng câu hỏi (6 dạng: 5 tự chấm + essay chấm tay) và **API đề thi** (tạo đề, chọn câu thủ công/tự động, publish kèm snapshot, nhân bản; học viên chỉ xem thông tin đề) chạy được và có test. Các module còn lại (import học viên từ Excel, frontend scaffold) **chưa làm**. Bảng trạng thái chi tiết và hướng dẫn chạy ở `backend/README.md`, `docs/HUONG_DAN_SU_DUNG_API.md`.
 
 ## 2. Công nghệ và kiến trúc
 
@@ -26,9 +26,12 @@ Không dùng microservices ở phiên bản đầu. Ưu tiên chạy được lu
 
 ## 3. Tài liệu chính
 
+- `docs/HUONG_DAN_SU_DUNG_API.md` — **hướng dẫn từng bước cài đặt, chạy, thử API (Swagger/Postman/curl), JSON mẫu và bảng test case**.
+- `docs/postman/` — Postman collection (164 request, 246 kiểm tra tự động), environment và tệp mẫu để upload.
 - `docs/PRD.md` — yêu cầu sản phẩm, vai trò, workflow, quy tắc nghiệp vụ, mô hình dữ liệu và tiêu chí nghiệm thu.
 - `CLAUDE_PROMPT.md` — prompt gửi Claude cùng PRD để triển khai code.
 - `docs/API_CONTRACT.md` — contract API dùng chung giữa FE và BE; cần được giữ đồng bộ với Swagger/OpenAPI của backend.
+- `docs/FE_HANDOFF_ATTEMPT.md` — **dành cho FE:** checklist việc cần làm cho màn hình làm bài (M7), JSON mẫu thật, cách xử lý hết giờ/autosave, bảng mã lỗi.
 - `sql/01_create_database.sql` — tạo database.
 - `sql/02_schema.sql` — tạo bảng, khóa và index.
 - `sql/03_seed_reference_data.sql` — seed roles, IELTS skills, topic/settings cơ bản.
@@ -37,15 +40,15 @@ Không dùng microservices ở phiên bản đầu. Ưu tiên chạy được lu
 
 Dùng **MySQL 8.0+** (đã chạy thử trên 8.0.46). MariaDB không tương thích vì thiếu collation `utf8mb4_0900_ai_ci`. Chạy các script theo đúng thứ tự, từ thư mục gốc repository:
 
-Trên macOS/Linux hoặc terminal hỗ trợ input redirection:
+Chạy ở thư mục gốc repository (mỗi lệnh hỏi mật khẩu root MySQL). Dùng `source` để chính `mysql` đọc file; cách này chạy được cả trên Windows PowerShell và giữ đúng ký tự tiếng Việt:
 
-```bash
-mysql -u root -p < sql/01_create_database.sql
-mysql -u root -p < sql/02_schema.sql
-mysql -u root -p < sql/03_seed_reference_data.sql
+```
+mysql -u root -p --default-character-set=utf8mb4 -e "source sql/01_create_database.sql"
+mysql -u root -p --default-character-set=utf8mb4 -e "source sql/02_schema.sql"
+mysql -u root -p --default-character-set=utf8mb4 -e "source sql/03_seed_reference_data.sql"
 ```
 
-Trên Windows PowerShell có thể dùng `Get-Content -Raw .\sql\01_create_database.sql | mysql -u root -p` và lặp lại cho file `02`/`03`, hoặc mở từng file trong MySQL Workbench rồi chạy theo thứ tự `01` → `02` → `03`. Nếu đổi database name, cập nhật đồng thời script, `.env` và README.
+Hoặc mở từng file trong MySQL Workbench rồi chạy theo thứ tự `01` → `02` → `03`. Nếu đổi database name, cập nhật đồng thời script, `.env` và README.
 
 ### Kiểm tra nhanh
 

@@ -1,0 +1,579 @@
+{
+  "schema_version": "1.0",
+  "title": "IELTS-style Starter Question Bank (Original Demo Content)",
+  "notice": "These two demo exercises are original materials created for software development and testing. They are not official IELTS questions and do not represent an official IELTS band score.",
+  "sets": [
+    {
+      "external_id": "demo-reading-northbridge-001",
+      "title": "Reading Practice: Reintroducing Wetlands to City Parks",
+      "skill": "READING",
+      "test_type": "Academic-style practice",
+      "difficulty": "medium",
+      "duration_seconds": 900,
+      "assessment_type": "practice",
+      "passage_title": "Reintroducing Wetlands to City Parks",
+      "instructions": "Read the passage and answer questions 1–10. For Questions 1–4, choose TRUE, FALSE or NOT GIVEN. For Questions 5–7, choose one letter. For Questions 8–10, complete each answer using no more than the stated number of words.",
+      "stimulus_text": "(A) For much of the twentieth century, Northbridge treated wetlands as inconvenient patches of land. A small marsh beside the old railway depot was drained, filled with rubble and used for storage. As the surrounding neighbourhood grew, rainwater had fewer natural places to collect. After heavy storms, water regularly flowed across the depot road and into nearby shops. The city council began looking for a way to reduce this flooding without building a larger concrete drain.\n\n(B) In 2019, Northbridge launched a pilot project to restore 4.2 hectares of the former depot. The council paid for part of the work, while a private environmental foundation contributed additional funding. Before planting began, surveyors discovered that some ground near the old maintenance shed contained industrial contaminants. The affected soil was removed and tested, delaying the opening by several months. The project team then shaped the site into a series of shallow pools, gently sloping banks and raised paths.\n\n(C) The design was intended to do more than create a pond. Different water depths provide habitats for different plants and animals. Native reeds grow along the edges, while flowering plants attract insects that serve as food for birds. Small channels direct stormwater through the wetland, where vegetation slows the flow and some suspended material settles before the water moves onward. The area is not a treatment plant, however, and managers warn that it cannot remove every pollutant from urban runoff.\n\n(D) Researchers monitored the site during its first three years. Their records showed that water remained on the wetland longer after storms than it had in the old drainage channel, giving the ground more time to absorb some of it. The team also recorded an increase in native bird species, from 12 before restoration to 38 by the end of the monitoring period. These results were encouraging, although the researchers noted that weather varied from year to year and that a longer study would be needed to establish the project's full effect on flooding.\n\n(E) Public access required careful planning. A raised boardwalk lets visitors cross the site without trampling sensitive ground, and signs explain why some areas are fenced off during nesting season. Swimming is prohibited because the pools are shallow, contain wildlife habitat and are not monitored as public bathing water. Staff check sediment levels each autumn and remove litter after major storms. The city says that this routine maintenance costs less than repeatedly repairing the road and shops that flooded before the restoration, but it has not published a long-term financial comparison.",
+      "audio_asset": null,
+      "questions": [
+        {
+          "id": "read-q01",
+          "order": 1,
+          "type": "true_false_not_given",
+          "prompt": "The wetland site was previously used for residential housing.",
+          "content": {
+            "question_order": 1,
+            "response_type": "single_choice",
+            "options": [
+              {
+                "value": "TRUE",
+                "text": "TRUE"
+              },
+              {
+                "value": "FALSE",
+                "text": "FALSE"
+              },
+              {
+                "value": "NOT GIVEN",
+                "text": "NOT GIVEN"
+              }
+            ]
+          },
+          "answer": {
+            "answer": "FALSE",
+            "accepted_answers": [
+              "FALSE"
+            ],
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "Paragraph A says the drained marsh was filled with rubble and used for storage; it does not describe residential housing."
+        },
+        {
+          "id": "read-q02",
+          "order": 2,
+          "type": "true_false_not_given",
+          "prompt": "The restoration project received money from both public and private sources.",
+          "content": {
+            "question_order": 2,
+            "response_type": "single_choice",
+            "options": [
+              {
+                "value": "TRUE",
+                "text": "TRUE"
+              },
+              {
+                "value": "FALSE",
+                "text": "FALSE"
+              },
+              {
+                "value": "NOT GIVEN",
+                "text": "NOT GIVEN"
+              }
+            ]
+          },
+          "answer": {
+            "answer": "TRUE",
+            "accepted_answers": [
+              "TRUE"
+            ],
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "Paragraph B says the council paid for part of the work and a private foundation contributed additional funding."
+        },
+        {
+          "id": "read-q03",
+          "order": 3,
+          "type": "true_false_not_given",
+          "prompt": "The number of native bird species recorded at the site rose from 12 to 38.",
+          "content": {
+            "question_order": 3,
+            "response_type": "single_choice",
+            "options": [
+              {
+                "value": "TRUE",
+                "text": "TRUE"
+              },
+              {
+                "value": "FALSE",
+                "text": "FALSE"
+              },
+              {
+                "value": "NOT GIVEN",
+                "text": "NOT GIVEN"
+              }
+            ]
+          },
+          "answer": {
+            "answer": "TRUE",
+            "accepted_answers": [
+              "TRUE"
+            ],
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "Paragraph D reports an increase from 12 native bird species before restoration to 38 by the end of monitoring."
+        },
+        {
+          "id": "read-q04",
+          "order": 4,
+          "type": "true_false_not_given",
+          "prompt": "Visitors are permitted to swim in the restored pools during summer.",
+          "content": {
+            "question_order": 4,
+            "response_type": "single_choice",
+            "options": [
+              {
+                "value": "TRUE",
+                "text": "TRUE"
+              },
+              {
+                "value": "FALSE",
+                "text": "FALSE"
+              },
+              {
+                "value": "NOT GIVEN",
+                "text": "NOT GIVEN"
+              }
+            ]
+          },
+          "answer": {
+            "answer": "FALSE",
+            "accepted_answers": [
+              "FALSE"
+            ],
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "Paragraph E explicitly states that swimming is prohibited."
+        },
+        {
+          "id": "read-q05",
+          "order": 5,
+          "type": "multiple_choice",
+          "prompt": "What was the main reason Northbridge began considering a wetland restoration project?",
+          "content": {
+            "question_order": 5,
+            "response_type": "single_choice",
+            "options": [
+              {
+                "value": "A",
+                "text": "To create a new recreational swimming area"
+              },
+              {
+                "value": "B",
+                "text": "To reduce flooding without expanding a concrete drain"
+              },
+              {
+                "value": "C",
+                "text": "To increase storage space beside the railway"
+              },
+              {
+                "value": "D",
+                "text": "To replace all roadside vegetation"
+              }
+            ]
+          },
+          "answer": {
+            "answer": "B",
+            "accepted_answers": [
+              "B"
+            ],
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "Paragraph A says the city wanted to reduce flooding without building a larger concrete drain."
+        },
+        {
+          "id": "read-q06",
+          "order": 6,
+          "type": "multiple_choice",
+          "prompt": "What delayed the opening of the restoration site?",
+          "content": {
+            "question_order": 6,
+            "response_type": "single_choice",
+            "options": [
+              {
+                "value": "A",
+                "text": "A shortage of native plants"
+              },
+              {
+                "value": "B",
+                "text": "A disagreement about the boardwalk"
+              },
+              {
+                "value": "C",
+                "text": "Contaminated soil that had to be removed and tested"
+              },
+              {
+                "value": "D",
+                "text": "A lack of visitor parking"
+              }
+            ]
+          },
+          "answer": {
+            "answer": "C",
+            "accepted_answers": [
+              "C"
+            ],
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "Paragraph B explains that industrial contaminants were found and the affected soil had to be removed and tested."
+        },
+        {
+          "id": "read-q07",
+          "order": 7,
+          "type": "multiple_choice",
+          "prompt": "Why did the designers include pools with different water depths?",
+          "content": {
+            "question_order": 7,
+            "response_type": "single_choice",
+            "options": [
+              {
+                "value": "A",
+                "text": "To support different plants and animals"
+              },
+              {
+                "value": "B",
+                "text": "To make the site suitable for boats"
+              },
+              {
+                "value": "C",
+                "text": "To prevent all water from leaving the site"
+              },
+              {
+                "value": "D",
+                "text": "To simplify the annual maintenance work"
+              }
+            ]
+          },
+          "answer": {
+            "answer": "A",
+            "accepted_answers": [
+              "A"
+            ],
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "Paragraph C states that different water depths provide habitats for different plants and animals."
+        },
+        {
+          "id": "read-q08",
+          "order": 8,
+          "type": "fill_blank",
+          "prompt": "The pilot restoration project began in ______.",
+          "content": {
+            "question_order": 8,
+            "response_type": "text",
+            "max_words": 1,
+            "placeholder": "Enter a year"
+          },
+          "answer": {
+            "answer": "2019",
+            "accepted_answers": [
+              "2019"
+            ],
+            "max_words": 1,
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "Paragraph B gives the launch year as 2019."
+        },
+        {
+          "id": "read-q09",
+          "order": 9,
+          "type": "fill_blank",
+          "prompt": "The former depot restoration covers ______ hectares.",
+          "content": {
+            "question_order": 9,
+            "response_type": "text",
+            "max_words": 2,
+            "placeholder": "Enter a number"
+          },
+          "answer": {
+            "answer": "4.2",
+            "accepted_answers": [
+              "4.2",
+              "4.2 hectares"
+            ],
+            "max_words": 2,
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "Paragraph B states that the project restored 4.2 hectares."
+        },
+        {
+          "id": "read-q10",
+          "order": 10,
+          "type": "fill_blank",
+          "prompt": "Staff check ______ each autumn as part of routine maintenance.",
+          "content": {
+            "question_order": 10,
+            "response_type": "text",
+            "max_words": 2,
+            "placeholder": "No more than two words"
+          },
+          "answer": {
+            "answer": "sediment levels",
+            "accepted_answers": [
+              "sediment levels"
+            ],
+            "max_words": 2,
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "Paragraph E identifies the annual check as a check of sediment levels."
+        }
+      ]
+    },
+    {
+      "external_id": "demo-listening-campus-museum-001",
+      "title": "Listening Practice: Arranging a Museum Volunteer Shift",
+      "skill": "LISTENING",
+      "test_type": "IELTS-style Section 1 practice",
+      "difficulty": "easy",
+      "duration_seconds": 420,
+      "assessment_type": "practice",
+      "passage_title": "Arranging a Museum Volunteer Shift",
+      "instructions": "Listen to the conversation once or twice, then answer questions 1–10. Most answers are short words or numbers. Question 10 is multiple choice.",
+      "stimulus_text": "Staff: Good morning, Campus Volunteer Office. This is Priya speaking. How can I help?\nStudent: Hi, my name is Jamie Chen. I sent an application to volunteer at the City Museum, and I was calling to confirm the details.\nStaff: Of course. I have your form here. First, could you confirm your full name? Is that Jamie Chan?\nStudent: It is Jamie Chen, C-H-E-N, not Chan.\nStaff: Thanks for correcting that. Your induction was originally listed for the fourth of November, but the museum has moved your first shift to Wednesday the sixth. Can you make that date?\nStudent: Yes, Wednesday the sixth is fine. I have lectures on Mondays, so I am glad the regular volunteer days are Wednesday and Friday.\nStaff: Exactly. Your shift starts at half past three in the afternoon and finishes at six. Please arrive ten minutes early for the sign-in procedure.\nStudent: Where should I meet the supervisor? I remember the main lobby being very busy.\nStaff: Meet at the east entrance, beside the small visitor information desk. The main lobby is used for school groups at that time.\nStudent: All right. Should I bring anything with me?\nStaff: Please bring photo identification. The museum will provide a badge and gloves. You should also wear comfortable shoes with closed toes because some of the storage rooms have uneven floors.\nStudent: Understood. Is there a training room for the induction?\nStaff: Yes, the short induction will take place in room two-oh-four on the second floor. Use the lift near the east entrance, then turn left at the display about local history.\nStudent: I will take the bus. Which route stops nearby?\nStaff: Route eighteen stops on Museum Street, just across from the east entrance. Route eight goes to the art gallery, which is two streets away, so do not take that one by mistake.\nStudent: Good to know. Do you know what sort of work I will be doing?\nStaff: You will help with cataloguing historical maps. That means checking the labels and entering details into a spreadsheet. You will not handle the rare maps directly; a member of staff will do that.\nStudent: That sounds interesting. Is there anything I need to complete before Wednesday?\nStaff: Yes. Before your first shift, open the volunteer portal and read the online safety guide. At the end, click the confirmation button so we know you have completed it. The uniform form can wait until your second week.\nStudent: I will do that tonight. Thanks for explaining everything.\nStaff: You are welcome, Jamie. We look forward to seeing you on Wednesday the sixth at the east entrance.",
+      "audio_asset": "audio/listening-campus-services.mp3",
+      "questions": [
+        {
+          "id": "listen-q01",
+          "order": 1,
+          "type": "fill_blank",
+          "prompt": "Volunteer name: Jamie ______",
+          "content": {
+            "question_order": 1,
+            "response_type": "text",
+            "max_words": 1,
+            "placeholder": "Surname"
+          },
+          "answer": {
+            "answer": "Chen",
+            "accepted_answers": [
+              "Chen"
+            ],
+            "max_words": 1,
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "The student spells the surname C-H-E-N."
+        },
+        {
+          "id": "listen-q02",
+          "order": 2,
+          "type": "fill_blank",
+          "prompt": "First shift date: Wednesday the ______ of November",
+          "content": {
+            "question_order": 2,
+            "response_type": "text",
+            "max_words": 1,
+            "placeholder": "Day of the month"
+          },
+          "answer": {
+            "answer": "sixth",
+            "accepted_answers": [
+              "sixth",
+              "6th",
+              "6"
+            ],
+            "max_words": 1,
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "The first shift was moved from the fourth to Wednesday the sixth."
+        },
+        {
+          "id": "listen-q03",
+          "order": 3,
+          "type": "fill_blank",
+          "prompt": "Regular volunteer days: Wednesday and ______",
+          "content": {
+            "question_order": 3,
+            "response_type": "text",
+            "max_words": 1,
+            "placeholder": "Day"
+          },
+          "answer": {
+            "answer": "Friday",
+            "accepted_answers": [
+              "Friday"
+            ],
+            "max_words": 1,
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "The staff member confirms the regular days are Wednesday and Friday."
+        },
+        {
+          "id": "listen-q04",
+          "order": 4,
+          "type": "fill_blank",
+          "prompt": "Shift start time: ______ p.m.",
+          "content": {
+            "question_order": 4,
+            "response_type": "text",
+            "max_words": 2,
+            "placeholder": "Time"
+          },
+          "answer": {
+            "answer": "3:30",
+            "accepted_answers": [
+              "3:30",
+              "3.30"
+            ],
+            "max_words": 2,
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "The shift starts at half past three in the afternoon."
+        },
+        {
+          "id": "listen-q05",
+          "order": 5,
+          "type": "fill_blank",
+          "prompt": "Meeting point: the ______ entrance",
+          "content": {
+            "question_order": 5,
+            "response_type": "text",
+            "max_words": 1,
+            "placeholder": "Direction"
+          },
+          "answer": {
+            "answer": "east",
+            "accepted_answers": [
+              "east"
+            ],
+            "max_words": 1,
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "The student should meet the supervisor at the east entrance."
+        },
+        {
+          "id": "listen-q06",
+          "order": 6,
+          "type": "fill_blank",
+          "prompt": "Item to bring: photo ______",
+          "content": {
+            "question_order": 6,
+            "response_type": "text",
+            "max_words": 1,
+            "placeholder": "One word"
+          },
+          "answer": {
+            "answer": "identification",
+            "accepted_answers": [
+              "identification",
+              "ID"
+            ],
+            "max_words": 1,
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "The staff member asks the student to bring photo identification."
+        },
+        {
+          "id": "listen-q07",
+          "order": 7,
+          "type": "fill_blank",
+          "prompt": "Induction room: ______",
+          "content": {
+            "question_order": 7,
+            "response_type": "text",
+            "max_words": 1,
+            "placeholder": "Room number"
+          },
+          "answer": {
+            "answer": "204",
+            "accepted_answers": [
+              "204",
+              "two-oh-four"
+            ],
+            "max_words": 1,
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "The induction takes place in room 204."
+        },
+        {
+          "id": "listen-q08",
+          "order": 8,
+          "type": "fill_blank",
+          "prompt": "Bus route that stops near the museum: ______",
+          "content": {
+            "question_order": 8,
+            "response_type": "text",
+            "max_words": 1,
+            "placeholder": "Route number"
+          },
+          "answer": {
+            "answer": "18",
+            "accepted_answers": [
+              "18",
+              "eighteen"
+            ],
+            "max_words": 1,
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "Route 18 stops on Museum Street across from the east entrance."
+        },
+        {
+          "id": "listen-q09",
+          "order": 9,
+          "type": "fill_blank",
+          "prompt": "Main task: cataloguing historical ______",
+          "content": {
+            "question_order": 9,
+            "response_type": "text",
+            "max_words": 1,
+            "placeholder": "Plural noun"
+          },
+          "answer": {
+            "answer": "maps",
+            "accepted_answers": [
+              "maps"
+            ],
+            "max_words": 1,
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "The student will help catalogue historical maps."
+        },
+        {
+          "id": "listen-q10",
+          "order": 10,
+          "type": "multiple_choice",
+          "prompt": "What must Jamie complete before the first shift?",
+          "content": {
+            "question_order": 10,
+            "response_type": "single_choice",
+            "options": [
+              {
+                "value": "A",
+                "text": "Read the online safety guide and confirm completion"
+              },
+              {
+                "value": "B",
+                "text": "Submit the uniform form"
+              },
+              {
+                "value": "C",
+                "text": "Book a place on the bus"
+              }
+            ]
+          },
+          "answer": {
+            "answer": "A",
+            "accepted_answers": [
+              "A"
+            ],
+            "grading_method": "normalized_exact"
+          },
+          "explanation": "The staff member says the online safety guide must be read and confirmed before the first shift."
+        }
+      ]
+    }
+  ],
+  "credits": {
+    "demo_content": "Original questions, reading passage and listening transcript written for this starter kit; not copied from official IELTS papers.",
+    "audio": "Locally synthesized from the original demo transcript using eSpeak; synthetic voice, not a native-speaker or official IELTS recording.",
+    "official_reference_links": [
+      "https://ielts.org/take-a-test/preparation-resources/sample-test-questions/academic-test",
+      "https://ielts.idp.com/vietnam/about/news-and-articles/article-free-practice-tests",
+      "https://www.britishcouncil.vn/en/exam/ielts/prepare/ielts-computer-familiarisation-test"
+    ],
+    "optional_open_dataset": {
+      "name": "LuchoBazz/ielts-ai-dataset",
+      "url": "https://github.com/LuchoBazz/ielts-ai-dataset",
+      "license": "CC BY 4.0 according to repository LICENSE; repository metadata currently labels the license as Other/NOASSERTION, so verify attribution and rights before reusing or redistributing its content.",
+      "note": "The dataset is AI-generated practice content and is not official IELTS material."
+    }
+  }
+}

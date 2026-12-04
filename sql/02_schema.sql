@@ -252,11 +252,13 @@ CREATE TABLE question_groups (
   passage_text   MEDIUMTEXT NULL,
   instructions   TEXT NULL,
   audio_file_id  BIGINT UNSIGNED NULL,          -- file nghe cho Listening
+  external_id    VARCHAR(120) NULL,             -- mã ổn định từ nguồn import (JSON/Excel) để import lại không tạo trùng
   status         ENUM('draft','published','archived') NOT NULL DEFAULT 'draft',
   created_by     BIGINT UNSIGNED NOT NULL,
   created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (group_id),
+  UNIQUE KEY uq_qgroups_external (external_id),
   KEY idx_qgroups_filter (skill_id, topic_id, status),
   CONSTRAINT fk_qgroups_skill   FOREIGN KEY (skill_id)      REFERENCES skills (skill_id),
   CONSTRAINT fk_qgroups_topic   FOREIGN KEY (topic_id)      REFERENCES topics (topic_id),
@@ -271,6 +273,8 @@ CREATE TABLE questions (
   skill_id         TINYINT UNSIGNED NOT NULL,
   topic_id         INT UNSIGNED NULL,
   group_id         BIGINT UNSIGNED NULL,
+  group_position   SMALLINT UNSIGNED NULL,      -- số thứ tự câu trong nhóm (câu 1..10 của một đoạn đọc)
+  external_id      VARCHAR(120) NULL,           -- mã ổn định từ nguồn import; NULL với câu tạo tay
   question_type    ENUM('multiple_choice','fill_blank','true_false_not_given','matching','short_answer','essay','file_submission') NOT NULL,
   difficulty       ENUM('easy','medium','hard') NOT NULL DEFAULT 'medium',
   content_json     JSON NOT NULL,
@@ -283,8 +287,9 @@ CREATE TABLE questions (
   created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (question_id),
+  UNIQUE KEY uq_questions_external (external_id),
   KEY idx_questions_filter (skill_id, topic_id, difficulty, question_type, status),
-  KEY idx_questions_group (group_id),
+  KEY idx_questions_group (group_id, group_position),
   CONSTRAINT fk_questions_skill   FOREIGN KEY (skill_id)   REFERENCES skills (skill_id),
   CONSTRAINT fk_questions_topic   FOREIGN KEY (topic_id)   REFERENCES topics (topic_id),
   CONSTRAINT fk_questions_group   FOREIGN KEY (group_id)   REFERENCES question_groups (group_id),
@@ -378,6 +383,9 @@ CREATE TABLE assessment_attempts (
   -- Các mốc thời gian do SERVER quyết định; frontend chỉ hiển thị đếm ngược.
   started_at            DATETIME NOT NULL,
   deadline_at           DATETIME NULL,          -- NULL nếu đề không giới hạn thời gian
+  -- Hạt giống trộn thứ tự câu/lựa chọn, SERVER sinh một lần lúc bắt đầu lượt (M7). Cùng seed + cùng snapshot => cùng thứ tự,
+  -- nên học viên tải lại trang vẫn thấy đúng thứ tự cũ. Không bao giờ đổi sau khi tạo lượt.
+  shuffle_seed          INT UNSIGNED NOT NULL,
   submitted_at          DATETIME NULL,
   time_spent_seconds    INT UNSIGNED NULL,
   objective_score       DECIMAL(7,2) NULL,      -- phần tự chấm
@@ -390,9 +398,13 @@ CREATE TABLE assessment_attempts (
   grading_status        ENUM('not_required','pending','partial','completed') NOT NULL DEFAULT 'not_required',
   created_at            DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at            DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  -- Cột sinh tự động: = 1 khi đang làm dở, NULL khi đã chốt. UNIQUE bỏ qua NULL, nên khóa bên dưới đảm bảo ở tầng DB
+  -- mỗi học viên chỉ có TỐI ĐA MỘT lượt in_progress cho mỗi đề (ATTEMPT-05), kể cả khi hai request bắt đầu chạy đồng thời.
+  open_flag             TINYINT GENERATED ALWAYS AS (IF(status = 'in_progress', 1, NULL)) STORED,
   PRIMARY KEY (attempt_id),
   -- Chặn tạo attempt trùng khi client retry hoặc bấm 2 lần (ATTEMPT-05).
   UNIQUE KEY uq_attempt_no (assessment_id, student_id, attempt_no),
+  UNIQUE KEY uq_attempt_one_open (assessment_id, student_id, open_flag),
   KEY idx_attempts_student (student_id, status),
   KEY idx_attempts_deadline (status, deadline_at),       -- quét các attempt hết hạn chưa được finalize
   KEY idx_attempts_grading (assessment_id, grading_status),
@@ -431,8 +443,13 @@ CREATE TABLE attempt_files (
   file_id          BIGINT UNSIGNED NOT NULL,
   kind             ENUM('submission','feedback') NOT NULL DEFAULT 'submission',  -- feedback = tệp giáo viên đính kèm
   created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  -- Cột sinh tự động: = file_id khi là bài nộp (submission), NULL khi là tệp nhận xét. UNIQUE bỏ qua NULL, nên khóa bên dưới đảm bảo ở tầng DB
+  -- MỘT tệp bài nộp chỉ thuộc MỘT câu trả lời (không dùng lại một bản ghi âm cho nhiều câu/lượt), trong khi một tệp nhận xét vẫn
+  -- được đính kèm cho nhiều câu (giáo viên có thể dùng chung một tài liệu nhận xét). Ứng dụng đã kiểm tra trước; đây là chốt chặn cuối (M9c).
+  submission_file_id BIGINT UNSIGNED GENERATED ALWAYS AS (IF(kind = 'submission', file_id, NULL)) STORED,
   PRIMARY KEY (attempt_file_id),
   UNIQUE KEY uq_attempt_file (answer_id, file_id),
+  UNIQUE KEY uq_attempt_file_submission_once (submission_file_id),
   CONSTRAINT fk_af_answer FOREIGN KEY (answer_id) REFERENCES attempt_answers (answer_id) ON DELETE CASCADE,
   CONSTRAINT fk_af_file   FOREIGN KEY (file_id)   REFERENCES files (file_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

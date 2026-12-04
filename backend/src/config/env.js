@@ -8,6 +8,7 @@
  * nhờ đó test có thể truyền object env riêng mà không bị lẫn với file .env thật.
  */
 const { z } = require('zod');
+const { KNOWN_EXTENSIONS } = require('../utils/fileTypes');
 
 // Biến boolean trong .env là chuỗi 'true'/'false'; ép kiểu tường minh để tránh 'false' bị coi là truthy.
 const boolString = (def) =>
@@ -44,6 +45,12 @@ const schema = z.object({
   UPLOAD_DIR: z.string().min(1).default('./storage/uploads'),
   MAX_UPLOAD_SIZE_MB: z.coerce.number().int().min(1).max(2048).default(50),
   ALLOWED_FILE_TYPES: z.string().default('pdf,doc,docx,ppt,pptx,xls,xlsx,mp3,wav,mp4,webm'),
+  UPLOAD_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(60),
+  // Ngưỡng thời gian URL truy cập tệp có chữ ký (dùng cho thẻ <audio>/<video> không gửi được header Authorization).
+  FILE_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+
+  // Làm bài: độ trễ mạng cho phép khi nhận autosave/nộp sát deadline (giây). Sau mức này lượt bị chốt và từ chối thay đổi.
+  ATTEMPT_AUTOSAVE_GRACE_SECONDS: z.coerce.number().int().min(0).max(60).default(5),
 });
 
 function loadConfig(env = process.env) {
@@ -53,6 +60,13 @@ function loadConfig(env = process.env) {
     throw new Error(`Cấu hình môi trường không hợp lệ:\n${lines.join('\n')}`);
   }
   const e = parsed.data;
+
+  // Chỉ cho phép loại tệp mà hệ thống biết cách kiểm chứng nội dung; đuôi lạ (vd html, svg, exe) làm khởi động thất bại.
+  const requested = e.ALLOWED_FILE_TYPES.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const unknown = requested.filter((x) => !KNOWN_EXTENSIONS.includes(x));
+  if (unknown.length) {
+    throw new Error(`ALLOWED_FILE_TYPES chứa loại chưa được hỗ trợ kiểm chứng nội dung: ${unknown.join(', ')}. Hỗ trợ: ${KNOWN_EXTENSIONS.join(', ')}`);
+  }
 
   // Ràng buộc riêng cho production: chặn các sai sót bảo mật phổ biến.
   if (e.NODE_ENV === 'production') {
@@ -88,8 +102,11 @@ function loadConfig(env = process.env) {
     upload: Object.freeze({
       dir: e.UPLOAD_DIR,
       maxSizeBytes: e.MAX_UPLOAD_SIZE_MB * 1024 * 1024,
-      allowedExtensions: e.ALLOWED_FILE_TYPES.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+      allowedExtensions: requested,
+      rateLimitMax: e.UPLOAD_RATE_LIMIT_MAX,
+      urlTtlSeconds: e.FILE_URL_TTL_SECONDS,
     }),
+    attempt: Object.freeze({ autosaveGraceSeconds: e.ATTEMPT_AUTOSAVE_GRACE_SECONDS }),
   });
 }
 
