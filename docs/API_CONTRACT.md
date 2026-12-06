@@ -7,8 +7,8 @@
 | Nhóm | Trạng thái |
 |---|---|
 | `GET /health` | ✅ Đã triển khai |
-| `/auth/*` (register, login, refresh, logout, me) | ✅ Đã triển khai |
-| `/users/*` (list, create, get, patch, patch status) | ✅ Đã triển khai |
+| `/auth/*` (register, login, refresh, logout, me, **change-password**) | ✅ Đã triển khai. Đổi mật khẩu (AUTH-06): xem khối "Quyết định Mật khẩu" |
+| `/users/*` (list, create, get, patch, patch status, **reset-password**, **login-events**, **import**) | ✅ Đã triển khai |
 | `/courses`, `/classes` (CRUD, phân công giáo viên, ghi danh) — mục 3 | ✅ Đã triển khai (M3) |
 | `/courses/:courseId/lessons`, `/lessons/*`, tiến độ, `/me/progress`, `/classes/:classId/progress` — mục 4 và 8 | ✅ Đã triển khai (M3), **trừ** tài nguyên là tệp tải lên (chỉ có link ngoài) |
 | `/files/*` (upload, metadata, download, URL có chữ ký, xóa, danh sách) — mục 7 | ✅ Đã triển khai |
@@ -21,7 +21,8 @@
 | Speaking (M9c): câu `file_submission`, nộp tệp ghi âm/video, quyền tải tệp theo lớp, tệp nhận xét: `PUT/DELETE /attempts/:id/answers/:aqId/files/:fileId`, `PUT/DELETE /answers/:id/feedback-files/:fileId` — mục 6 | ✅ Đã triển khai (M9c). **Việc cho FE (học viên nộp tệp, giáo viên nghe/chấm/đính kèm nhận xét): `docs/FE_HANDOFF_ATTEMPT.md` mục 12** |
 | Thảo luận lớp (M11): `GET/POST /classes/:classId/discussions`, `GET/PATCH/DELETE /discussions/:threadId`, `POST /discussions/:threadId/replies`, `PATCH/DELETE /discussions/:threadId/replies/:replyId` — mục 7 | ✅ Đã triển khai (M11). **Việc cho FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 14** |
 | Import/Export Excel (M12 phần 1): `POST /questions/import`, `GET /questions/import/template`, `GET /questions/export`, `GET /imports`, `GET /imports/:jobId`, `GET /classes/:classId/results/export` — mục 7b | ✅ Đã triển khai. **Việc cho FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 15** |
-| Import học viên từ Excel (M12 phần 2), trắc nghiệm nhiều đáp án (M9d) | ⏳ **Chưa triển khai** — chỉ là định hướng, FE chưa gọi được |
+| Import học viên từ Excel (M12 phần 2): `POST /users/import`, `GET /users/import/template` | ✅ Đã triển khai (Admin). **Việc cho FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 16** |
+| Trắc nghiệm nhiều đáp án (M9d): dạng câu `multiple_select` | ✅ Đã triển khai. **Việc cho FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 18. Đổi schema: ENUM `question_type` (xem `sql/04_migration_m9d_multiple_select.sql`)** |
 | Thống kê (M10): `GET /analytics/overview`, `GET /classes/:classId/analytics`, `GET /me/dashboard` — mục 8 | ✅ Đã triển khai (M10). **Việc cho FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 13** |
 
 Nguồn sự thật cho endpoint đã chạy: Swagger UI `/api/v1/docs` hoặc `/api/v1/openapi.json`.
@@ -245,6 +246,47 @@ Phạm vi đã làm: **import câu hỏi**, **tệp mẫu**, **xuất ngân hàn
 17. **[FE]** Import có hai bước gọi API và có thể trả 422 với bảng lỗi theo dòng: hiển thị bảng lỗi (sheet, dòng, cột, thông báo). Khuyến nghị gọi `dryRun` trước.
 18. Audit: `import.questions` (số liệu + trạng thái), `export.questions`, `export.class_results`; **không** ghi nội dung câu hỏi/đáp án.
 
+### Quyết định Mật khẩu và nhật ký đăng nhập (AUTH-06, AUTH-05)
+
+1. **Tự đổi mật khẩu:** `POST /auth/change-password` `{ currentPassword, newPassword }` (cần đăng nhập, có rate limit như đăng nhập). Mật khẩu mới theo đúng quy tắc đăng ký (>= 8 ký tự, <= 72 byte) và **phải khác** mật khẩu hiện tại. Thành công trả **giống đăng nhập** (`tokenType, accessToken, expiresIn, user`) và **đặt lại cookie `refresh_token`**.
+2. **Thu hồi phiên:** đổi mật khẩu thu hồi **mọi** refresh token cũ rồi cấp phiên mới cho thiết bị đang đổi: thiết bị khác không gia hạn được phiên; thiết bị này không bị văng. Access token cũ của thiết bị khác vẫn dùng được tối đa `ACCESS_TOKEN_TTL_SECONDS` (15 phút) vì là stateless. **[FE]** thay access token đang giữ bằng token trong response.
+3. **Sai mật khẩu hiện tại trả 422** (`details[0].field = currentPassword`), **không phải 401**: FE tự refresh/đăng xuất khi gặp 401 trong khi người dùng vẫn đang đăng nhập hợp lệ. Mật khẩu mới trùng cũ: 422 (`newPassword`). Tài khoản vừa bị khóa (token còn hạn): 401.
+4. **Admin đặt lại mật khẩu:** `POST /users/:id/reset-password` (không có body; body có field là 422). Server sinh mật khẩu tạm 14 ký tự (chữ hoa/thường/số, bỏ ký tự dễ nhầm) và trả **một lần duy nhất** ở `data.temporaryPassword` (DB chỉ giữ hash). Thu hồi mọi phiên của người đó. Response `Cache-Control: no-store`. **Admin không dùng cho chính mình** (403, dùng change-password). Tài khoản đang khóa vẫn đặt lại được nhưng vẫn không đăng nhập được cho tới khi mở khóa. Client **không** được tự chọn mật khẩu cho người khác.
+5. **Chưa có cờ "bắt đổi mật khẩu khi đăng nhập lần đầu"** (cần đổi schema). **[FE]** nên nhắc/dẫn người dùng tới màn đổi mật khẩu sau khi họ đăng nhập bằng mật khẩu tạm (từ reset hoặc từ import học viên).
+6. **Nhật ký đăng nhập:** `GET /users/:id/login-events?page&pageSize&success=true|false` (**chỉ Admin**). Mới nhất trước; gồm cả lần thất bại gắn với tài khoản (`failureReason`: `bad_password`, `account_not_active`). Lần dùng email không tồn tại không gắn với tài khoản nào nên không xuất hiện. Không có mật khẩu/token (chưa bao giờ được ghi). **[FE]** tùy chọn: tab "Nhật ký đăng nhập" ở trang chi tiết người dùng của Admin.
+7. Audit: `user.change_password`, `user.reset_password` (chỉ sự kiện, **không** mật khẩu).
+
+### Quyết định Import học viên (M12, phần 2)
+
+Phạm vi: tạo **tài khoản học viên hàng loạt** từ Excel và ghi danh luôn vào lớp. Dùng `import_jobs` (`job_type = students`), **không đổi schema**.
+
+1. **Chỉ Admin** (giống `POST /users`): `POST /users/import`, `GET /users/import/template`. Giáo viên/Manager/học viên: 403. Lịch sử vẫn xem ở `GET /imports?type=students` (Admin thấy tất cả).
+2. **Luồng giống import câu hỏi:** `POST /files` với `purpose = import` (`.xlsx`) rồi `POST /users/import` `{ fileId, dryRun?, responseFormat? }` (body **strict**). `dryRun: true` luôn trả 200 `{ dryRun, valid, totalRows, errorCount, errors[], summary }`, **không ghi, không tạo job, không sinh mật khẩu**.
+3. **Định dạng:** sheet `Students` (bắt buộc), dòng 1 là tiêu đề: `email` (bắt buộc), `fullName` (bắt buộc), `phone`, `classCode`. **Không có cột mật khẩu** (cột lạ như `password` bị từ chối). Tối đa **500 dòng** (mỗi tài khoản mới phải băm mật khẩu) và 5 MB. Mã lớp không phân biệt hoa/thường; email được chuẩn hóa chữ thường.
+4. **Tất cả hoặc không gì cả**, kiểm tra 2 giai đoạn: (a) lỗi trong tệp (email sai, trùng trong tệp, thiếu họ tên, số điện thoại/mã lớp sai); (b) chỉ khi (a) sạch mới đối chiếu DB: email thuộc **tài khoản không phải học viên**, tài khoản đang **khóa/lưu trữ**, lớp **không tồn tại**, lớp **đã hoàn thành/lưu trữ**, lớp **hết chỗ** (sĩ số tính cả những người được thêm ở các dòng phía trên). Có lỗi: **422 `IMPORT_FAILED`** (`details[]` = `{ in:"file", sheet, row, field, message }`), ghi job `failed`, **không tạo gì**.
+5. **Mật khẩu tạm:** server sinh cho mỗi tài khoản **mới**, trả **một lần** ở response (không lưu ở DB thô/job/audit/log). **Cache-Control: private, no-store.** Hai dạng trả về: mặc định JSON `201 { data: { ...job, accounts: [{ row, email, fullName, classCode, userId, created, enrollment, temporaryPassword }] } }`; hoặc `responseFormat: "xlsx"` trả luôn **tệp kết quả** (sheet `Kết quả`: Dòng, Email, Họ tên, Mã lớp, Tài khoản, Ghi danh, Mật khẩu tạm) kèm header `X-Import-Job-Id`. **[FE]** phải cho người dùng **tải/sao chép ngay**: không có cách xem lại.
+6. **Idempotent theo email:** email đã có tài khoản **học viên đang hoạt động** thì **không** tạo lại, **không** đổi mật khẩu/họ tên (import không phải đường để chiếm/ghi đè tài khoản có sẵn); chỉ được **ghi danh thêm** (`enrollment`: `created` | `reactivated` (học viên từng rút) | `already_enrolled` | `null` nếu không có `classCode`). Import lại cùng tệp: `usersCreated: 0`, `temporaryPassword: null`, không ghi danh lặp.
+7. **`summary`:** `{ usersCreated, usersExisting, enrollmentsCreated, enrollmentsSkipped }` (`enrollmentsCreated` gồm cả ghi danh lại).
+8. **Đồng thời:** khóa dòng user (theo email) rồi dòng lớp (theo id) trong một transaction, cùng quy tắc sĩ số như `POST /classes/:id/enrollments` nên import và ghi danh thủ công đồng thời không làm lớp vượt chỗ. Số ghi danh đang hoạt động được đọc bằng **đọc có khóa** (không dùng ảnh chụp REPEATABLE READ cũ). Bên thua trong một vụ tranh chấp nhận **422** (lớp đã đầy) hoặc **409 `IMPORT_CONFLICT`** (deadlock/khóa): thử lại.
+9. **Mật khẩu tạm dùng bcrypt cost tối đa 8** (vì ~80 bit ngẫu nhiên, không brute-force được) để import hàng trăm học viên không giữ máy chủ hàng chục giây; khi người dùng đổi mật khẩu thì hash mới theo cost cấu hình.
+10. **Tệp mẫu** `GET /users/import/template`: dòng ví dụ dùng đuôi `@example.invalid` (không thể là email thật). Xóa dòng ví dụ trước khi import, nếu không các tài khoản ví dụ sẽ được tạo thật.
+11. Audit: `import.students` chỉ ghi **số liệu** (không email, không mật khẩu).
+12. **[FE]** Quy trình gợi ý: tải tệp mẫu → chọn tệp → `POST /files` → **chạy thử** (`dryRun`) hiển thị bảng lỗi → xác nhận → import thật với `responseFormat: "xlsx"` (tự tải tệp kết quả) hoặc JSON (FE tự dựng bảng mật khẩu để sao chép).
+
+### Quyết định Trắc nghiệm chọn nhiều đáp án (M9d, dạng `multiple_select`)
+
+IELTS "Choose TWO/THREE letters". Chỉ cho kỹ năng **listening/reading** (như các dạng tự chấm khác).
+
+1. **Cấu trúc câu hỏi:** `content = { prompt, responseType: "multi_choice", options: [{ value, text }] (3-10, nhãn không trùng, KHÔNG bị trộn kể cả khi đề bật shuffleOptions), selectCount: N (2-5, phải nhỏ hơn số lựa chọn) }`; `answerKey = { answers: [đúng N giá trị khác nhau, đều là value của một lựa chọn], gradingMethod: "normalized_exact" }`. **Không có** `answer`/`acceptedAnswers` (thứ tự không quan trọng, không có "cách viết khác"). Schema `.strict()`: field của dạng khác bị từ chối.
+2. **Điểm:** `points` mặc định = **N** (mỗi đáp án đúng 1 điểm như IELTS); có thể đặt khác, khi đó mỗi đáp án đúng được `points/N` (làm tròn 2 chữ số). **Đổi cấu trúc dữ liệu đã chốt:** đây là dạng DUY NHẤT có **điểm một phần**; đáp án sai KHÔNG bị trừ điểm.
+3. **Làm bài (autosave):** `PUT /attempts/:id/answers/:assessmentQuestionId` với `{ "answer": ["A", "C"] }` (**mảng** giá trị lựa chọn). Server: chuẩn hóa về **thứ tự lựa chọn của câu** (gửi `["C","A"]` được lưu/trả lại `["A","C"]`); chọn **ít hơn N** được phép (điểm một phần); chọn **quá N**, **trùng giá trị**, **giá trị lạ**, hoặc gửi **chuỗi** => **422** field `answer`; `[]` hoặc `null` = xóa câu trả lời. Ngược lại, gửi **mảng** cho dạng khác (một đáp án, điền từ, essay) => **422** (không phải 500).
+4. **Số câu hiển thị:** câu chọn nhiều **chiếm N số**: `number` là số đầu, `numberEnd` là số cuối (chỉ có ở dạng này), câu kế tiếp đánh số từ `numberEnd + 1`. **[FE]** hiển thị "Questions 5-6". `totalQuestions` trong kết quả vẫn đếm theo **câu trong đề**.
+5. **Chấm (khi chốt lượt):** mỗi giá trị đúng được `points/N`; thứ tự và giá trị lặp không ảnh hưởng; chọn quá N (chỉ có thể xảy ra nếu dữ liệu bị sửa tay) = 0 điểm; bỏ trống = 0. **`isCorrect = true` chỉ khi đạt TRỌN điểm**; điểm một phần có `score > 0` nhưng `isCorrect = false`. Lượt chỉ có câu tự chấm nên không cần giáo viên.
+6. **Kết quả đã công bố:** mỗi câu có `answer` (mảng), `isCorrect`, `score`, `maxScore`, **`correctAnswers`** (mảng, thay cho `correctAnswer` đơn lẻ: dạng này **không có** `correctAnswer`), **`selectedCorrectCount`**. `score.correctCount` chỉ đếm câu đạt trọn điểm.
+7. **Không lộ đáp án:** payload làm bài chỉ có `selectCount` (hướng dẫn "chọn N"), không có `answers`/`correctAnswers`/`answerKey`; kết quả chưa công bố chỉ có trạng thái. Snapshot lúc publish bất biến: sửa câu gốc sau đó không đổi `selectCount`, giới hạn chọn hay cách chấm của đề đã giao.
+8. **Excel (M12):** import/export hỗ trợ dạng này. Cột `type = multiple_select`; cột `options` như trắc nghiệm; cột `answer` là các nhãn đúng ngăn cách bằng `|` (vd `B|D`, nhãn viết thường được chuẩn hóa nếu duy nhất); **N = số nhãn** (không có cột riêng để khỏi lệch); `points` bỏ trống = N. Xuất ghi `answer` đúng định dạng này nên **import lại ổn định**.
+9. **Đổi schema:** ENUM `question_type` ở `questions` và `assessment_questions` có thêm `multiple_select`. Dựng DB mới từ `sql/02_schema.sql` là đủ; DB đã có dữ liệu chạy `sql/04_migration_m9d_multiple_select.sql` (chỉ mở rộng ENUM, chạy lặp được).
+
 ## 1. Quy ước chung
 
 - Base URL local đề xuất: `http://localhost:4000/api/v1`.
@@ -302,6 +344,7 @@ Các error code khuyến nghị: `VALIDATION_ERROR`, `UNAUTHENTICATED`, `FORBIDD
 | POST | `/auth/refresh` | Refresh cookie/token hợp lệ | Làm mới access token |
 | POST | `/auth/logout` | Đã đăng nhập | Thu hồi refresh token và xóa cookie |
 | GET | `/auth/me` | Đã đăng nhập | Thông tin tài khoản và role hiện tại |
+| POST | `/auth/change-password` | Đã đăng nhập | Đổi mật khẩu của chính mình (thu hồi phiên cũ, cấp phiên mới) |
 
 ## 3. Users, courses, classes
 
@@ -310,6 +353,10 @@ Các error code khuyến nghị: `VALIDATION_ERROR`, `UNAUTHENTICATED`, `FORBIDD
 | GET/POST | `/users` | Admin | Danh sách/tạo người dùng |
 | GET/PATCH | `/users/:id` | Admin hoặc chính user cho field được phép | Đọc/cập nhật |
 | PATCH | `/users/:id/status` | Admin | Khóa/mở tài khoản |
+| POST | `/users/:id/reset-password` | Admin (không cho chính mình) | Đặt lại mật khẩu, trả mật khẩu tạm một lần |
+| GET | `/users/:id/login-events` | Admin | Nhật ký đăng nhập của một tài khoản |
+| POST | `/users/import` | Admin | Import học viên từ Excel (tạo tài khoản + ghi danh) |
+| GET | `/users/import/template` | Admin | Tệp mẫu import học viên |
 | GET/POST | `/courses` | Admin; read theo phạm vi | Danh sách/tạo khóa học |
 | GET/PATCH | `/courses/:id` | Admin; teacher chỉ trong phạm vi được giao | Chi tiết/cập nhật |
 | GET/POST | `/classes` | Admin; manager read; teacher read assigned | Danh sách/tạo lớp |

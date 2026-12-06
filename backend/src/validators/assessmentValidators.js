@@ -6,7 +6,7 @@ const { paginationQuery } = require('../utils/pagination');
 const type = z.enum(['practice', 'assignment', 'mock_test']);
 const releasePolicy = z.enum(['after_submit', 'after_grading', 'after_close', 'manual']);
 const skillCode = z.enum(['listening', 'reading', 'writing', 'speaking']);
-const questionType = z.enum(['multiple_choice', 'true_false_not_given', 'fill_blank', 'matching', 'short_answer', 'essay', 'file_submission']);
+const questionType = z.enum(['multiple_choice', 'true_false_not_given', 'fill_blank', 'matching', 'short_answer', 'essay', 'file_submission', 'multiple_select']);
 const difficulty = z.enum(['easy', 'medium', 'hard']);
 const text = (max) => z.string().trim().max(max);
 // Thời điểm theo ISO 8601 có múi giờ (vd 2026-12-01T09:00:00Z hoặc +07:00); đổi sang Date để server xử lý theo UTC.

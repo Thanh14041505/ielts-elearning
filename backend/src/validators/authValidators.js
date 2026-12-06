@@ -13,4 +13,10 @@ const login = {
   body: z.object({ email, password: z.string().min(1).max(200) }).strict(),
 };
 
-module.exports = { register, login };
+// Đổi mật khẩu: mật khẩu mới theo đúng quy tắc đăng ký (>= 8 ký tự, <= 72 byte).
+// Mật khẩu hiện tại chỉ cần có giá trị: tài khoản cũ có thể có mật khẩu không theo quy tắc mới.
+const changePassword = {
+  body: z.object({ currentPassword: z.string().min(1).max(200), newPassword: password }).strict(),
+};
+
+module.exports = { register, login, changePassword };

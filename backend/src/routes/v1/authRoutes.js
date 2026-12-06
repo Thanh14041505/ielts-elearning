@@ -11,5 +11,7 @@ module.exports = ({ authController, authenticate, authLimiter }) => {
   router.post('/refresh', authLimiter, authController.refresh);
   router.post('/logout', authController.logout);
   router.get('/me', authenticate, authController.me);
+  // Đổi mật khẩu: cần đăng nhập + chịu rate limit (chống dò mật khẩu hiện tại bằng token bị lộ).
+  router.post('/change-password', authenticate, authLimiter, validate(v.changePassword), authController.changePassword);
   return router;
 };

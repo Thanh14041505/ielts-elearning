@@ -48,6 +48,7 @@ function buildRealRepos(config) {
     analyticsRepo: make('analyticsRepository', 'createAnalyticsRepository'),
     discussionRepo: make('discussionRepository', 'createDiscussionRepository'),
     importJobRepo: make('importJobRepository', 'createImportJobRepository'),
+    studentImportRepo: make('studentImportRepository', 'createStudentImportRepository'),
   };
   // Xóa sạch dữ liệu nghiệp vụ giữa các test, giữ lại bảng tham chiếu (roles, skills...).
   async function reset() {

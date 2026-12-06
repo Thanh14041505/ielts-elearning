@@ -31,6 +31,10 @@ const files = [
   path.join(root, 'discussions.test.js'),
   path.join(root, 'importExport.test.js'),
   path.join(root, 'importExportUnit.test.js'),
+  path.join(root, 'passwordManagement.test.js'),
+  path.join(root, 'studentImport.test.js'),
+  path.join(root, 'maintenance.test.js'),
+  path.join(root, 'multipleSelect.test.js'),
 ];
 const result = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit', env: { ...process.env, RUN_DB_TESTS: '1', TEST_DB: '1' } });
 process.exit(result.status ?? 1);

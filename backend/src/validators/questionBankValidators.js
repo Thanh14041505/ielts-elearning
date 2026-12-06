@@ -5,7 +5,7 @@ const { paginationQuery } = require('../utils/pagination');
 
 const skillCode = z.enum(['listening', 'reading', 'writing', 'speaking']);
 // Nhận cả 7 dạng của PRD để dạng chưa hỗ trợ trả thông báo rõ ràng ("not supported yet") thay vì lỗi enum mơ hồ.
-const questionType = z.enum(['multiple_choice', 'true_false_not_given', 'fill_blank', 'matching', 'short_answer', 'essay', 'file_submission']);
+const questionType = z.enum(['multiple_choice', 'true_false_not_given', 'fill_blank', 'matching', 'short_answer', 'essay', 'file_submission', 'multiple_select']);
 const difficulty = z.enum(['easy', 'medium', 'hard']);
 const status = z.enum(['draft', 'published', 'archived']);
 const text = (max) => z.string().trim().max(max);

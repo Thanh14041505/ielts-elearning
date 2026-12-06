@@ -68,7 +68,7 @@ const sa = () => ({ type: 'short_answer', content: { prompt: 'Who designed the b
 
 test('Câu mẫu hợp lệ cho từng dạng', () => {
   for (const make of [mc, tf, fb, ma, sa, es, fsub]) assert.equal(validateQuestionPayload(make()).ok, true, make().type);
-  assert.deepEqual(SUPPORTED_TYPES, ['multiple_choice', 'true_false_not_given', 'fill_blank', 'matching', 'short_answer', 'essay', 'file_submission']);
+  assert.deepEqual(SUPPORTED_TYPES, ['multiple_choice', 'true_false_not_given', 'fill_blank', 'matching', 'short_answer', 'essay', 'file_submission', 'multiple_select']);
 });
 
 test('matching: một tiêu đề có thể dùng cho nhiều mục, tới 20 lựa chọn; sai cấu trúc bị từ chối đúng chỗ', () => {
@@ -141,7 +141,7 @@ test('Các dữ liệu sai bị từ chối với thông báo đúng chỗ', () 
 
 test('Dạng lạ bị từ chối rõ ràng, không lưu nhầm', () => {
   // Cả 7 dạng của PRD đã được hỗ trợ (matching, short_answer: M9a; essay: M9b; file_submission: M9c); dạng không có trong danh sách thì từ chối.
-  for (const type of ['bogus', 'multiple_select']) {
+  for (const type of ['bogus', 'multi_select']) { // `multiple_select` đã được hỗ trợ từ M9d nên không còn là dạng lạ
     const r = validateQuestionPayload({ type, content: { prompt: 'x' }, answerKey: null });
     assert.equal(r.ok, false);
     assert.match(r.issues[0].message, /not supported yet/);

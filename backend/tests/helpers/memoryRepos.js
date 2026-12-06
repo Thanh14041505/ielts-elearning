@@ -6,6 +6,7 @@
  */
 const { errors } = require('../../src/utils/errors');
 const { decideImport } = require('../../src/modules/importExport/importPlan');
+const { decideStudentImport } = require('../../src/modules/importExport/studentExcel');
 
 function createMemoryRepos() {
   const state = {
@@ -39,6 +40,7 @@ function createMemoryRepos() {
       Object.assign(u, fields.roleCode ? { ...fields, roleCode: fields.roleCode } : fields);
       return clone(u);
     },
+    async updatePasswordHash(id, passwordHash) { state.users.find((u) => u.userId === id).passwordHash = passwordHash; },
     async touchLastLogin(id, at) { state.users.find((u) => u.userId === id).lastLoginAt = at; },
   };
 
@@ -58,7 +60,13 @@ function createMemoryRepos() {
     async revokeAllForUser(uid, at) { state.tokens.filter((x) => x.userId === uid && !x.revokedAt).forEach((x) => { x.revokedAt = at; }); },
   };
 
-  const loginEventRepo = { async record(e) { state.loginEvents.push(e); } };
+  const loginEventRepo = {
+    async record(e) { state.loginEvents.push({ eventId: state.loginEvents.length + 1, createdAt: new Date(), ...e }); },
+    async listByUser({ userId, success, page, pageSize }) {
+      const rows = state.loginEvents.filter((e) => e.userId === userId && (success === undefined || e.success === success)).sort((a, b) => b.eventId - a.eventId);
+      return { total: rows.length, rows: rows.slice((page - 1) * pageSize, page * pageSize).map((e) => ({ ...e })) };
+    },
+  };
   const auditRepo = { async record(a) { state.audits.push(a); } };
 
 
@@ -70,7 +78,7 @@ function createMemoryRepos() {
   const find = (arr, pred) => arr.find(pred);
 
   const courseRepo = {
-    async create({ code, title, description, levelFLabel, levelLabel, status, publishedAt, createdBy }) {
+    async create({ code, title, description, levelLabel, status, publishedAt, createdBy }) {
       if (state.courses.some((c) => c.code === code)) throw errors.conflict('Course code already exists.');
       const c = { courseId: ++state.seq.course, code, title, description: description ?? null, levelLabel: levelLabel ?? null, status, publishedAt: publishedAt ?? null, createdBy, createdAt: new Date(), updatedAt: new Date() };
       state.courses.push(c); return { ...c };
@@ -164,6 +172,33 @@ function createMemoryRepos() {
     },
   };
 
+  // Import học viên theo lô (M12 phần 2): mô phỏng studentImportRepository. Cùng hàm quyết định thuần (decideStudentImport);
+  // bản giả lập tuần tự nên tính nguyên tử/đồng thời được chứng minh bằng test riêng trên MySQL thật.
+  const studentImportRepo = {
+    async importStudentBatch({ actorId, rows, hashes, enrolledAt, dryRun }) {
+      const existingUsers = new Map();
+      for (const r of rows) { const u = state.users.find((x) => x.email === r.email); if (u) existingUsers.set(r.email, { userId: u.userId, roleCode: u.roleCode, status: u.status }); }
+      const classes = new Map();
+      for (const r of rows) {
+        const c = r.classCode && state.classes.find((x) => x.code === r.classCode);
+        if (c) classes.set(c.code, { classId: c.classId, status: c.status, capacity: c.capacity, activeCount: state.enrollments.filter((e) => e.classId === c.classId && e.status === 'active').length });
+      }
+      const enrollments = new Map(state.enrollments.map((e) => [`${e.classId}:${e.studentId}`, e.status]));
+      const plan = decideStudentImport({ rows, existingUsers, classes, enrollments });
+      if (plan.errors.length || dryRun) return { errors: plan.errors, counts: plan.counts, ops: plan.ops };
+      for (const op of plan.ops) {
+        if (op.create) {
+          const passwordHash = hashes.get(op.email);
+          if (!passwordHash) throw errors.conflict('The set of new accounts changed during the import. Please retry.', 'IMPORT_CONFLICT');
+          op.userId = (await userRepo.createWithRole({ email: op.email, passwordHash, fullName: op.fullName, phone: op.phone, roleCode: 'student' })).userId;
+        }
+        if (op.enroll === 'created') state.enrollments.push({ enrollmentId: ++state.seq.enrollment, classId: op.classId, studentId: op.userId, enrolledBy: actorId, status: 'active', enrolledAt, completedAt: null });
+        else if (op.enroll === 'reactivated') Object.assign(find(state.enrollments, (e) => e.classId === op.classId && e.studentId === op.userId), { status: 'active', enrolledBy: actorId, enrolledAt, completedAt: null });
+      }
+      return { errors: [], counts: plan.counts, ops: plan.ops };
+    },
+  };
+
   const withFile = (r) => {
     const f = r.fileId ? state.files.find((x) => x.fileId === r.fileId) : null;
     return { ...r, file: f ? { id: f.fileId, originalName: f.originalName, mimeType: f.mimeType, sizeBytes: f.sizeBytes } : null };
@@ -180,6 +215,10 @@ function createMemoryRepos() {
     },
     async setAccessLevel(id, level) { state.files.find((f) => f.fileId === id).accessLevel = level; },
     async markDeleted(id) { state.files.find((f) => f.fileId === id).status = 'deleted'; },
+    async listOrphans({ before, limit }) {
+      const used = (id) => state.resources.some((r) => r.fileId === id) || state.qgroups.some((g) => g.audioFileId === id) || state.attemptFiles.some((f) => f.fileId === id);
+      return state.files.filter((f) => f.status === 'ready' && new Date(f.createdAt) < before && !used(f.fileId)).sort((a, b) => a.fileId - b.fileId).slice(0, limit).map(clone);
+    },
     async referenceCount(id) { return state.resources.filter((r) => r.fileId === id).length + state.qgroups.filter((g) => g.audioFileId === id).length + state.attemptFiles.filter((f) => f.fileId === id).length; },
     async lessonContexts(id) {
       return state.resources.filter((r) => r.fileId === id).map((r) => {
@@ -850,7 +889,7 @@ function createMemoryRepos() {
     },
   };
 
-  return { state, repos: { assessmentRepo, attemptRepo, gradingRepo, qbRepo, userRepo, refreshTokenRepo, loginEventRepo, auditRepo, courseRepo, classRepo, enrollmentRepo, lessonRepo, progressRepo, fileRepo, analyticsRepo, discussionRepo, importJobRepo } };
+  return { state, repos: { assessmentRepo, attemptRepo, gradingRepo, qbRepo, userRepo, refreshTokenRepo, loginEventRepo, auditRepo, courseRepo, classRepo, enrollmentRepo, lessonRepo, progressRepo, fileRepo, analyticsRepo, discussionRepo, importJobRepo, studentImportRepo } };
 }
 
 const clone = (o) => (o ? { ...o } : null);

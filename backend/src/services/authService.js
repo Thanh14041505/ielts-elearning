@@ -9,7 +9,7 @@ const { toPublicUser } = require('../utils/userDto');
 // Trong khoảng ân hạn này, token cũ đã bị thu hồi chỉ bị từ chối chứ KHÔNG coi là bị đánh cắp.
 const REUSE_GRACE_MS = 10_000;
 
-function createAuthService({ userRepo, refreshTokenRepo, loginEventRepo, config, now = () => new Date() }) {
+function createAuthService({ userRepo, refreshTokenRepo, loginEventRepo, auditRepo, config, now = () => new Date() }) {
   const { auth } = config;
 
   // Hash giả để so sánh khi email không tồn tại: thời gian phản hồi giống trường hợp email có thật,
@@ -109,6 +109,32 @@ function createAuthService({ userRepo, refreshTokenRepo, loginEventRepo, config,
     // Đăng xuất luôn thành công (idempotent): token không tồn tại cũng không báo lỗi.
     async logout(rawToken) {
       if (rawToken) await refreshTokenRepo.revokeByHash(hashToken(rawToken), now());
+    },
+
+    /**
+     * Đổi mật khẩu của CHÍNH MÌNH (cần mật khẩu hiện tại).
+     * - Thu hồi MỌI refresh token rồi cấp phiên mới cho thiết bị đang đổi: các thiết bị khác không gia hạn được phiên nữa,
+     *   còn thiết bị này không bị văng ra. (Access token cũ ở thiết bị khác vẫn dùng được tối đa ACCESS_TOKEN_TTL_SECONDS vì là stateless.)
+     * - Sai mật khẩu hiện tại trả 422 (không phải 401): FE tự refresh/đăng xuất khi gặp 401, mà ở đây người dùng vẫn đang đăng nhập hợp lệ.
+     */
+    async changePassword(userId, { currentPassword, newPassword }, meta = {}, requestId) {
+      const user = await userRepo.findById(userId);
+      if (!user || user.status !== 'active') throw errors.unauthenticated('Session is no longer valid.');
+
+      const ok = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!ok) {
+        throw errors.validation([{ in: 'body', field: 'currentPassword', message: 'Mật khẩu hiện tại không đúng' }]);
+      }
+      if (await bcrypt.compare(newPassword, user.passwordHash)) {
+        throw errors.validation([{ in: 'body', field: 'newPassword', message: 'Mật khẩu mới phải khác mật khẩu hiện tại' }]);
+      }
+
+      await userRepo.updatePasswordHash(userId, await bcrypt.hash(newPassword, auth.bcryptRounds));
+      await refreshTokenRepo.revokeAllForUser(userId, now());
+      const session = await startSession(user, meta);
+      // Audit KHÔNG ghi mật khẩu (cũ hay mới), chỉ ghi sự kiện.
+      await auditRepo.record({ actorId: userId, action: 'user.change_password', entityType: 'user', entityId: userId, requestId });
+      return { session, user: toPublicUser(user) };
     },
 
     async me(userId) {

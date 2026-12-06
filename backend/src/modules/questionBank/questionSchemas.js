@@ -1,6 +1,6 @@
 'use strict';
 const { z } = require('zod');
-const { isChoiceType, isTextType, isManualType } = require('./questionTypes');
+const { isChoiceType, isTextType, isMultiSelectType, isManualType } = require('./questionTypes');
 const { defaultRubricFor } = require('../grading/rubrics');
 
 /**
@@ -16,6 +16,9 @@ const { defaultRubricFor } = require('../grading/rubrics');
  * M9c thêm dạng file_submission (Speaking, giáo viên chấm theo rubric): học viên nộp tệp ghi âm/video đã tải lên (mp3, wav, mp4, webm).
  *   `maxFiles` mặc định 1 (tối đa 3); `allowedExtensions` mặc định cả 4 loại; `maxDurationSeconds` CHỈ là hướng dẫn hiển thị
  *   (server không đo được độ dài ghi âm vì không có ffprobe, nên chặn bằng dung lượng tệp); KHÔNG có answerKey; rubric 4 tiêu chí IELTS Speaking.
+ * M9d thêm dạng multiple_select (chọn nhiều đáp án, IELTS "Choose TWO/THREE letters"): `content.selectCount` = số đáp án phải chọn (N),
+ *   `answerKey.answers` = đúng N giá trị đúng (không có acceptedAnswers: thứ tự không quan trọng, không có "cách viết khác").
+ *   Tự chấm có ĐIỂM MỘT PHẦN: mỗi đáp án đúng được points/N, đáp án sai không bị trừ nhưng không được chọn quá N.
  * Mọi dạng đã biết đều có schema; dạng lạ vẫn bị từ chối rõ ràng, để không có dạng nào được lưu mà chưa ai quyết định cấu trúc đáp án của nó.
  *
  * Quy ước JSON bên trong dùng camelCase (đồng nhất với API). Nguồn demo dùng snake_case nên có bước chuyển đổi
@@ -25,7 +28,7 @@ const { defaultRubricFor } = require('../grading/rubrics');
  * (không thể lẫn đáp án vào đó); đáp án CHỈ nằm trong answer_key_json.
  */
 // Thứ tự giữ nguyên 3 dạng cũ rồi mới tới dạng mới (test và tài liệu liệt kê theo thứ tự này).
-const SUPPORTED_TYPES = ['multiple_choice', 'true_false_not_given', 'fill_blank', 'matching', 'short_answer', 'essay', 'file_submission'];
+const SUPPORTED_TYPES = ['multiple_choice', 'true_false_not_given', 'fill_blank', 'matching', 'short_answer', 'essay', 'file_submission', 'multiple_select'];
 
 // Hai bộ lựa chọn hợp lệ cho dạng "đúng/sai/không có thông tin" của IELTS (Reading dùng TRUE/FALSE, một số đề dùng YES/NO).
 const TFNG_OPTION_SETS = [['TRUE', 'FALSE', 'NOT GIVEN'], ['YES', 'NO', 'NOT GIVEN']];
@@ -50,6 +53,10 @@ const contentSchemas = {
   // matching: tối đa 20 lựa chọn (danh sách tiêu đề IELTS thường 6-10 mục kèm vài tiêu đề gây nhiễu), nhiều hơn mức trắc nghiệm thường (8).
   matching: z.object({ prompt, responseType: z.literal('single_choice'), options: z.array(option).min(2).max(20) }).strict(),
   short_answer: textContent,
+  // multiple_select: 3-10 lựa chọn, chọn N trong đó (N từ 2 đến 5 và phải ít hơn số lựa chọn; kiểm tra chéo ở validateQuestionPayload).
+  multiple_select: z.object({
+    prompt, responseType: z.literal('multi_choice'), options: z.array(option).min(3).max(10), selectCount: z.number().int().min(2).max(5),
+  }).strict(),
   // essay: `responseType: 'long_text'` báo cho FE dùng ô soạn thảo nhiều dòng. maxWords (nếu có) chỉ là hướng dẫn hiển thị.
   essay: z.object({
     prompt: z.string().trim().min(1).max(8000), responseType: z.literal('long_text'),
@@ -74,6 +81,8 @@ const answerKeySchemas = {
   fill_blank: textKey,
   matching: choiceKey,
   short_answer: textKey,
+  // Không có `answer`/`acceptedAnswers`: đáp án là TẬP N giá trị, thứ tự không quan trọng.
+  multiple_select: z.object({ answers: z.array(answerText).min(2).max(5), gradingMethod }).strict(),
   // essay không có đáp án chuẩn; việc kiểm tra "phải trống" làm riêng trong validateQuestionPayload.
   essay: z.null(),
   file_submission: z.null(),
@@ -114,6 +123,17 @@ function validateQuestionPayload({ type, content, answerKey }) {
     return { ok: true, content: ct, answerKey: null, rubric: defaultRubricFor(type) };
   }
   const add = (path, message) => issues.push({ path, message });
+
+  // multiple_select (M9d): tập đáp án đúng gồm đúng N giá trị khác nhau, đều nằm trong danh sách lựa chọn, và N < số lựa chọn.
+  if (isMultiSelectType(type)) {
+    const values = ct.options.map((o) => o.value);
+    if (new Set(values.map(normalize)).size !== values.length) add('content.options', 'Option values must be unique.');
+    if (ct.selectCount >= values.length) add('content.selectCount', 'selectCount must be less than the number of options.');
+    if (ak.answers.length !== ct.selectCount) add('answerKey.answers', `answers must contain exactly selectCount (${ct.selectCount}) values.`);
+    if (new Set(ak.answers).size !== ak.answers.length) add('answerKey.answers', 'answers contains duplicates.');
+    for (const v of ak.answers) if (!values.includes(v)) add('answerKey.answers', `Answer "${v}" is not one of the options.`);
+    return issues.length ? { ok: false, issues } : { ok: true, content: ct, answerKey: ak, rubric: null };
+  }
 
   // Họ "chọn đáp án" (gồm matching): các giá trị lựa chọn phải duy nhất và đáp án phải nằm trong danh sách.
   if (isChoiceType(type)) {

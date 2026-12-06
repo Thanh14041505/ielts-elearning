@@ -12,6 +12,8 @@ module.exports = ({ userController, authenticate }) => {
   router.get('/', authorize('admin'), validate(v.list), userController.list);
   router.post('/', authorize('admin'), validate(v.create), userController.create);
   router.patch('/:id/status', authorize('admin'), validate(v.setStatus), userController.setStatus);
+  router.get('/:id/login-events', authorize('admin'), validate(v.loginEvents), userController.loginEvents);
+  router.post('/:id/reset-password', authorize('admin'), validate(v.resetPassword), userController.resetPassword);
 
   // Xem/sửa một user: Admin hoặc chính chủ; quyền theo tài nguyên được kiểm tra trong service.
   router.get('/:id', validate(v.getOne), userController.getOne);

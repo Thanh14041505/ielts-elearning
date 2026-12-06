@@ -57,13 +57,13 @@ PRD nói "giáo viên có quyền ngân hàng câu hỏi chung nếu Admin cấp
 
 ## Cần quyết định trước khi làm 4 dạng còn lại
 
-PRD yêu cầu thêm `matching`, `short_answer`, `essay`, `file_submission`. **Đã chốt (người dùng đồng ý các mặc định đề xuất) và đã cài:** `matching` và `short_answer` (M9a, xem mục "Dạng matching và short_answer" ở cuối file). **`essay` (M9b) và `file_submission` (M9c) đã cài** (xem các mục "Dạng essay" và "Dạng file_submission" ở cuối file). **Đã chốt, chưa cài:** trắc nghiệm nhiều đáp án (M9d). Quyết định đã chốt:
+PRD yêu cầu thêm `matching`, `short_answer`, `essay`, `file_submission`. **Đã chốt (người dùng đồng ý các mặc định đề xuất) và đã cài:** `matching` và `short_answer` (M9a, xem mục "Dạng matching và short_answer" ở cuối file). **`essay` (M9b) và `file_submission` (M9c) đã cài** (xem các mục "Dạng essay" và "Dạng file_submission" ở cuối file). **`multiple_select` (trắc nghiệm nhiều đáp án, M9d) đã cài** (xem mục "Dạng multiple_select" ở cuối file). Quyết định đã chốt:
 
 1. **matching** ✅ M9a: mỗi mục cần ghép là **một câu riêng** có danh sách tiêu đề (options) và **một đáp án đúng**; một tiêu đề được dùng cho nhiều mục, có thể có tiêu đề gây nhiễu; lựa chọn **không bị trộn**. Ghép cặp 1-1 trong một câu có điểm một phần: hoãn.
 2. **short_answer** ✅ M9a: cấu trúc và cách chấm **giống hệt** `fill_blank` (`maxWords`, `acceptedAnswers`, `normalized_exact`); chỉ khác là câu hỏi đứng riêng, không có ô trống `______`.
 3. **essay (Writing)** ✅ M9b: học viên gõ trong bài (không đính kèm tệp); `minWords` đặt theo từng câu (gợi ý Task 1 = 150, Task 2 = 250) và **không chặn nộp**; rubric 4 tiêu chí IELTS Writing (Task Achievement/Response, Coherence and Cohesion, Lexical Resource, Grammatical Range and Accuracy), mỗi tiêu chí 0-9 bước 0,5; điểm câu = trung bình 4 tiêu chí quy theo `points` (mặc định 9), giữ 2 chữ số thập phân, không làm tròn kiểu band.
 4. **file_submission (Speaking)** ✅ M9c: tải ghi âm/video `mp3, wav, mp4, webm` (quy tắc upload `submission` đã có sẵn, tối đa `MAX_UPLOAD_SIZE_MB`), mặc định 1 tệp/câu; thời lượng tối đa chỉ là hướng dẫn hiển thị (server không đo được độ dài, chặn bằng dung lượng); rubric 4 tiêu chí IELTS Speaking (Fluency and Coherence, Lexical Resource, Grammatical Range and Accuracy, Pronunciation); giáo viên được phân công lớp + Admin chấm, Manager chỉ xem; đề công khai (không thuộc lớp) chỉ Admin chấm.
-5. **Trắc nghiệm nhiều đáp án** (chọn 2/3) ⏳ M9d (làm cuối, có thể hoãn): mỗi đáp án đúng 1 điểm, không trừ điểm sai, không tính thứ tự, bị chặn nếu chọn nhiều hơn N; chiếm N số câu hiển thị. Đây sẽ là chỗ duy nhất có điểm một phần trong các dạng tự chấm.
+5. **Trắc nghiệm nhiều đáp án** (chọn 2/3) ✅ M9d: mỗi đáp án đúng 1 điểm (mỗi đáp án được `points/N`), không trừ điểm sai, không tính thứ tự, bị chặn nếu chọn nhiều hơn N; chiếm N số câu hiển thị. Đây là chỗ duy nhất có điểm một phần trong các dạng tự chấm.
 6. **Điểm từng câu:** `points` mặc định 1; IELTS Reading/Listening thường 1 điểm/câu. Chuyển điểm thô sang band chỉ làm khi có bảng quy đổi đã xác minh.
 
 ## Dạng matching và short_answer (M9a)
@@ -136,4 +136,22 @@ Hai dạng đều là dạng tự chấm nên **chỉ hợp lệ cho `listening`
 - **Vì sao chỉ mp3/wav/mp4/webm:** khớp quy tắc upload `submission` đã có và là các định dạng trình duyệt ghi/phát được; không cho tài liệu (pdf/docx) vì Speaking cần giọng nói.
 - **Rubric Speaking cùng thang và cùng công thức với Writing** để giáo viên chấm hai kỹ năng theo một cách và để toàn bộ cơ chế chấm tay dùng chung (chỉ khác bộ tiêu chí). Rubric được sao vào snapshot lúc publish như essay.
 - **Quy tắc kỹ năng:** `file_submission` chỉ cho `speaking`, `essay` chỉ cho `writing`, dạng tự chấm chỉ cho `listening`/`reading` (`questionTypes.allowedSkillsFor`); thông báo lỗi nêu đúng kỹ năng được phép của từng dạng.
+
+## Dạng multiple_select (M9d)
+
+**Ý đồ:** IELTS có các câu "Choose TWO letters, A-E" (chọn 2 trong 5, đôi khi 3 trong 7). Về dữ liệu đây không phải "trắc nghiệm một đáp án nhiều lần": câu trả lời là **một tập** giá trị, điểm có thể một phần, và hai (ba) số câu hiển thị thuộc về cùng một câu hỏi. Vì vậy là một dạng riêng chứ không nhét vào `multiple_choice`.
+
+| Mục | Quy tắc |
+|---|---|
+| `content` | `{ prompt, responseType: "multi_choice", options (3-10), selectCount (N, 2-5, < số lựa chọn) }` |
+| `answerKey` | `{ answers: [N giá trị khác nhau trong options], gradingMethod }`; không có `answer`/`acceptedAnswers` |
+| Điểm | `points` mặc định N; mỗi đáp án đúng `points/N`; **không trừ điểm sai**; làm tròn 2 chữ số |
+| Làm bài | câu trả lời là **mảng**, tối đa N phần tử, không trùng, lưu theo thứ tự lựa chọn của câu; ít hơn N được phép |
+| Chấm | điểm một phần; `isCorrect` chỉ khi trọn điểm; chọn quá N (dữ liệu sửa tay) = 0 |
+| Hiển thị | chiếm N số (`number`..`numberEnd`); `totalQuestions` vẫn đếm theo câu |
+| Trộn | KHÔNG trộn lựa chọn (nhãn A-E được tham chiếu trong đề) |
+| Kết quả | `correctAnswers` (mảng), `selectedCorrectCount`; không có `correctAnswer` đơn |
+| Excel | `answer` = nhãn đúng ngăn cách bằng `|` (vd `B|D`); N = số nhãn; `points` bỏ trống = N |
+
+**Cố ý KHÔNG làm:** trừ điểm khi chọn sai (IELTS không trừ); chấm "đúng thứ tự"; chọn nhiều hơn N rồi lấy N đầu (chặn ngay ở lúc lưu để học viên biết mình sai chỗ nào).
 

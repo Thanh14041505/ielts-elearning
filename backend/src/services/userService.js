@@ -3,11 +3,12 @@ const bcrypt = require('bcryptjs');
 const { errors } = require('../utils/errors');
 const { toPublicUser } = require('../utils/userDto');
 const { buildPagination } = require('../utils/pagination');
+const { generateTemporaryPassword } = require('../utils/passwords');
 
 // Field chỉ Admin được đổi. Người dùng thường tự sửa hồ sơ chỉ được fullName và phone.
 const ADMIN_ONLY_FIELDS = ['email', 'roleCode'];
 
-function createUserService({ userRepo, refreshTokenRepo, auditRepo, config, now = () => new Date() }) {
+function createUserService({ userRepo, refreshTokenRepo, loginEventRepo, auditRepo, config, now = () => new Date() }) {
   const isAdmin = (actor) => actor.role === 'admin';
 
   return {
@@ -60,6 +61,40 @@ function createUserService({ userRepo, refreshTokenRepo, auditRepo, config, now 
         });
       }
       return toPublicUser(updated);
+    },
+
+    /**
+     * Admin đặt lại mật khẩu cho người khác: server sinh mật khẩu tạm, trả về MỘT lần duy nhất trong response
+     * (DB chỉ giữ hash, không có cách xem lại). Thu hồi mọi phiên của người đó để người đang giữ mật khẩu cũ bị đăng xuất.
+     * Không cho Admin dùng đường này cho chính mình: tự đổi phải qua POST /auth/change-password (cần mật khẩu hiện tại),
+     * tránh một token Admin bị lộ biến thành quyền tự đặt mật khẩu mới mà không cần biết mật khẩu cũ.
+     */
+    async resetPassword(actor, userId, requestId) {
+      if (actor.userId === userId) throw errors.forbidden('Use change-password to change your own password.');
+      const existing = await userRepo.findById(userId);
+      if (!existing) throw errors.notFound('User not found.');
+
+      const temporaryPassword = generateTemporaryPassword();
+      await userRepo.updatePasswordHash(userId, await bcrypt.hash(temporaryPassword, config.auth.bcryptRounds));
+      await refreshTokenRepo.revokeAllForUser(userId, now());
+      await auditRepo.record({
+        actorId: actor.userId, action: 'user.reset_password', entityType: 'user', entityId: userId, requestId,
+      });
+      return { user: toPublicUser(existing), temporaryPassword };
+    },
+
+    /**
+     * Nhật ký đăng nhập của một tài khoản (AUTH-05): chỉ Admin (route đã chặn), dùng để phát hiện dò mật khẩu/đăng nhập bất thường.
+     * Chỉ trả những gì cần để điều tra (thời điểm, kết quả, lý do thất bại, IP, trình duyệt). Không có mật khẩu/token vì chưa bao giờ được ghi.
+     */
+    async listLoginEvents(userId, query) {
+      if (!(await userRepo.findById(userId))) throw errors.notFound('User not found.');
+      const { rows, total } = await loginEventRepo.listByUser({ userId, success: query.success, page: query.page, pageSize: query.pageSize });
+      const items = rows.map((e) => ({
+        id: e.eventId, success: e.success, failureReason: e.failureReason ?? null, ipAddress: e.ipAddress ?? null,
+        userAgent: e.userAgent ?? null, createdAt: e.createdAt instanceof Date ? e.createdAt.toISOString() : e.createdAt,
+      }));
+      return { items, pagination: buildPagination(query, total) };
     },
 
     async setStatus(actor, userId, status, requestId) {

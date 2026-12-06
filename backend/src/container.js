@@ -34,12 +34,12 @@ const { createUserController } = require('./controllers/userController');
 const { createHealthController } = require('./controllers/healthController');
 
 function buildControllers({ config, logger, repos, pool, now, version, storage }) {
-  const authService = createAuthService({ ...pick(repos, ['userRepo', 'refreshTokenRepo', 'loginEventRepo']), config, now });
-  const userService = createUserService({ ...pick(repos, ['userRepo', 'refreshTokenRepo', 'auditRepo']), config, now });
+  const authService = createAuthService({ ...pick(repos, ['userRepo', 'refreshTokenRepo', 'loginEventRepo', 'auditRepo']), config, now });
+  const userService = createUserService({ ...pick(repos, ['userRepo', 'refreshTokenRepo', 'loginEventRepo', 'auditRepo']), config, now });
   const healthService = createHealthService({ pool, config, logger, version });
 
   // Nhóm học tập (M3). accessPolicy là nơi duy nhất quyết định quyền theo tài nguyên.
-  const { userRepo, auditRepo, courseRepo, classRepo, enrollmentRepo, lessonRepo, progressRepo, fileRepo, qbRepo, assessmentRepo, attemptRepo, gradingRepo, analyticsRepo, discussionRepo, importJobRepo } = repos;
+  const { userRepo, auditRepo, courseRepo, classRepo, enrollmentRepo, lessonRepo, progressRepo, fileRepo, qbRepo, assessmentRepo, attemptRepo, gradingRepo, analyticsRepo, discussionRepo, importJobRepo, studentImportRepo } = repos;
   const access = createAccessPolicy({ classRepo, enrollmentRepo });
   const courseService = createCourseService({ courseRepo, auditRepo, access, now });
   const classService = createClassService({ classRepo, courseRepo, userRepo, auditRepo, access });
@@ -63,7 +63,7 @@ function buildControllers({ config, logger, repos, pool, now, version, storage }
     lessonController: createLessonController({ lessonService, progressService }),
     analyticsController: createAnalyticsController({ analyticsService }),
     importExportController: createImportExportController({
-      importExportService: createImportExportService({ importJobRepo, qbRepo, fileRepo, storage, auditRepo, analyticsService, now }),
+      importExportService: createImportExportService({ importJobRepo, studentImportRepo, qbRepo, fileRepo, storage, auditRepo, analyticsService, bcryptRounds: config.auth.bcryptRounds, now }),
     }),
     discussionController: createDiscussionController({ discussionService: createDiscussionService({ discussionRepo, classRepo, access, auditRepo, now }) }),
     meController: createMeController({ progressService }),

@@ -10,7 +10,7 @@
  */
 const { toStudentQuestion } = require('../questionBank/serializers');
 const { orderForAttempt } = require('./ordering');
-const { SHOWS_ACCEPTED_ANSWERS_TYPES, isManualType, isFileType } = require('../questionBank/questionTypes');
+const { SHOWS_ACCEPTED_ANSWERS_TYPES, isManualType, isFileType, isMultiSelectType } = require('../questionBank/questionTypes');
 const { countWords } = require('../questionBank/questionSchemas');
 
 const iso = (v) => (v instanceof Date ? v.toISOString() : v ?? null);
@@ -43,7 +43,8 @@ function toReleasedResult({ attempt, assessment, state, sections, items, answers
     const questions = list.map((it) => {
       const g = it.snapshot.group;
       if (g && !groups.has(g.groupId)) groups.set(g.groupId, { id: g.groupId, title: g.title ?? null, instructions: g.instructions ?? null, passageText: g.passageText ?? null, audioFileId: g.audioFileId ?? null, hasAudio: g.audioFileId != null });
-      number += 1; totalQuestions += 1;
+      const span = isMultiSelectType(it.type) ? it.snapshot.content.selectCount : 1;
+      const first = number + 1; number += span; totalQuestions += 1; // totalQuestions đếm theo CÂU trong đề; số hiển thị (number/numberEnd) mới chiếm N số
       const saved = byQuestion.get(it.assessmentQuestionId);
       const attached = filesByQuestion.get(it.assessmentQuestionId) ?? { submission: [], feedback: [] };
       // Câu file_submission: "đã trả lời" = có ít nhất một tệp nộp; các dạng khác: có câu trả lời văn bản.
@@ -61,9 +62,12 @@ function toReleasedResult({ attempt, assessment, state, sections, items, answers
       const key = it.snapshot.answerKey ?? {};
       const { position, ...q } = toStudentQuestion({ questionId: it.assessmentQuestionId, type: it.type, groupPosition: null, points: it.points, content: it.snapshot.content });
       return {
-        ...q, number, groupId: g?.groupId ?? null,
+        ...q, number: first, ...(span > 1 ? { numberEnd: number } : {}), groupId: g?.groupId ?? null,
         answer: answered ? saved.answer : null, isCorrect, score, maxScore: it.points,
-        ...(manual ? manualDetails(it, saved, answered, attached) : { correctAnswer: key.answer ?? null }), // Dạng gõ chữ có thể có nhiều cách viết đúng nên hiện cả danh sách chấp nhận; dạng chọn đáp án chỉ cần một đáp án đúng.
+        // multiple_select: tập đáp án đúng (correctAnswers, mảng) và số đáp án đúng đã chọn; không có `correctAnswer` đơn lẻ. isCorrect chỉ true khi đạt trọn điểm (điểm một phần có score > 0 nhưng isCorrect = false).
+        ...(manual ? manualDetails(it, saved, answered, attached) : isMultiSelectType(it.type)
+          ? { correctAnswers: key.answers ?? [], selectedCorrectCount: answered ? saved.answer.filter((v) => (key.answers ?? []).includes(v)).length : 0 }
+          : { correctAnswer: key.answer ?? null }), // Dạng gõ chữ có thể có nhiều cách viết đúng nên hiện cả danh sách chấp nhận; dạng chọn đáp án chỉ cần một đáp án đúng.
         ...(SHOWS_ACCEPTED_ANSWERS_TYPES.includes(it.type) ? { acceptedAnswers: key.acceptedAnswers ?? [] } : {}),
         explanation: it.snapshot.explanation ?? null,
       };

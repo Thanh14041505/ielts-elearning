@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "IELTS E-learning API (Auth, Users, Học tập, Tệp, Ngân hàng câu hỏi, Đề thi)",
+    "name": "IELTS E-learning API (Auth, Users, Học tập, Tệp, Ngân hàng câu hỏi, Đề thi, Làm bài, Chấm bài, Thống kê, Thảo luận, Import/Export, Mật khẩu)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "description": "Chạy theo thứ tự từ trên xuống (nút Run collection). Mỗi request có test tự động. Xem docs/HUONG_DAN_SU_DUNG_API.md."
   },
@@ -3409,7 +3409,7 @@
               ]
             },
             {
-              "name": "Dạng essay chưa hỗ trợ => 422",
+              "name": "Essay nhưng nội dung kiểu trắc nghiệm (reading + essay) => 422",
               "request": {
                 "method": "POST",
                 "header": [
@@ -3437,7 +3437,8 @@
                       "language": "json"
                     }
                   }
-                }
+                },
+                "description": "Essay là dạng chấm tay (Writing) nên không nhận content kiểu chọn đáp án và không nhận answerKey: phải 422."
               },
               "event": [
                 {
@@ -3447,7 +3448,7 @@
                     "exec": [
                       "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
                       "const j = pm.response.json();",
-                      "pm.test(\"Thông báo rõ\", () => pm.expect(JSON.stringify(j.error.details)).to.include(\"not supported yet\"));"
+                      "pm.test(\"Báo lỗi validate có chi tiết (essay đã được hỗ trợ từ M9b nên không còn \\\"chưa hỗ trợ\\\")\", () => { pm.expect(j.error.code).to.eql(\"VALIDATION_ERROR\"); pm.expect(j.error.details.length).to.be.above(0); });"
                     ]
                   }
                 }
@@ -6320,6 +6321,4498 @@
                   }
                 }
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11. Đổi / đặt lại mật khẩu và nhật ký đăng nhập (AUTH-06, AUTH-05)",
+      "item": [
+        {
+          "name": "11.1 Admin tạo học viên riêng cho phần mật khẩu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"pwuser.{{runId}}@demo.test\",\n  \"password\": \"{{userPassword}}\",\n  \"fullName\": \"PW User {{runId}}\",\n  \"roleCode\": \"student\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Dùng một học viên RIÊNG để việc đổi mật khẩu không làm hỏng các nhóm sau."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"pwUserId\", j.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.2 Học viên đăng nhập",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"pwuser.{{runId}}@demo.test\",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"pwToken\", j.data.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.3 Sai mật khẩu hiện tại => 422 (KHÔNG phải 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/change-password",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pwToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"sai-mat-khau-123\",\n  \"newPassword\": \"Mat-khau-moi-{{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"field currentPassword\", () => { pm.expect(j.error.code).to.eql(\"VALIDATION_ERROR\"); pm.expect(j.error.details[0].field).to.eql(\"currentPassword\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.4 Mật khẩu mới trùng mật khẩu cũ => 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/change-password",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pwToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{userPassword}}\",\n  \"newPassword\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"field newPassword\", () => pm.expect(j.error.details[0].field).to.eql(\"newPassword\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.5 Mật khẩu mới quá ngắn / field lạ => 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/change-password",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pwToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{userPassword}}\",\n  \"newPassword\": \"short\",\n  \"roleCode\": \"admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.6 Chưa đăng nhập => 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/change-password",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"x\",\n  \"newPassword\": \"Mat-khau-moi-123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.7 Đổi mật khẩu thành công => 200, cấp phiên mới",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/change-password",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pwToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{userPassword}}\",\n  \"newPassword\": \"Mat-khau-moi-{{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Trả phiên mới như đăng nhập\", () => { pm.expect(j.data.tokenType).to.eql(\"Bearer\"); pm.expect(j.data.accessToken).to.be.a(\"string\"); pm.expect(j.data.user.role).to.eql(\"student\"); });",
+                  "pm.test(\"Không lộ hash/mật khẩu\", () => pm.expect(JSON.stringify(j).toLowerCase()).to.not.match(/passwordhash|password_hash|mat-khau-moi/));",
+                  "pm.collectionVariables.set(\"pwToken\", j.data.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.8 Đăng nhập bằng mật khẩu CŨ => 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"pwuser.{{runId}}@demo.test\",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.9 Đăng nhập bằng mật khẩu MỚI => 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"pwuser.{{runId}}@demo.test\",\n  \"password\": \"Mat-khau-moi-{{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.10 Học viên đặt lại mật khẩu người khác => 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{pwUserId}}/reset-password",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.11 Admin đặt lại mật khẩu cho CHÍNH MÌNH => 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{adminId}}/reset-password",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Admin tự đổi phải qua change-password (cần mật khẩu hiện tại)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.12 Admin đặt lại mật khẩu học viên => 200, mật khẩu tạm một lần",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{pwUserId}}/reset-password",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Mật khẩu tạm 14 ký tự, no-store\", () => { pm.expect(j.data.temporaryPassword).to.match(/^[A-Za-z0-9]{14}$/); pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"); });",
+                  "pm.collectionVariables.set(\"tempPassword\", j.data.temporaryPassword);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.13 Đặt lại với body có field => 422 (client không được chọn mật khẩu)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{pwUserId}}/reset-password",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"Chon-Boi-Client-1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.14 Mật khẩu trước khi đặt lại => 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"pwuser.{{runId}}@demo.test\",\n  \"password\": \"Mat-khau-moi-{{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.15 Mật khẩu tạm đăng nhập được => 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"pwuser.{{runId}}@demo.test\",\n  \"password\": \"{{tempPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.16 Admin xem nhật ký đăng nhập: có cả lần thất bại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/{{pwUserId}}/login-events?pageSize=50",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Có lần thất bại bad_password và lần thành công\", () => { const r = j.data.map(e => e.success + \":\" + e.failureReason); pm.expect(r).to.include(\"false:bad_password\"); pm.expect(r).to.include(\"true:null\"); });",
+                  "pm.test(\"Mới nhất trước, không lộ mật khẩu\", () => { for (let i = 1; i < j.data.length; i++) pm.expect(j.data[i-1].id).to.be.above(j.data[i].id); pm.expect(JSON.stringify(j)).to.not.match(/Mat-khau-moi|sai-mat-khau|Demo-Pass/); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.17 Lọc chỉ lần thất bại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/{{pwUserId}}/login-events?success=false",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Toàn lần thất bại\", () => { pm.expect(j.data.length).to.be.above(0); pm.expect(j.data.every(e => e.success === false)).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.18 Học viên / Manager xem nhật ký đăng nhập => 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/{{pwUserId}}/login-events",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11.19 User không tồn tại => 404; query sai => 422",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/99999999/login-events",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Học viên RIÊNG (pwuser.{{runId}}) để đổi mật khẩu không ảnh hưởng nhóm khác. Sai mật khẩu hiện tại là 422 chứ không phải 401 (FE không được nhầm với phiên hết hạn)."
+    },
+    {
+      "name": "12. Làm bài, tự chấm và kết quả (M7-M8)",
+      "item": [
+        {
+          "name": "12.1 Giáo viên tạo câu trắc nghiệm 1 điểm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_choice\",\n  \"status\": \"published\",\n  \"points\": 1,\n  \"content\": {\n    \"prompt\": \"PM-AT1 {{runId}}?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"a\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"b\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"B\",\n    \"acceptedAnswers\": [\n      \"B\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  },\n  \"explanation\": \"SECRET-EXPLAIN-{{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"atQ1\", j.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.2 Giáo viên tạo câu trắc nghiệm 2 điểm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_choice\",\n  \"status\": \"published\",\n  \"points\": 2,\n  \"content\": {\n    \"prompt\": \"PM-AT2 {{runId}}?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"a\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"b\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"B\",\n    \"acceptedAnswers\": [\n      \"B\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  },\n  \"explanation\": \"SECRET-EXPLAIN-{{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"atQ2\", j.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.3 Tạo đề (chính sách after_submit, tối đa 2 lượt)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"classId\": {{classId}},\n  \"title\": \"PM làm bài {{runId}}\",\n  \"type\": \"practice\",\n  \"timeLimitMinutes\": 30,\n  \"maxAttempts\": 2,\n  \"releasePolicy\": \"after_submit\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"atAsm\", j.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.4 Thêm section Reading",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments/{{atAsm}}/sections",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"reading\",\n  \"title\": \"Reading\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"atSec\", j.data.sections[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.5 Thêm 2 câu vào section",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments/{{atAsm}}/sections/{{atSec}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionIds\": [\n    {{atQ1}},\n    {{atQ2}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.6 Publish đề",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/assessments/{{atAsm}}/publish",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.7 Học viên bắt đầu làm bài => 201, có deadline, KHÔNG lộ đáp án",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/assessments/{{atAsm}}/attempts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Deadline do server tính\", () => { pm.expect(j.data.deadlineAt).to.be.a(\"string\"); pm.expect(j.data.remainingSeconds).to.be.above(0); });",
+                  "pm.test(\"Payload làm bài không lộ đáp án/giải thích\", () => pm.expect(JSON.stringify(j)).to.not.match(/answerKey|acceptedAnswers|SECRET-EXPLAIN|explanation/));",
+                  "pm.collectionVariables.set(\"atId\", j.data.id);",
+                  "const qs = j.data.sections.flatMap(s => s.questions);",
+                  "pm.collectionVariables.set(\"atAq1\", qs.find(q => q.points === 1).id);",
+                  "pm.collectionVariables.set(\"atAq2\", qs.find(q => q.points === 2).id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.8 Bắt đầu lại => 200, đúng lượt đang làm (idempotent)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/assessments/{{atAsm}}/attempts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Cùng lượt\", () => pm.expect(String(j.data.id)).to.eql(String(pm.collectionVariables.get(\"atId\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.9 Giáo viên không làm bài => 403",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/assessments/{{atAsm}}/attempts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.10 Autosave câu 1 điểm = đúng (B)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/attempts/{{atId}}/answers/{{atAq1}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answer\": \"B\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Có serverTime để đồng bộ đồng hồ\", () => pm.expect(j.data.serverTime).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.11 Autosave câu 2 điểm = sai (A)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/attempts/{{atId}}/answers/{{atAq2}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answer\": \"A\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.12 Khôi phục: GET lượt thấy câu trả lời đã lưu",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/attempts/{{atId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Đáp án đã lưu\", () => pm.expect(JSON.stringify(j)).to.include(\"\\\"answer\\\":\\\"B\\\"\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.13 Học viên khác không đọc được lượt => 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/attempts/{{atId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pwToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Không lộ sự tồn tại của lượt người khác."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.14 Giáo viên không đọc lượt làm bài => 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/attempts/{{atId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.15 Nộp bài => 200",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/attempts/{{atId}}/submit",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"atSubmittedAt\", j.data.submittedAt);",
+                  "pm.test(\"Đã nộp\", () => pm.expect(j.data.status).to.eql(\"submitted\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.16 Nộp lần 2 không đổi giờ nộp (idempotent)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/attempts/{{atId}}/submit",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Giờ nộp không đổi\", () => pm.expect(j.data.submittedAt).to.eql(pm.collectionVariables.get(\"atSubmittedAt\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.17 Autosave sau khi nộp => 409",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/attempts/{{atId}}/answers/{{atAq1}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answer\": \"A\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.18 Kết quả: tự chấm 1/3 điểm, đã công bố",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/attempts/{{atId}}/result",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Điểm tự chấm đúng\", () => { pm.expect(j.data.released).to.eql(true); pm.expect(j.data.score.rawScore).to.eql(1); pm.expect(j.data.score.maxScore).to.eql(3); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.19 Lịch sử làm bài của tôi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/attempts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Có lượt vừa nộp\", () => pm.expect(JSON.stringify(j)).to.include(\"\\\"id\\\":\" + pm.collectionVariables.get(\"atId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.20 Giáo viên xem kết quả của học viên => 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/attempts/{{atId}}/result",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Luồng chính: bắt đầu idempotent, deadline do server, autosave, nộp idempotent, tự chấm, kết quả theo releasePolicy."
+    },
+    {
+      "name": "13. Chấm tay Writing theo rubric (M9b)",
+      "item": [
+        {
+          "name": "13.1 Giáo viên tạo câu essay",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"writing\",\n  \"type\": \"essay\",\n  \"status\": \"published\",\n  \"content\": {\n    \"prompt\": \"PM essay {{runId}}\",\n    \"responseType\": \"long_text\",\n    \"minWords\": 3\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"wrQ\", j.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.2 Tạo đề Writing (after_grading)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"classId\": {{classId}},\n  \"title\": \"PM Writing {{runId}}\",\n  \"type\": \"practice\",\n  \"maxAttempts\": 1,\n  \"releasePolicy\": \"after_grading\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"wrAsm\", j.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.3 Thêm section Writing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments/{{wrAsm}}/sections",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"writing\",\n  \"title\": \"Writing\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"wrSec\", j.data.sections[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.4 Thêm câu essay",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments/{{wrAsm}}/sections/{{wrSec}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionIds\": [\n    {{wrQ}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.5 Publish",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/assessments/{{wrAsm}}/publish",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.6 Học viên bắt đầu và viết bài",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/assessments/{{wrAsm}}/attempts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"wrAtt\", j.data.id);",
+                  "pm.collectionVariables.set(\"wrAq\", j.data.sections[0].questions[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.7 Autosave bài viết",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/attempts/{{wrAtt}}/answers/{{wrAq}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answer\": \"This is a short Postman essay for grading.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.8 Nộp bài",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/attempts/{{wrAtt}}/submit",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.9 Chưa chấm: học viên chỉ thấy trạng thái, KHÔNG thấy điểm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/attempts/{{wrAtt}}/result",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Chưa công bố (after_grading)\", () => { pm.expect(j.data.released).to.eql(false); pm.expect(JSON.stringify(j)).to.not.match(/rubricScores|\"rawScore\"/); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.10 Hàng đợi chấm của giáo viên có bài này",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/grading/queue",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "const it = j.data.find(x => String(x.attemptId) === String(pm.collectionVariables.get(\"wrAtt\")));",
+                  "pm.test(\"Bài nằm trong hàng đợi\", () => pm.expect(it).to.not.eql(undefined));",
+                  "pm.collectionVariables.set(\"wrAnswer\", it.answerId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.11 Học viên xem hàng đợi chấm => 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/grading/queue",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.12 Thiếu tiêu chí rubric => 422",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/answers/{{wrAnswer}}/grade",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rubricScores\": {\n    \"task_response\": 6\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.13 Điểm 6.3 (không theo bước 0,5) => 422",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/answers/{{wrAnswer}}/grade",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rubricScores\": {\n    \"task_response\": 6.3,\n    \"coherence_cohesion\": 6,\n    \"lexical_resource\": 6,\n    \"grammatical_range_accuracy\": 6\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.14 Giáo viên lớp khác không chấm được => 403/404",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/answers/{{wrAnswer}}/grade",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacher2Token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rubricScores\": {\n    \"task_response\": 7,\n    \"coherence_cohesion\": 7,\n    \"lexical_resource\": 6.5,\n    \"grammatical_range_accuracy\": 6.5\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Bị chặn\", () => pm.expect([403, 404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.15 Manager không chấm được => 403",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/answers/{{wrAnswer}}/grade",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rubricScores\": {\n    \"task_response\": 7,\n    \"coherence_cohesion\": 7,\n    \"lexical_resource\": 6.5,\n    \"grammatical_range_accuracy\": 6.5\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.16 Giáo viên chấm đúng rubric => 200, lượt chuyển graded",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/answers/{{wrAnswer}}/grade",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rubricScores\": {\n    \"task_response\": 7,\n    \"coherence_cohesion\": 7,\n    \"lexical_resource\": 6.5,\n    \"grammatical_range_accuracy\": 6.5\n  },\n  \"feedback\": \"Bố cục rõ ràng.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Lượt đã graded\", () => pm.expect(j.data.attemptStatus).to.eql(\"graded\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.17 Sau khi chấm: học viên thấy điểm giáo viên chấm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/attempts/{{wrAtt}}/result",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Đã công bố, có điểm\", () => { pm.expect(j.data.released).to.eql(true); pm.expect(j.data.score.rawScore).to.be.above(0); });"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Hàng đợi chỉ gồm lớp mình phụ trách; Manager chỉ xem; điểm theo rubric 4 tiêu chí thang 0-9 bước 0,5."
+    },
+    {
+      "name": "14. Thống kê (M10)",
+      "item": [
+        {
+          "name": "14.1 Admin xem tổng quan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/analytics/overview",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Có số liệu tổng quan\", () => { pm.expect(j.data).to.have.property(\"users\"); pm.expect(j.data).to.have.property(\"pendingGradingCount\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14.2 Manager xem tổng quan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/analytics/overview",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14.3 Học viên xem tổng quan => 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/analytics/overview",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14.4 Giáo viên xem thống kê lớp mình dạy",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/classes/{{classId}}/analytics",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14.5 Giáo viên xem thống kê lớp KHÔNG dạy => 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/classes/{{class2Id}}/analytics",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14.6 Học viên xem thống kê lớp => 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/classes/{{classId}}/analytics",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14.7 Dashboard học viên",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/dashboard",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Có điểm TB tốt nhất và danh sách đề\", () => { pm.expect(j.data).to.have.property(\"averageBestPercentage\"); pm.expect(j.data.assessments).to.be.an(\"array\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Chỉ tính lượt đã chấm xong; học viên chỉ thấy lượt đã công bố; không quy đổi band."
+    },
+    {
+      "name": "15. Thảo luận lớp (M11)",
+      "item": [
+        {
+          "name": "15.1 Học viên tạo chủ đề",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/classes/{{classId}}/discussions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Hỏi đáp {{runId}}\",\n  \"body\": \"Cách phân biệt FALSE và NOT GIVEN?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"thId\", j.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15.2 Giáo viên của lớp trả lời",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/discussions/{{thId}}/replies",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"FALSE là mâu thuẫn, NOT GIVEN là không nhắc tới.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"rpId\", j.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15.3 Nội dung HTML được lưu như văn bản thuần",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/discussions/{{thId}}/replies",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"<script>alert(1)</script> cảm ơn thầy\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Giữ nguyên văn bản, không thực thi\", () => pm.expect(JSON.stringify(j)).to.include(\"<script>\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15.4 Người ngoài lớp không viết được => 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/classes/{{classId}}/discussions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pwToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"x\",\n  \"body\": \"y\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15.5 Danh sách chủ đề của lớp",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/classes/{{classId}}/discussions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Có chủ đề vừa tạo\", () => pm.expect(j.data.some(t => String(t.id) === String(pm.collectionVariables.get(\"thId\")))).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15.6 Chi tiết chủ đề kèm trả lời",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/discussions/{{thId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15.7 Học viên không ẩn được câu trả lời của giáo viên => 403",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/discussions/{{thId}}/replies/{{rpId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"hidden\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15.8 Giáo viên ẩn câu trả lời",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/discussions/{{thId}}/replies/{{rpId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"hidden\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15.9 Manager chỉ đọc: tạo chủ đề => 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/classes/{{classId}}/discussions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"x\",\n  \"body\": \"y\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Văn bản thuần (không HTML), chỉ thành viên lớp tham gia; giáo viên/Admin kiểm duyệt (ẩn, không xóa cứng)."
+    },
+    {
+      "name": "16. Import / Export Excel: câu hỏi và kết quả lớp (M12 phần 1)",
+      "item": [
+        {
+          "name": "16.1 Tải tệp mẫu import câu hỏi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/questions/import/template",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Tệp xlsx, nosniff, no-store\", () => { pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"spreadsheetml\"); pm.expect(pm.response.headers.get(\"X-Content-Type-Options\")).to.eql(\"nosniff\"); pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16.2 Admin tải tệp mẫu lên (purpose=import)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/files",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "purpose",
+                  "value": "import",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "samples/questions-import.xlsx"
+                }
+              ]
+            },
+            "description": "Nếu Postman Desktop không tìm thấy tệp: chọn lại trong thư mục samples/ hoặc đặt Working directory."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"impQFile\", j.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16.3 Chạy thử (dryRun): hợp lệ, không ghi gì",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions/import",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": {{impQFile}},\n  \"dryRun\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Hợp lệ\", () => { pm.expect(j.data.dryRun).to.eql(true); pm.expect(j.data.valid).to.eql(true); pm.expect(j.data.errorCount).to.eql(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16.4 Import thật => 201 (idempotent theo externalId)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions/import",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": {{impQFile}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Hoàn tất\", () => { pm.expect(j.data.status).to.eql(\"completed\"); pm.expect(j.data.errorCount).to.eql(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16.5 Import lại cùng tệp => 201, không tạo trùng",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions/import",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": {{impQFile}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Không đổi gì lớn\", () => pm.expect(j.data.status).to.eql(\"completed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16.6 Học viên import câu hỏi => 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions/import",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": {{impQFile}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16.7 Lịch sử import",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/imports",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Có job\", () => pm.expect(j.data.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16.8 Xuất ngân hàng câu hỏi (có đáp án) => xlsx",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/questions/export",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Tệp xlsx, nosniff, no-store\", () => { pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"spreadsheetml\"); pm.expect(pm.response.headers.get(\"X-Content-Type-Options\")).to.eql(\"nosniff\"); pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16.9 Học viên xuất ngân hàng câu hỏi => 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/questions/export",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16.10 Giáo viên xuất kết quả lớp mình dạy => xlsx",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/classes/{{classId}}/results/export",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Tệp xlsx, nosniff, no-store\", () => { pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"spreadsheetml\"); pm.expect(pm.response.headers.get(\"X-Content-Type-Options\")).to.eql(\"nosniff\"); pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16.11 Giáo viên xuất kết quả lớp KHÔNG dạy => 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/classes/{{class2Id}}/results/export",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Tệp mẫu hệ thống dùng làm dữ liệu nhập; Admin nhập nên không đụng quyền sở hữu khi chạy nhiều lần."
+    },
+    {
+      "name": "17. Import học viên từ Excel (M12 phần 2, chỉ Admin)",
+      "item": [
+        {
+          "name": "17.1 Admin tạo lớp PM-IMPORT (201, hoặc 409 nếu đã chạy trước đó)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/classes",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{courseId}},\n  \"code\": \"PM-IMPORT\",\n  \"name\": \"Lớp import Postman\",\n  \"capacity\": 100,\n  \"status\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 hoặc 409 (đã tồn tại)\", () => pm.expect([201, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17.2 Tải tệp mẫu import học viên",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/import/template",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Tệp xlsx, nosniff, no-store\", () => { pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"spreadsheetml\"); pm.expect(pm.response.headers.get(\"X-Content-Type-Options\")).to.eql(\"nosniff\"); pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17.3 Giáo viên tải tệp mẫu => 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/import/template",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17.4 Admin tải tệp danh sách học viên lên",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/files",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "purpose",
+                  "value": "import",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "samples/students-import.xlsx"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"impSFile\", j.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17.5 Chạy thử (dryRun): hợp lệ, không sinh mật khẩu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/import",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": {{impSFile}},\n  \"dryRun\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Hợp lệ, không có mật khẩu\", () => { pm.expect(j.data.valid).to.eql(true); pm.expect(JSON.stringify(j)).to.not.include(\"temporaryPassword\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17.6 Giáo viên import học viên => 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/import",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": {{impSFile}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17.7 Import thật => 201, tạo tài khoản + ghi danh + mật khẩu tạm một lần",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/import",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": {{impSFile}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Cache-Control no-store\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+                  "pm.test(\"2 tài khoản hợp lệ (mới tạo hoặc đã có nếu chạy lại)\", () => { pm.expect(j.data.summary.usersCreated + j.data.summary.usersExisting).to.eql(2); pm.expect(j.data.status).to.eql(\"completed\"); });",
+                  "pm.test(\"Tài khoản mới có mật khẩu tạm, tài khoản có sẵn thì không\", () => { j.data.accounts.forEach(a => { if (a.created) pm.expect(a.temporaryPassword).to.match(/^[A-Za-z0-9]{14}$/); else pm.expect(a.temporaryPassword).to.eql(null); }); });",
+                  "const first = j.data.accounts.find(a => a.created);",
+                  "pm.collectionVariables.set(\"impEmail\", first ? first.email : \"\");",
+                  "pm.collectionVariables.set(\"impTempPw\", first ? first.temporaryPassword : \"\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17.8 Mật khẩu tạm từ import đăng nhập được (bỏ qua nếu tài khoản đã có từ lần chạy trước)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{impEmail}}\",\n  \"password\": \"{{impTempPw}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"impEmail\")) { pm.test(\"Đăng nhập được, vai trò student\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.user.role).to.eql(\"student\"); }); } else { pm.test(\"Không có tài khoản mới (chạy lại), bỏ qua\", () => pm.expect(true).to.eql(true)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17.9 Import lại cùng tệp => 201, không tạo trùng, không cấp mật khẩu mới",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/import",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": {{impSFile}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Idempotent\", () => { pm.expect(j.data.summary.usersCreated).to.eql(0); pm.expect(j.data.summary.enrollmentsCreated).to.eql(0); pm.expect(j.data.accounts.every(a => a.temporaryPassword === null)).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17.10 Tải tệp có lỗi lên",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/files",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "purpose",
+                  "value": "import",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "samples/students-invalid.xlsx"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"impSBadFile\", j.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17.11 Tệp có lỗi => 422 IMPORT_FAILED, đúng dòng/cột, không tạo gì",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/import",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": {{impSBadFile}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Mã lỗi và vị trí lỗi\", () => { pm.expect(j.error.code).to.eql(\"IMPORT_FAILED\"); const d = j.error.details.map(x => x.row + \":\" + x.field); pm.expect(d).to.include(\"2:email\"); pm.expect(d).to.include(\"3:fullName\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17.12 Field lạ trong body (roleCode) => 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/import",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": {{impSFile}},\n  \"roleCode\": \"admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17.13 Lịch sử import học viên có cả job thành công và thất bại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/imports?type=students",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Có job completed và failed\", () => { const st = j.data.map(x => x.status); pm.expect(st).to.include(\"completed\"); pm.expect(st).to.include(\"failed\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Dùng lớp PM-IMPORT (mã cố định, vì tệp mẫu là tệp tĩnh). Chạy lại collection vẫn đạt: email có sẵn chỉ được ghi danh, không bị tạo lại hay đổi mật khẩu."
+    },
+    {
+      "name": "18. Trắc nghiệm chọn nhiều đáp án (M9d)",
+      "description": "multiple_select: chọn đúng N đáp án (IELTS \"Choose TWO letters\"). Điểm mặc định = N, mỗi đáp án đúng được points/N, KHÔNG trừ điểm sai, chọn quá N bị chặn (422), câu chiếm N số hiển thị.",
+      "item": [
+        {
+          "name": "18.1 Giáo viên tạo câu chọn nhiều đáp án => 201, điểm mặc định = N",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_select\",\n  \"status\": \"published\",\n  \"explanation\": \"SECRET-MS-EXPLAIN-{{runId}}\",\n  \"content\": {\n    \"prompt\": \"PM-MS {{runId}}: which TWO?\",\n    \"responseType\": \"multi_choice\",\n    \"selectCount\": 2,\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"Option A\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Option B\"\n      },\n      {\n        \"value\": \"C\",\n        \"text\": \"Option C\"\n      },\n      {\n        \"value\": \"D\",\n        \"text\": \"Option D\"\n      },\n      {\n        \"value\": \"E\",\n        \"text\": \"Option E\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answers\": [\n      \"B\",\n      \"D\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Điểm mặc định = 2, có answers\", () => { pm.expect(j.data.type).to.eql(\"multiple_select\"); pm.expect(j.data.points).to.eql(2); pm.expect(j.data.answerKey.answers).to.eql([\"B\",\"D\"]); pm.expect(j.data.content.selectCount).to.eql(2); });",
+                  "pm.collectionVariables.set(\"msQ\", j.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.2 Số đáp án đúng ≠ selectCount => 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_select\",\n  \"status\": \"published\",\n  \"explanation\": \"SECRET-MS-EXPLAIN-{{runId}}\",\n  \"content\": {\n    \"prompt\": \"PM-MS {{runId}}: which TWO?\",\n    \"responseType\": \"multi_choice\",\n    \"selectCount\": 2,\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"Option A\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Option B\"\n      },\n      {\n        \"value\": \"C\",\n        \"text\": \"Option C\"\n      },\n      {\n        \"value\": \"D\",\n        \"text\": \"Option D\"\n      },\n      {\n        \"value\": \"E\",\n        \"text\": \"Option E\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answers\": [\n      \"B\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Chỉ rõ answerKey.answers\", () => pm.expect(JSON.stringify(j.error.details)).to.include(\"answerKey.answers\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.3 selectCount không nhỏ hơn số lựa chọn => 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_select\",\n  \"status\": \"published\",\n  \"explanation\": \"SECRET-MS-EXPLAIN-{{runId}}\",\n  \"content\": {\n    \"prompt\": \"PM-MS {{runId}}: which TWO?\",\n    \"responseType\": \"multi_choice\",\n    \"selectCount\": 3,\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"Option A\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Option B\"\n      },\n      {\n        \"value\": \"C\",\n        \"text\": \"Option C\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answers\": [\n      \"A\",\n      \"B\",\n      \"C\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.4 Đáp án ngoài danh sách lựa chọn => 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_select\",\n  \"status\": \"published\",\n  \"explanation\": \"SECRET-MS-EXPLAIN-{{runId}}\",\n  \"content\": {\n    \"prompt\": \"PM-MS {{runId}}: which TWO?\",\n    \"responseType\": \"multi_choice\",\n    \"selectCount\": 2,\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"Option A\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Option B\"\n      },\n      {\n        \"value\": \"C\",\n        \"text\": \"Option C\"\n      },\n      {\n        \"value\": \"D\",\n        \"text\": \"Option D\"\n      },\n      {\n        \"value\": \"E\",\n        \"text\": \"Option E\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answers\": [\n      \"B\",\n      \"Z\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.5 Dùng cho Writing => 422 (chỉ Listening/Reading)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"writing\",\n  \"type\": \"multiple_select\",\n  \"status\": \"published\",\n  \"explanation\": \"SECRET-MS-EXPLAIN-{{runId}}\",\n  \"content\": {\n    \"prompt\": \"PM-MS {{runId}}: which TWO?\",\n    \"responseType\": \"multi_choice\",\n    \"selectCount\": 2,\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"Option A\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Option B\"\n      },\n      {\n        \"value\": \"C\",\n        \"text\": \"Option C\"\n      },\n      {\n        \"value\": \"D\",\n        \"text\": \"Option D\"\n      },\n      {\n        \"value\": \"E\",\n        \"text\": \"Option E\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answers\": [\n      \"B\",\n      \"D\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.6 Lọc ngân hàng theo dạng multiple_select",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/questions?type=multiple_select",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Có câu vừa tạo\", () => pm.expect(j.data.some(q => String(q.id) === String(pm.collectionVariables.get(\"msQ\")))).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.7 Tạo câu trắc nghiệm thường đi kèm (1 điểm)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_choice\",\n  \"status\": \"published\",\n  \"points\": 1,\n  \"content\": {\n    \"prompt\": \"PM-MS-MC {{runId}}?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"a\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"b\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"B\",\n    \"acceptedAnswers\": [\n      \"B\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"msMcQ\", j.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.8 Tạo đề (after_submit)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"classId\": {{classId}},\n  \"title\": \"PM chọn nhiều {{runId}}\",\n  \"type\": \"practice\",\n  \"maxAttempts\": 1,\n  \"releasePolicy\": \"after_submit\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"msAsm\", j.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.9 Thêm section Reading",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments/{{msAsm}}/sections",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"reading\",\n  \"title\": \"Reading\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"msSec\", j.data.sections[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.10 Thêm 2 câu (chọn nhiều trước, thường sau)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments/{{msAsm}}/sections/{{msSec}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionIds\": [\n    {{msQ}},\n    {{msMcQ}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.11 Publish",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/assessments/{{msAsm}}/publish",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.12 Học viên bắt đầu: câu chọn nhiều chiếm 2 số (1-2), câu sau số 3, KHÔNG lộ đáp án",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/assessments/{{msAsm}}/attempts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "const qs = j.data.sections[0].questions;",
+                  "pm.test(\"Đánh số: 1-2 rồi 3\", () => { pm.expect(qs[0].type).to.eql(\"multiple_select\"); pm.expect(qs[0].number).to.eql(1); pm.expect(qs[0].numberEnd).to.eql(2); pm.expect(qs[1].number).to.eql(3); pm.expect(qs[0].content.selectCount).to.eql(2); });",
+                  "pm.test(\"Không lộ đáp án/giải thích\", () => pm.expect(JSON.stringify(j)).to.not.match(/\\\"answers\\\"|answerKey|correctAnswers|SECRET-MS-EXPLAIN/));",
+                  "pm.collectionVariables.set(\"msAtt\", j.data.id);",
+                  "pm.collectionVariables.set(\"msAqA\", qs[0].id);",
+                  "pm.collectionVariables.set(\"msAqB\", qs[1].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.13 Chọn QUÁ N (3 đáp án) => 422",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/attempts/{{msAtt}}/answers/{{msAqA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answer\": [\n    \"A\",\n    \"B\",\n    \"C\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Báo tối đa 2\", () => pm.expect(j.error.details[0].message).to.include(\"at most 2\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.14 Gửi chuỗi cho câu chọn nhiều => 422",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/attempts/{{msAtt}}/answers/{{msAqA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answer\": \"B\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.15 Gửi trùng giá trị => 422",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/attempts/{{msAtt}}/answers/{{msAqA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answer\": [\n    \"B\",\n    \"B\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.16 Gửi MẢNG cho câu một đáp án => 422 (không phải 500)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/attempts/{{msAtt}}/answers/{{msAqB}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answer\": [\n    \"B\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.17 Chọn 1 đúng + 1 sai (thứ tự tùy ý) => 200, lưu theo thứ tự lựa chọn",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/attempts/{{msAtt}}/answers/{{msAqA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answer\": [\n    \"D\",\n    \"A\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Chuẩn hóa thứ tự\", () => pm.expect(j.data.answer).to.eql([\"A\",\"D\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.18 Câu thường: chọn đúng (B)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/attempts/{{msAtt}}/answers/{{msAqB}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answer\": \"B\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.19 Nộp bài",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/attempts/{{msAtt}}/submit",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18.20 Kết quả: điểm một phần 2/3, isCorrect=false, correctAnswers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/attempts/{{msAtt}}/result",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "const q = j.data.sections[0].questions[0];",
+                  "pm.test(\"Điểm một phần (1 trên 2) + câu thường (1) = 2/3\", () => { pm.expect(j.data.score.rawScore).to.eql(2); pm.expect(j.data.score.maxScore).to.eql(3); pm.expect(q.score).to.eql(1); pm.expect(q.maxScore).to.eql(2); pm.expect(q.isCorrect).to.eql(false); });",
+                  "pm.test(\"Có correctAnswers, không có correctAnswer đơn\", () => { pm.expect(q.correctAnswers).to.eql([\"B\",\"D\"]); pm.expect(q.selectedCorrectCount).to.eql(1); pm.expect(q).to.not.have.property(\"correctAnswer\"); pm.expect(q.numberEnd).to.eql(2); });"
+                ]
+              }
             }
           ]
         }

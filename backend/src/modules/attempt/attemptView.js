@@ -7,7 +7,7 @@
  */
 const { toStudentQuestion } = require('../questionBank/serializers');
 const { orderForAttempt } = require('./ordering');
-const { isFileType } = require('../questionBank/questionTypes');
+const { isFileType, isMultiSelectType } = require('../questionBank/questionTypes');
 
 const iso = (v) => (v instanceof Date ? v.toISOString() : v ?? null);
 
@@ -41,6 +41,7 @@ function toStudentAttempt({ attempt, assessment, sections, items, answers, files
   const filesByQuestion = new Map();
   for (const f of files.filter((x) => x.kind === 'submission')) filesByQuestion.set(f.assessmentQuestionId, [...(filesByQuestion.get(f.assessmentQuestionId) ?? []), f.file]);
   let number = 0; // số thứ tự HIỂN THỊ (1..N) theo đúng thứ tự đã trộn, FE nên dùng số này thay vì tự đánh số
+  // Câu chọn nhiều đáp án (M9d) CHIẾM N số câu hiển thị ("Questions 5-6"): `number` là số đầu, `numberEnd` là số cuối; câu sau đó đánh số tiếp từ numberEnd + 1.
   return {
     ...toAttemptSummary(attempt, at),
     assessment: { id: assessment.assessmentId, title: assessment.title, type: assessment.type, instructions: assessment.instructions ?? null, timeLimitMinutes: assessment.timeLimitMinutes ?? null },
@@ -49,12 +50,13 @@ function toStudentAttempt({ attempt, assessment, sections, items, answers, files
       const questions = list.map((it) => {
         const g = it.snapshot.group;
         if (g && !groups.has(g.groupId)) groups.set(g.groupId, toAttemptGroup(g));
-        number += 1;
+        const span = isMultiSelectType(it.type) ? it.snapshot.content.selectCount : 1;
+        const first = number + 1; number += span;
         const saved = answerByQuestion.get(it.assessmentQuestionId);
         // toStudentQuestion nhận "id" là id câu trong đề (assessmentQuestionId) vì đó là id mà API autosave dùng.
         const { position, ...q } = toStudentQuestion({ questionId: it.assessmentQuestionId, type: it.type, groupPosition: null, points: it.points, content: it.snapshot.content });
         return {
-          ...q, number, groupId: g?.groupId ?? null, answer: saved ? saved.answer : null, savedAt: saved ? iso(saved.savedAt) : null,
+          ...q, number: first, ...(span > 1 ? { numberEnd: number } : {}), groupId: g?.groupId ?? null, answer: saved ? saved.answer : null, savedAt: saved ? iso(saved.savedAt) : null,
           // Câu file_submission: danh sách tệp đã nộp ([] nếu chưa có). `answer` luôn null vì câu trả lời là các tệp, không phải văn bản.
           ...(isFileType(it.type) ? { files: filesByQuestion.get(it.assessmentQuestionId) ?? [] } : {}),
         };

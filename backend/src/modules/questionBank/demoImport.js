@@ -65,7 +65,7 @@ function planDemoImport(data) {
       if (mapped._declaredOrder !== undefined && mapped._declaredOrder !== q.order) qerr('content.question_order', 'does not match "order".');
       const result = validateQuestionPayload(mapped);
       if (!result.ok) { for (const i of result.issues) qerr(i.path, i.message); continue; }
-      const { _declaredOrder, ...clean } = mapped; // eslint-disable-line no-unused-vars
+      const { _declaredOrder, ...clean } = mapped;
       questions.push({ ...clean, content: result.content, answerKey: result.answerKey });
     }
     sets.push({

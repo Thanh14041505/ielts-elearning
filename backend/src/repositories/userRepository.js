@@ -107,6 +107,12 @@ function createUserRepository(pool) {
       return this.findById(userId);
     },
 
+    // Chỉ đổi hash mật khẩu. Tách riêng khỏi update() để hash không bao giờ đi qua danh sách cột "hồ sơ"
+    // (update() nhận field từ API; mật khẩu chỉ được đổi qua hai luồng có kiểm soát: đổi mật khẩu / Admin đặt lại).
+    async updatePasswordHash(userId, passwordHash) {
+      await pool.execute('UPDATE users SET password_hash = ? WHERE user_id = ?', [passwordHash, userId]);
+    },
+
     async touchLastLogin(userId, at) {
       await pool.execute('UPDATE users SET last_login_at = ? WHERE user_id = ?', [at, userId]);
     },

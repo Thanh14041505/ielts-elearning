@@ -17,6 +17,15 @@ function createUserController({ userService }) {
     update: asyncHandler(async (req, res) => {
       res.json({ data: await userService.update(req.auth, req.params.id, req.body, req.id) });
     }),
+    loginEvents: asyncHandler(async (req, res) => {
+      const { items, pagination } = await userService.listLoginEvents(req.params.id, req.query);
+      res.json({ data: items, pagination });
+    }),
+    resetPassword: asyncHandler(async (req, res) => {
+      // Response chứa mật khẩu tạm: cấm cache ở trình duyệt/proxy.
+      res.set('Cache-Control', 'no-store');
+      res.json({ data: await userService.resetPassword(req.auth, req.params.id, req.id) });
+    }),
     setStatus: asyncHandler(async (req, res) => {
       res.json({ data: await userService.setStatus(req.auth, req.params.id, req.body.status, req.id) });
     }),

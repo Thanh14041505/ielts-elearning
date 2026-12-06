@@ -113,6 +113,49 @@ MUT=[
  ('M9c: quyền xem tệp không theo lớp (SQL)','src/repositories/gradingRepository.js',"WHERE af.file_id = ? AND a.class_id IN (SELECT ct.class_id FROM class_teachers ct WHERE ct.user_id = ?) LIMIT 1`, [fileId, teacherId]);","WHERE af.file_id = ? AND ? > 0 LIMIT 1`, [fileId, teacherId]);",'db'),
  ('M9c: tệp nhận xét không giới hạn (SQL)','src/repositories/gradingRepository.js',"if (Number(cnt.n) >= maxFiles) { await conn.rollback(); return { ok: false, reason: 'limit' }; }","",'db'),
  ('M9c: tệp nhận xét cho học viên khác (SQL)','src/repositories/attemptRepository.js',"WHERE af.file_id = ? AND af.kind = 'feedback' AND att.student_id = ?`, [fileId, studentId]);","WHERE af.file_id = ? AND af.kind = 'feedback' AND att.student_id > 0 AND ? > 0`, [fileId, studentId]);",'db'),
+
+ # ---- AUTH-06 (đổi / đặt lại mật khẩu) ----
+ ('AUTH06: đổi mật khẩu không kiểm tra mật khẩu hiện tại','src/services/authService.js',"if (!ok) {\n        throw errors.validation([{ in: 'body', field: 'currentPassword'","if (false) {\n        throw errors.validation([{ in: 'body', field: 'currentPassword'",'mem'),
+ ('AUTH06: sai mật khẩu hiện tại trả 401 (FE sẽ tự đăng xuất)','src/services/authService.js',"throw errors.validation([{ in: 'body', field: 'currentPassword', message: 'Mật khẩu hiện tại không đúng' }]);","throw errors.unauthenticated('Mật khẩu hiện tại không đúng');",'mem'),
+ ('AUTH06: cho đổi sang đúng mật khẩu cũ','src/services/authService.js',"if (await bcrypt.compare(newPassword, user.passwordHash)) {","if (false) {",'mem'),
+ ('AUTH06: đổi mật khẩu không thu hồi phiên cũ','src/services/authService.js',"await refreshTokenRepo.revokeAllForUser(userId, now());\n      const session = await startSession(user, meta);","const session = await startSession(user, meta);",'mem'),
+ ('AUTH06: tài khoản bị khóa vẫn đổi được mật khẩu','src/services/authService.js',"if (!user || user.status !== 'active') throw errors.unauthenticated('Session is no longer valid.');\n\n      const ok","if (!user) throw errors.unauthenticated('Session is no longer valid.');\n\n      const ok",'mem'),
+ ('AUTH06: Admin tự đặt lại mật khẩu của chính mình','src/services/userService.js',"if (actor.userId === userId) throw errors.forbidden('Use change-password to change your own password.');","",'mem'),
+ ('AUTH06: đặt lại mật khẩu không thu hồi phiên','src/services/userService.js',"await refreshTokenRepo.revokeAllForUser(userId, now());\n      await auditRepo.record({\n        actorId: actor.userId, action: 'user.reset_password'","await auditRepo.record({\n        actorId: actor.userId, action: 'user.reset_password'",'mem'),
+ ('AUTH06: mọi người dùng được đặt lại mật khẩu','src/routes/v1/userRoutes.js',"router.post('/:id/reset-password', authorize('admin'), ","router.post('/:id/reset-password', ",'mem'),
+ ('AUTH06: response mật khẩu tạm không cấm cache','src/controllers/userController.js',"res.set('Cache-Control', 'no-store');","",'mem'),
+ ('AUTH06: mật khẩu tạm quá ngắn','src/utils/passwords.js',"function generateTemporaryPassword(length = 14) {","function generateTemporaryPassword(length = 6) {",'mem'),
+ ('AUTH06: audit ghi mật khẩu mới','src/services/userService.js',"action: 'user.reset_password', entityType: 'user', entityId: userId, requestId,","action: 'user.reset_password', entityType: 'user', entityId: userId, requestId, details: { temporaryPassword },",'mem'),
+ # ---- M12 phần 2: import học viên ----
+ # ---- M9d (chọn nhiều đáp án) ----
+ ('M9d: trừ điểm/không tính điểm một phần (chỉ tính khi đúng cả bộ)','src/modules/grading/autoGrade.js',"score: full ? round2(Number(item.points)) : round2((Number(item.points) * hits) / correct.size) };","score: full ? round2(Number(item.points)) : 0 };",'mem'),
+ ('M9d: điểm một phần chia sai (hits thay vì points*hits/N)','src/modules/grading/autoGrade.js',"round2((Number(item.points) * hits) / correct.size)","round2(Number(item.points) * hits)",'mem'),
+ ('M9d: bước chấm không chặn chọn quá N (chọn hết là đủ điểm)','src/modules/grading/autoGrade.js',"|| picked.length > correct.size) return","|| false) return",'mem'),
+ ('M9d: chọn lặp một giá trị được tính nhiều lần','src/modules/grading/autoGrade.js',"const picked = Array.isArray(value) ? [...new Set(value.map(normalize))] : [];","const picked = Array.isArray(value) ? value.map(normalize) : [];",'mem'),
+ ('M9d: cho chọn quá N đáp án','src/services/attemptService.js',"if (answer.length > content.selectCount) throw","if (false) throw",'mem'),
+ ('M9d: cho lưu giá trị ngoài danh sách lựa chọn','src/services/attemptService.js',"if (unknown !== undefined) throw invalid('answer', 'Every selected value","if (false) throw invalid('answer', 'Every selected value",'mem'),
+ ('M9d: cho trùng giá trị khi autosave','src/services/attemptService.js',"if (new Set(answer).size !== answer.length) throw invalid('answer', 'The answer contains duplicate values.');","",'mem'),
+ ('M9d: không chuẩn hóa thứ tự lưu theo lựa chọn của câu','src/services/attemptService.js',"return answer.length === 0 ? null : order.filter((v) => answer.includes(v));","return answer.length === 0 ? null : answer;",'mem'),
+ ('M9d: mảng gửi vào dạng khác lọt xuống (lỗi 500)','src/services/attemptService.js',"if (typeof answer !== 'string') throw invalid('answer', 'This question takes a text answer, not a list.');","",'mem'),
+ ('M9d: lộ answerKey của câu cho học viên khi đang làm bài','src/modules/attempt/attemptView.js',"...q, number: first, ...(span > 1 ? { numberEnd: number } : {}), groupId: g?.groupId ?? null,","...q, answerKey: it.snapshot.answerKey, number: first, ...(span > 1 ? { numberEnd: number } : {}), groupId: g?.groupId ?? null,",'mem'),
+ ('M9d: câu chọn nhiều không chiếm N số hiển thị','src/modules/attempt/attemptView.js',"const span = isMultiSelectType(it.type) ? it.snapshot.content.selectCount : 1;","const span = 1;",'mem'),
+ ('M9d: schema không kiểm tra số đáp án = selectCount','src/modules/questionBank/questionSchemas.js',"if (ak.answers.length !== ct.selectCount) add(","if (false) add(",'mem'),
+ ('M9d: schema cho đáp án ngoài danh sách lựa chọn','src/modules/questionBank/questionSchemas.js',"for (const v of ak.answers) if (!values.includes(v)) add(","for (const v of ak.answers) if (false) add(",'mem'),
+ ('M9d: điểm mặc định không theo N','src/services/questionBankService.js',"isMultiSelectType(input.type) ? payload.content.selectCount : 1)","isMultiSelectType(input.type) ? 1 : 1)",'mem'),
+ ('M9d: Excel không giữ điểm mặc định = N','src/modules/importExport/questionExcel.js',"if (raw.points === '') points = answers.length;","",'mem'),
+ ('M12b: giáo viên cũng import được học viên','src/routes/v1/importExportRoutes.js',"const admin = [authenticate, authorize('admin')];","const admin = [authenticate, authorize('admin', 'teacher')];",'mem'),
+ ('M12b: import "chiếm" email của giáo viên','src/modules/importExport/studentExcel.js',"if (ex.roleCode !== 'student') {","if (false) {",'mem'),
+ ('M12b: tài khoản bị khóa vẫn được ghi danh','src/modules/importExport/studentExcel.js',"else if (ex.status !== 'active') {","else if (false) {",'mem'),
+ ('M12b: bỏ kiểm tra sĩ số lớp','src/modules/importExport/studentExcel.js',"if (cls.capacity !== null && cls.activeCount + add >= cls.capacity) {","if (false) {",'mem'),
+ ('M12b: ghi danh vào lớp đã hoàn thành/lưu trữ','src/modules/importExport/studentExcel.js',"else if (cls.status === 'completed' || cls.status === 'archived') {","else if (false) {",'mem'),
+ ('M12b: không phát hiện email trùng trong tệp','src/modules/importExport/studentExcel.js',"if (seenEmail.has(em.data)) {","if (false) {",'mem'),
+ ('M12b: ghi danh lặp khi import lại','src/modules/importExport/studentExcel.js',"if (current && current !== 'withdrawn') enroll = 'already_enrolled'; // active hoặc completed: không làm gì\n      else {","if (false) enroll = 'already_enrolled';\n      else {",'mem'),
+ ('M12b: học viên đã rút không được kích hoạt lại','src/modules/importExport/studentExcel.js',"enroll = current === 'withdrawn' ? 'reactivated' : 'created';","enroll = 'created';",'mem'),
+ ('M12b: chạy thử vẫn ghi dữ liệu','tests/helpers/memoryRepos.js',"if (plan.errors.length || dryRun) return { errors: plan.errors, counts: plan.counts, ops: plan.ops };\n      for (const op of plan.ops) {\n        if (op.create) {\n          const passwordHash","if (plan.errors.length) return { errors: plan.errors, counts: plan.counts, ops: plan.ops };\n      for (const op of plan.ops) {\n        if (op.create) {\n          const passwordHash",'mem'),
+ ('M12b: response import không cấm cache','src/controllers/importExportController.js',"res.set('Cache-Control', 'private, no-store');\n      if (req.body.dryRun)","if (req.body.dryRun)",'mem'),
+ ('M12b: audit ghi mật khẩu tạm','src/services/importExportService.js',"details: { status: 'completed', ...c }, requestId });","details: { status: 'completed', ...c, passwords: [...passwords.values()] }, requestId });",'mem'),
+ ('M12b: đếm sĩ số bằng đọc ảnh chụp cũ, không khóa (MySQL) [lỗi thật đã gặp]','src/repositories/studentImportRepository.js',"AND status = 'active' FOR UPDATE\", [ids]);","AND status = 'active'\", [ids]);",'db'),
+ ('M12b: không khóa dòng lớp khi import (MySQL)','src/repositories/studentImportRepository.js',"WHERE code IN (?) ORDER BY class_id FOR UPDATE'","WHERE code IN (?) ORDER BY class_id'",'db'),
 ]
 
 def check():
@@ -131,6 +174,7 @@ if '--check' in sys.argv:
 only = [a for a in sys.argv[1:] if not a.startswith('--')]
 TESTS_MEM = ['tests/attempts.test.js', 'tests/results.test.js', 'tests/grading.test.js', 'tests/questionTypesM9a.test.js', 'tests/questionBank.test.js',
              'tests/essayGrading.test.js', 'tests/rubrics.test.js', 'tests/speakingGrading.test.js']
+TESTS_BY_PREFIX = {'AUTH06': ['tests/passwordManagement.test.js'], 'M12b': ['tests/studentImport.test.js'], 'M9d': ['tests/multipleSelect.test.js']}
 res = []
 for name, f, old, new, mode in MUT:
     if only and not any(o in name for o in only): continue
@@ -139,10 +183,13 @@ for name, f, old, new, mode in MUT:
     if old not in src: res.append((name, 'KHÔNG ÁP DỤNG ĐƯỢC (đoạn gốc đã đổi)')); continue
     open(p, 'w', encoding='utf-8').write(src.replace(old, new, 1))
     try:
+        # Nhóm AUTH06/M12b chỉ cần chạy đúng file test của chúng (nhanh, và không bị nhiễu bởi test nhóm khác).
+        tests = TESTS_BY_PREFIX.get(name.split(':')[0], TESTS_MEM)
+        extra = [] if name.split(':')[0] in TESTS_BY_PREFIX else ['tests/integration/attempts.integration.js']
         if mode == 'mem':
-            r = subprocess.run(['node', '--test'] + TESTS_MEM, cwd=ROOT, capture_output=True, text=True, timeout=110)
+            r = subprocess.run(['node', '--test'] + tests, cwd=ROOT, capture_output=True, text=True, timeout=110)
         else:
-            r = subprocess.run(['bash', WITH_MYSQL, 'node', '--test'] + TESTS_MEM + ['tests/integration/attempts.integration.js'], cwd=ROOT, capture_output=True, text=True, timeout=110)
+            r = subprocess.run(['bash', WITH_MYSQL, 'node', '--test'] + tests + extra, cwd=ROOT, capture_output=True, text=True, timeout=200)
         res.append((name, 'BẮT ĐƯỢC' if r.returncode != 0 else '!!! KHÔNG BỊ BẮT !!!'))
     finally:
         open(p, 'w', encoding='utf-8').write(src)

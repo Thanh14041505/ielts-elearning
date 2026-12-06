@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildWorld } = require('./helpers/world');
 const { closeAllPools } = require('./helpers/testApp');
-const { opts, mc, mkQ, world, questionsOf, SECRET_EXPLANATION } = require('./helpers/attemptKit');
+const { mc, mkQ, world, questionsOf, SECRET_EXPLANATION } = require('./helpers/attemptKit');
 const { gradeAnswer, gradeAttempt } = require('../src/modules/grading/autoGrade');
 const { AUTO_GRADED_TYPES } = require('../src/modules/questionBank/questionTypes');
 
@@ -183,7 +183,7 @@ test('Snapshot: sửa/lưu trữ câu matching, short_answer gốc sau khi nộp
 });
 
 test('Hàm chấm thuần: matching chấm như trắc nghiệm, short_answer như fill_blank; nguồn sự thật dạng tự chấm khớp', () => {
-  assert.deepEqual([...AUTO_GRADED_TYPES].sort(), ['fill_blank', 'matching', 'multiple_choice', 'short_answer', 'true_false_not_given']);
+  assert.deepEqual([...AUTO_GRADED_TYPES].sort(), ['fill_blank', 'matching', 'multiple_choice', 'multiple_select', 'short_answer', 'true_false_not_given']);
   const m = { type: 'matching', points: 1, answerKey: { answer: 'iii', acceptedAnswers: ['iii'] } };
   assert.deepEqual(gradeAnswer(m, 'III'), { auto: true, needsTeacher: false, isCorrect: true, score: 1 }, 'chấm chuẩn hóa không phân biệt hoa/thường (autosave đã chặn giá trị lạ)');
   assert.equal(gradeAnswer(m, 'iv').isCorrect, false);

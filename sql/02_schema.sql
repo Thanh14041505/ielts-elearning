@@ -275,7 +275,7 @@ CREATE TABLE questions (
   group_id         BIGINT UNSIGNED NULL,
   group_position   SMALLINT UNSIGNED NULL,      -- số thứ tự câu trong nhóm (câu 1..10 của một đoạn đọc)
   external_id      VARCHAR(120) NULL,           -- mã ổn định từ nguồn import; NULL với câu tạo tay
-  question_type    ENUM('multiple_choice','fill_blank','true_false_not_given','matching','short_answer','essay','file_submission') NOT NULL,
+  question_type    ENUM('multiple_choice','fill_blank','true_false_not_given','matching','short_answer','essay','file_submission','multiple_select') NOT NULL,
   difficulty       ENUM('easy','medium','hard') NOT NULL DEFAULT 'medium',
   content_json     JSON NOT NULL,
   answer_key_json  JSON NULL,                   -- NULL với essay/file_submission (chấm tay)
@@ -355,7 +355,7 @@ CREATE TABLE assessment_questions (
   section_id                BIGINT UNSIGNED NOT NULL,
   question_id               BIGINT UNSIGNED NULL,
   position                  INT UNSIGNED NOT NULL DEFAULT 0,
-  question_type             ENUM('multiple_choice','fill_blank','true_false_not_given','matching','short_answer','essay','file_submission') NOT NULL,
+  question_type             ENUM('multiple_choice','fill_blank','true_false_not_given','matching','short_answer','essay','file_submission','multiple_select') NOT NULL,
   points                    DECIMAL(6,2) NOT NULL DEFAULT 1.00,
   content_snapshot_json     JSON NULL,          -- NULL khi còn draft, điền lúc publish
   answer_key_snapshot_json  JSON NULL,

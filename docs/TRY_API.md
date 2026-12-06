@@ -13,7 +13,7 @@ npm run dev                                           # http://localhost:4000
 ```
 
 ## Cách 1: chạy tự động cả luồng (khuyến nghị)
-Ở terminal khác: `cd backend && npm run smoke`. Script tạo giáo viên, 2 học viên, khóa học, lớp, bài học, tải tệp rồi chạy 78 kiểm tra
+Ở terminal khác: `cd backend && npm run smoke`. Script tạo giáo viên, 2 học viên, khóa học, lớp, bài học, tải tệp rồi chạy 139 kiểm tra (gồm đổi mật khẩu, làm bài, chấm Writing, thống kê, thảo luận, import/export Excel)
 (gồm các phép thử "bị chặn": Student gọi API Admin, Teacher xem lớp không được phân công, v.v.). Chạy lại nhiều lần được.
 
 ## Cách 2: Swagger UI

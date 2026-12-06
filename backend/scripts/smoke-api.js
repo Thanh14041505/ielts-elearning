@@ -213,6 +213,163 @@ async function main() {
   expect('lưu trữ đề', await call('patch', `/assessments/${aid8}`, teacherToken, { status: 'archived' }), 200);
   expect('học viên không còn thấy đề đã lưu trữ => 404', await call('get', `/assessments/${aid8}`, st), 404);
 
+  // ============================================================================================
+  // M7-M12 + AUTH-06 (bổ sung ở phiên làm tiếp PRD v2.3; Postman chưa phủ các phần này nên smoke là bằng chứng chạy thật trên MySQL)
+  // ============================================================================================
+  const s2Login = async (pw = PASSWORD) => call('post', '/auth/login', null, { email: s2.email, password: pw });
+  const login200 = async (email, pw) => (await call('post', '/auth/login', null, { email, password: pw })).status === 200;
+
+  console.log('\n9. Đổi mật khẩu và Admin đặt lại mật khẩu (AUTH-06)');
+  const s2Session = (await s2Login()).body.data;
+  const NEWPW = `Changed-${suffix}-Pass2`;
+  const wrongCur = await call('post', '/auth/change-password', s2Session.accessToken, { currentPassword: 'khong-dung-123', newPassword: NEWPW });
+  check('sai mật khẩu hiện tại => 422 (không phải 401), field currentPassword', wrongCur.status === 422 && wrongCur.body.error.details[0].field === 'currentPassword');
+  expect('mật khẩu mới trùng mật khẩu cũ => 422', await call('post', '/auth/change-password', s2Session.accessToken, { currentPassword: PASSWORD, newPassword: PASSWORD }), 422);
+  const changed = await call('post', '/auth/change-password', s2Session.accessToken, { currentPassword: PASSWORD, newPassword: NEWPW });
+  check('đổi mật khẩu thành công (200) và cấp phiên mới', changed.status === 200 && !!changed.body.data.accessToken);
+  check('mật khẩu cũ không còn đăng nhập được, mật khẩu mới thì được', !(await login200(s2.email, PASSWORD)) && (await login200(s2.email, NEWPW)));
+  expect('học viên đặt lại mật khẩu người khác => 403', await call('post', `/users/${s1.id}/reset-password`, st, {}), 403);
+  expect('Admin đặt lại mật khẩu cho chính mình => 403', await call('post', `/users/${(await call('get', '/auth/me', admin)).body.data.id}/reset-password`, admin, {}), 403);
+  const reset = await call('post', `/users/${s2.id}/reset-password`, admin, {});
+  check('Admin đặt lại mật khẩu học viên: nhận mật khẩu tạm 1 lần', reset.status === 200 && /^[A-Za-z0-9]{14}$/.test(reset.body.data.temporaryPassword));
+  check('mật khẩu tạm đăng nhập được, mật khẩu trước đó thì không', (await login200(s2.email, reset.body.data.temporaryPassword)) && !(await login200(s2.email, NEWPW)));
+  // Trả mật khẩu của s2 về PASSWORD để các bước sau (nếu dùng) không bị lệch.
+  const s2Tmp = (await s2Login(reset.body.data.temporaryPassword)).body.data;
+  await call('post', '/auth/change-password', s2Tmp.accessToken, { currentPassword: reset.body.data.temporaryPassword, newPassword: PASSWORD });
+
+  console.log('\n10. Làm bài: bắt đầu idempotent, autosave, nộp, tự chấm, kết quả');
+  const mkMc = (prompt, points) => call('post', '/questions', teacherToken, { skillCode: 'reading', type: 'multiple_choice', status: 'published', points,
+    content: { prompt, responseType: 'single_choice', options: [{ value: 'A', text: 'a' }, { value: 'B', text: 'b' }] },
+    answerKey: { answer: 'B', acceptedAnswers: ['B'], gradingMethod: 'normalized_exact' }, explanation: 'SECRET-EXPLAIN' });
+  const m1 = (await mkMc(`SMOKE-M1 ${suffix}?`, 1)).body.data; const m2 = (await mkMc(`SMOKE-M2 ${suffix}?`, 2)).body.data;
+  const asm10 = (await call('post', '/assessments', teacherToken, { classId: class1.id, title: `Smoke làm bài ${suffix}`, type: 'practice', timeLimitMinutes: 30, maxAttempts: 2, releasePolicy: 'after_submit' })).body.data;
+  const sec10 = (await call('post', `/assessments/${asm10.id}/sections`, teacherToken, { skillCode: 'reading', title: 'Reading' })).body.data.sections[0].id;
+  await call('post', `/assessments/${asm10.id}/sections/${sec10}/questions`, teacherToken, { questionIds: [m1.id, m2.id] });
+  expect('publish đề làm bài', await call('post', `/assessments/${asm10.id}/publish`, teacherToken), 200);
+  const start1 = await call('post', `/assessments/${asm10.id}/attempts`, st);
+  const start2 = await call('post', `/assessments/${asm10.id}/attempts`, st);
+  check('bắt đầu lần 1 => 201; bắt đầu lại trả đúng lượt đang làm (200, cùng id)', start1.status === 201 && start2.status === 200 && start1.body.data.id === start2.body.data.id);
+  const att = start1.body.data; const aqs = att.sections.flatMap((x) => x.questions);
+  check('đề làm bài có deadline do server tính và KHÔNG lộ đáp án/giải thích', !!att.deadlineAt && !/answerKey|acceptedAnswers|SECRET-EXPLAIN|explanation/.test(JSON.stringify(att)));
+  expect('học viên chưa ghi danh bắt đầu làm bài => 403', await call('post', `/assessments/${asm10.id}/attempts`, s2Tmp.accessToken), 403);
+  expect('giáo viên không làm bài => 403', await call('post', `/assessments/${asm10.id}/attempts`, teacherToken), 403);
+  const ans1 = aqs.find((x) => x.points === 1); const ans2 = aqs.find((x) => x.points === 2);
+  const sv1 = await call('put', `/attempts/${att.id}/answers/${ans1.id}`, st, { answer: 'B' });
+  check('autosave trả remainingSeconds/serverTime để FE đồng bộ đồng hồ', sv1.status === 200 && 'serverTime' in sv1.body.data);
+  expect('autosave đáp án sai (A)', await call('put', `/attempts/${att.id}/answers/${ans2.id}`, st, { answer: 'A' }), 200);
+  expect('học viên khác không đọc được lượt của người khác (404, không lộ sự tồn tại)', await call('get', `/attempts/${att.id}`, s2Tmp.accessToken), 404);
+  expect('giáo viên không đọc được lượt làm bài của học viên (403)', await call('get', `/attempts/${att.id}`, t2Token), 403);
+  const sub1 = await call('post', `/attempts/${att.id}/submit`, st); const sub2 = await call('post', `/attempts/${att.id}/submit`, st);
+  check('nộp bài (200) và nộp lần hai không đổi giờ nộp (idempotent)', sub1.status === 200 && sub2.status === 200 && sub1.body.data.submittedAt === sub2.body.data.submittedAt);
+  expect('autosave sau khi nộp bị từ chối (409)', await call('put', `/attempts/${att.id}/answers/${ans1.id}`, st, { answer: 'A' }), 409);
+  const res10 = await call('get', `/attempts/${att.id}/result`, st);
+  check('kết quả tự chấm: 1/3 điểm (chỉ đúng câu 1 điểm)', res10.status === 200 && res10.body.data.released === true && res10.body.data.score.rawScore === 1 && res10.body.data.score.maxScore === 3, JSON.stringify(res10.body.data?.score));
+  const hist = await call('get', '/me/attempts', st);
+  check('lịch sử làm bài có lượt vừa nộp', hist.status === 200 && JSON.stringify(hist.body).includes(`"id":${att.id}`));
+
+  console.log('\n11. Chấm tay Writing theo rubric');
+  const essayQ = (await call('post', '/questions', teacherToken, { skillCode: 'writing', type: 'essay', status: 'published', content: { prompt: `SMOKE essay ${suffix}`, responseType: 'long_text', minWords: 3 } })).body.data;
+  const asm11 = (await call('post', '/assessments', teacherToken, { classId: class1.id, title: `Smoke Writing ${suffix}`, type: 'practice', maxAttempts: 1, releasePolicy: 'after_grading' })).body.data;
+  const sec11 = (await call('post', `/assessments/${asm11.id}/sections`, teacherToken, { skillCode: 'writing', title: 'Writing' })).body.data.sections[0].id;
+  await call('post', `/assessments/${asm11.id}/sections/${sec11}/questions`, teacherToken, { questionIds: [essayQ.id] });
+  await call('post', `/assessments/${asm11.id}/publish`, teacherToken);
+  const att11 = (await call('post', `/assessments/${asm11.id}/attempts`, st)).body.data;
+  await call('put', `/attempts/${att11.id}/answers/${att11.sections[0].questions[0].id}`, st, { answer: 'This is a short smoke essay for grading.' });
+  await call('post', `/attempts/${att11.id}/submit`, st);
+  const before11 = await call('get', `/attempts/${att11.id}/result`, st);
+  check('chưa chấm xong: học viên chỉ thấy trạng thái, KHÔNG thấy điểm (after_grading)', before11.status === 200 && before11.body.data.released === false && !('score' in before11.body.data && before11.body.data.score?.rawScore !== undefined));
+  const queue = await call('get', '/grading/queue', teacherToken);
+  const item = queue.body.data.find((x) => x.attemptId === att11.id);
+  check('bài Writing nằm trong hàng đợi của giáo viên phụ trách lớp', queue.status === 200 && !!item);
+  expect('học viên xem hàng đợi chấm => 403', await call('get', '/grading/queue', st), 403);
+  const otherGrade = await call('patch', `/answers/${item.answerId}/grade`, t2Token, { rubricScores: { task_response: 6, coherence_cohesion: 6, lexical_resource: 6, grammatical_range_accuracy: 6 } });
+  check('giáo viên không phụ trách lớp không chấm được bài (403/404)', [403, 404].includes(otherGrade.status), `(nhận ${otherGrade.status})`);
+  expect('thiếu tiêu chí rubric => 422', await call('patch', `/answers/${item.answerId}/grade`, teacherToken, { rubricScores: { task_response: 6 } }), 422);
+  expect('điểm 6.3 (không theo bước 0,5) => 422', await call('patch', `/answers/${item.answerId}/grade`, teacherToken, { rubricScores: { task_response: 6.3, coherence_cohesion: 6, lexical_resource: 6, grammatical_range_accuracy: 6 } }), 422);
+  const graded = await call('patch', `/answers/${item.answerId}/grade`, teacherToken, { rubricScores: { task_response: 7, coherence_cohesion: 7, lexical_resource: 6.5, grammatical_range_accuracy: 6.5 }, feedback: 'Bố cục rõ ràng.' });
+  check('chấm theo rubric (200), lượt chuyển sang graded', graded.status === 200 && graded.body.data.attemptStatus === 'graded', JSON.stringify(graded.body).slice(0, 200));
+  const after11 = await call('get', `/attempts/${att11.id}/result`, st);
+  check('sau khi chấm xong học viên thấy điểm giáo viên chấm', after11.status === 200 && after11.body.data.released === true && after11.body.data.score.rawScore > 0, JSON.stringify(after11.body.data?.score));
+
+  console.log('\n12. Thống kê');
+  expect('Admin xem tổng quan hệ thống', await call('get', '/analytics/overview', admin), 200);
+  expect('học viên xem tổng quan hệ thống => 403', await call('get', '/analytics/overview', st), 403);
+  expect('giáo viên xem thống kê lớp mình dạy', await call('get', `/classes/${class1.id}/analytics`, teacherToken), 200);
+  expect('giáo viên xem thống kê lớp KHÔNG dạy => 403', await call('get', `/classes/${class2.id}/analytics`, teacherToken), 403);
+  const dash = await call('get', '/me/dashboard', st);
+  check('dashboard học viên có điểm TB và danh sách đề', dash.status === 200 && 'averageBestPercentage' in dash.body.data && Array.isArray(dash.body.data.assessments));
+
+  console.log('\n13. Thảo luận lớp');
+  const th = await call('post', `/classes/${class1.id}/discussions`, st, { title: `Hỏi đáp ${suffix}`, body: 'Cách phân biệt FALSE và NOT GIVEN?' });
+  check('học viên đã ghi danh tạo chủ đề (201)', th.status === 201, JSON.stringify(th.body));
+  const thId = th.body?.data?.id;
+  expect('giáo viên của lớp trả lời (201)', await call('post', `/discussions/${thId}/replies`, teacherToken, { body: 'FALSE là mâu thuẫn, NOT GIVEN là không nhắc tới.' }), 201);
+  expect('học viên chưa ghi danh viết vào lớp => 403', await call('post', `/classes/${class1.id}/discussions`, s2Tmp.accessToken, { title: 'x', body: 'y' }), 403);
+  expect('nội dung có thẻ HTML được lưu như văn bản thuần (201)', await call('post', `/discussions/${thId}/replies`, st, { body: '<script>alert(1)</script> cảm ơn thầy' }), 201);
+  const listTh = await call('get', `/classes/${class1.id}/discussions`, st);
+  check('danh sách chủ đề của lớp có chủ đề vừa tạo', listTh.status === 200 && listTh.body.data.some((x) => x.id === thId));
+
+  console.log('\n14. Import/Export Excel');
+  const { default: writeXlsx } = await import('write-excel-file/node');
+  const xl = (name, rows) => writeXlsx([{ sheet: name, data: rows.map((r) => r.map((v) => (v == null ? null : { value: String(v), type: String }))) }]).toBuffer();
+  const tpl = await fetch(`${BASE}/questions/import/template`, { headers: { Authorization: `Bearer ${teacherToken}` } });
+  const tplBytes = Buffer.from(await tpl.arrayBuffer());
+  check('tải tệp mẫu import câu hỏi (xlsx)', tpl.status === 200 && /spreadsheetml/.test(tpl.headers.get('content-type')) && tplBytes.length > 1000);
+  const tplFile = await uploadFile(teacherToken, tplBytes, 'mau.xlsx', 'import');
+  const dry = await call('post', '/questions/import', teacherToken, { fileId: tplFile.body.data.id, dryRun: true });
+  check('chạy thử import chính tệp mẫu: hợp lệ, không ghi gì', dry.status === 200 && dry.body.data.valid === true, JSON.stringify(dry.body).slice(0, 200));
+  expect('học viên import câu hỏi => 403', await call('post', '/questions/import', st, { fileId: tplFile.body.data.id }), 403);
+  const expQ = await fetch(`${BASE}/questions/export`, { headers: { Authorization: `Bearer ${teacherToken}` } });
+  check('xuất ngân hàng câu hỏi ra Excel (nosniff, no-store)', expQ.status === 200 && expQ.headers.get('x-content-type-options') === 'nosniff' && /no-store/.test(expQ.headers.get('cache-control')));
+  expect('học viên xuất ngân hàng câu hỏi => 403', await call('get', '/questions/export', st), 403);
+  const expR = await fetch(`${BASE}/classes/${class1.id}/results/export`, { headers: { Authorization: `Bearer ${teacherToken}` } });
+  check('giáo viên xuất kết quả lớp mình dạy (xlsx)', expR.status === 200 && /spreadsheetml/.test(expR.headers.get('content-type')));
+  expect('giáo viên xuất kết quả lớp KHÔNG dạy => 403', await call('get', `/classes/${class2.id}/results/export`, teacherToken), 403);
+
+  const newEmail = `import.${suffix}@smoke.test`;
+  const stuFile = await uploadFile(admin, await xl('Students', [['email', 'fullName', 'phone', 'classCode'], [newEmail, `Học viên import ${suffix}`, null, `smoke-b-${suffix}`.toUpperCase()], ['teacher1.' + suffix + '@smoke.test', 'Trùng giáo viên', null, null]]), 'hv.xlsx', 'import');
+  const badImp = await call('post', '/users/import', admin, { fileId: stuFile.body.data.id });
+  check('import học viên có email của GIÁO VIÊN => 422 IMPORT_FAILED, không tạo gì', badImp.status === 422 && badImp.body.error.code === 'IMPORT_FAILED' && !(await login200(newEmail, 'x')));
+  const okFile = await uploadFile(admin, await xl('Students', [['email', 'fullName', 'phone', 'classCode'], [newEmail, `Học viên import ${suffix}`, null, `smoke-b-${suffix}`.toUpperCase()]]), 'hv2.xlsx', 'import');
+  expect('giáo viên import học viên => 403 (chỉ Admin)', await call('post', '/users/import', teacherToken, { fileId: okFile.body.data.id }), 403);
+  const impOk = await call('post', '/users/import', admin, { fileId: okFile.body.data.id });
+  const created = impOk.body?.data?.accounts?.[0];
+  check('Admin import học viên (201): tạo tài khoản + ghi danh lớp B + mật khẩu tạm', impOk.status === 201 && created?.created === true && created.enrollment === 'created' && !!created.temporaryPassword, JSON.stringify(impOk.body).slice(0, 200));
+  check('mật khẩu tạm từ import đăng nhập được với vai trò student', created && (await call('post', '/auth/login', null, { email: newEmail, password: created.temporaryPassword })).body?.data?.user?.role === 'student');
+  const rosterB = await call('get', `/classes/${class2.id}/enrollments`, admin);
+  check('học viên import đã vào danh sách lớp B', rosterB.body.data.some((e) => e.student.email === newEmail));
+  const again = await call('post', '/users/import', admin, { fileId: okFile.body.data.id });
+  check('import lại cùng tệp: không tạo trùng, không cấp mật khẩu mới', again.status === 201 && again.body.data.summary.usersCreated === 0 && again.body.data.accounts[0].temporaryPassword === null);
+  const jobs = await call('get', '/imports?type=students', admin);
+  check('lịch sử import học viên có job thành công và job thất bại', jobs.status === 200 && jobs.body.data.some((j) => j.status === 'completed') && jobs.body.data.some((j) => j.status === 'failed'));
+
+  console.log('\n15. Trắc nghiệm chọn nhiều đáp án (M9d)');
+  const msBody = { skillCode: 'reading', type: 'multiple_select', status: 'published', explanation: 'SECRET-MS-EXPLAIN',
+    content: { prompt: `SMOKE-MS ${suffix}: which TWO?`, responseType: 'multi_choice', selectCount: 2, options: ['A', 'B', 'C', 'D', 'E'].map((v) => ({ value: v, text: `Option ${v}` })) },
+    answerKey: { answers: ['B', 'D'], gradingMethod: 'normalized_exact' } };
+  const msQ = await call('post', '/questions', teacherToken, msBody);
+  check('tạo câu chọn nhiều đáp án: điểm mặc định = số đáp án phải chọn (2)', msQ.status === 201 && msQ.body.data.points === 2, JSON.stringify(msQ.body).slice(0, 200));
+  expect('đáp án thiếu (1 thay vì 2) => 422', await call('post', '/questions', teacherToken, { ...msBody, answerKey: { answers: ['B'], gradingMethod: 'normalized_exact' } }), 422);
+  const msMc = (await mkMc(`SMOKE-MS-MC ${suffix}?`, 1)).body.data;
+  const msAsm = (await call('post', '/assessments', teacherToken, { classId: class1.id, title: `Smoke chọn nhiều ${suffix}`, type: 'practice', maxAttempts: 1, releasePolicy: 'after_submit' })).body.data;
+  const msSec = (await call('post', `/assessments/${msAsm.id}/sections`, teacherToken, { skillCode: 'reading', title: 'Reading' })).body.data.sections[0].id;
+  await call('post', `/assessments/${msAsm.id}/sections/${msSec}/questions`, teacherToken, { questionIds: [msQ.body.data.id, msMc.id] });
+  await call('post', `/assessments/${msAsm.id}/publish`, teacherToken);
+  const msAtt = (await call('post', `/assessments/${msAsm.id}/attempts`, st)).body.data;
+  const [msqa, msqb] = msAtt.sections[0].questions;
+  check('câu chọn nhiều chiếm 2 số hiển thị (1-2), câu sau đánh số 3; KHÔNG lộ đáp án', msqa.number === 1 && msqa.numberEnd === 2 && msqb.number === 3 && !/"answers"|SECRET-MS-EXPLAIN/.test(JSON.stringify(msAtt)));
+  expect('chọn quá 2 đáp án => 422', await call('put', `/attempts/${msAtt.id}/answers/${msqa.id}`, st, { answer: ['A', 'B', 'C'] }), 422);
+  expect('gửi chuỗi cho câu chọn nhiều => 422', await call('put', `/attempts/${msAtt.id}/answers/${msqa.id}`, st, { answer: 'B' }), 422);
+  expect('gửi mảng cho câu một đáp án => 422', await call('put', `/attempts/${msAtt.id}/answers/${msqb.id}`, st, { answer: ['B'] }), 422);
+  const msSave = await call('put', `/attempts/${msAtt.id}/answers/${msqa.id}`, st, { answer: ['A', 'B'] });
+  expect('chọn 1 đúng + 1 sai (autosave)', msSave, 200);
+  await call('put', `/attempts/${msAtt.id}/answers/${msqb.id}`, st, { answer: 'B' });
+  await call('post', `/attempts/${msAtt.id}/submit`, st);
+  const msRes = await call('get', `/attempts/${msAtt.id}/result`, st);
+  const msq = msRes.body?.data?.sections?.[0]?.questions?.[0];
+  check('điểm một phần: 1/2 cho câu chọn nhiều + 1/1 câu thường = 2/3, isCorrect=false, có correctAnswers',
+    msRes.status === 200 && msRes.body.data.score.rawScore === 2 && msRes.body.data.score.maxScore === 3 && msq.isCorrect === false && msq.score === 1 && JSON.stringify(msq.correctAnswers) === '["B","D"]' && msq.selectedCorrectCount === 1, JSON.stringify(msRes.body.data?.score));
+
   console.log(`\nKết quả: ${passed} đạt, ${failed} lỗi.`);
   process.exit(failed ? 1 : 0);
 }

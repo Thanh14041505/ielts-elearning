@@ -10,7 +10,8 @@ const submit = { params: idParam('attemptId') };
 const saveAnswer = {
   params: z.object({ attemptId: z.coerce.number().int().positive(), assessmentQuestionId: z.coerce.number().int().positive() }),
   // 20000 ký tự là trần cho câu essay; giới hạn thật theo từng dạng (câu chọn/điền ngắn hơn nhiều) do service kiểm tra theo snapshot.
-  body: z.object({ answer: z.union([z.string().max(20000), z.null()]) }).strict(),
+  // Chọn nhiều đáp án (M9d) gửi MẢNG giá trị lựa chọn (tối đa 5 phần tử theo schema câu hỏi, ở đây chặn trần 10 để payload nhỏ); service kiểm tra theo dạng câu.
+  body: z.object({ answer: z.union([z.string().max(20000), z.array(z.string().max(100)).max(10), z.null()]) }).strict(),
 };
 
 const result = { params: idParam('attemptId') };

@@ -8,7 +8,7 @@ const { gradeAttempt } = require('../modules/grading/autoGrade');
 const { resultReleaseState } = require('../modules/attempt/release');
 const { toResultStatus, toReleasedResult, toAttemptListItem } = require('../modules/attempt/resultView');
 const { buildPagination } = require('../utils/pagination');
-const { isChoiceType, isTextType, isManualType, isFileType } = require('../modules/questionBank/questionTypes');
+const { isChoiceType, isTextType, isMultiSelectType, isManualType, isFileType } = require('../modules/questionBank/questionTypes');
 const { countWords } = require('../modules/questionBank/questionSchemas');
 
 /**
@@ -63,6 +63,19 @@ function createAttemptService({ assessmentRepo, attemptRepo, classRepo, enrollme
     if (isFileType(item.type)) throw invalid('answer', 'This question takes a recording file: upload it (POST /files, purpose "submission") and attach it with PUT /attempts/:id/answers/:assessmentQuestionId/files/:fileId.');
     if (answer === null) return null;
     const content = item.snapshot.content ?? {};
+    // Chọn nhiều đáp án (M9d): câu trả lời là MẢNG giá trị. Chuẩn hóa về thứ tự lựa chọn của câu để mọi cách gửi cùng tập cho cùng một giá trị lưu
+    // (so sánh/hiển thị ổn định); chọn QUÁ N bị chặn; chọn ít hơn N được phép (điểm một phần); mảng rỗng nghĩa là xóa câu trả lời.
+    if (isMultiSelectType(item.type)) {
+      if (!Array.isArray(answer)) throw invalid('answer', 'This question takes a list of option values (choose several).');
+      if (new Set(answer).size !== answer.length) throw invalid('answer', 'The answer contains duplicate values.');
+      const order = (content.options ?? []).map((o) => o.value);
+      const unknown = answer.find((v) => !order.includes(v));
+      if (unknown !== undefined) throw invalid('answer', 'Every selected value must be one of the option values of this question.');
+      if (answer.length > content.selectCount) throw invalid('answer', `You can select at most ${content.selectCount} option(s) for this question.`);
+      return answer.length === 0 ? null : order.filter((v) => answer.includes(v));
+    }
+    // Các dạng còn lại nhận CHUỖI: mảng gửi nhầm vào câu một đáp án phải bị từ chối rõ ràng (không để lọt xuống .trim() gây lỗi 500).
+    if (typeof answer !== 'string') throw invalid('answer', 'This question takes a text answer, not a list.');
     // Họ "chọn đáp án" (multiple_choice, true_false_not_given, matching): phải đúng một giá trị trong lựa chọn của câu (từ snapshot).
     if (isChoiceType(item.type)) {
       if (!(content.options ?? []).some((o) => o.value === answer)) throw invalid('answer', 'The answer must be one of the option values of this question.');

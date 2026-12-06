@@ -33,4 +33,12 @@ const setStatus = {
   body: z.object({ status: userStatus }).strict(),
 };
 
-module.exports = { list, create, getOne, update, setStatus };
+// Đặt lại mật khẩu không nhận body: mật khẩu tạm do SERVER sinh (client không được tự chọn mật khẩu cho người khác).
+// success=true|false lọc theo kết quả; query string luôn là chuỗi nên ép kiểu rõ ràng ('false' không được hiểu là true).
+const loginEvents = {
+  params: idParam(),
+  query: z.object({ ...paginationQuery, success: z.enum(['true', 'false']).transform((v) => v === 'true').optional() }).strict(),
+};
+const resetPassword = { params: idParam(), body: z.object({}).strict() };
+
+module.exports = { list, create, getOne, update, setStatus, resetPassword, loginEvents };

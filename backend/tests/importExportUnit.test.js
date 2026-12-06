@@ -12,7 +12,7 @@ const { sanitizeXlsx, readWorkbook, UnsafeXlsxError } = require('../src/modules/
 const qx = require('../src/modules/importExport/questionExcel');
 const { decideImport } = require('../src/modules/importExport/importPlan');
 const { escapeCell, buildQuestionTemplate } = require('../src/modules/importExport/excelBuilders');
-const { QH, GH, q, g, makeXlsx, questionsOnly, bomb, lieAboutSizes, padded, repack } = require('./helpers/xlsxKit');
+const { QH, GH, q, g, questionsOnly, bomb, lieAboutSizes } = require('./helpers/xlsxKit');
 
 const rejects = (fn, re, label) => assert.rejects(Promise.resolve().then(fn), (e) => { assert.ok(e instanceof UnsafeXlsxError, `${label}: không phải UnsafeXlsxError: ${e}`); if (re) assert.match(e.message, re, label); return true; });
 
@@ -275,7 +275,7 @@ test('Tệp mẫu: luôn hợp lệ (import nguyên trạng không lỗi) nên k
   assert.deepEqual(sheets.map((s) => s.sheet), ['Questions', 'Groups', 'Hướng dẫn']);
   const r = qx.parseQuestionWorkbook(sheets, noTopic);
   assert.deepEqual([r.errors, r.questions.length, r.groups.length, r.questions.map((x) => x.type).sort()],
-    [[], 5, 1, ['fill_blank', 'matching', 'multiple_choice', 'short_answer', 'true_false_not_given']]);
+    [[], 6, 1, ['fill_blank', 'matching', 'multiple_choice', 'multiple_select', 'short_answer', 'true_false_not_given']]);
   // Hướng dẫn nhắc đủ mọi cột.
   const guide = sheets[2].data.flat().filter(Boolean).join('\n');
   for (const c of [...qx.QUESTION_COLUMNS, ...qx.GROUP_COLUMNS]) assert.ok(guide.includes(c.key), `hướng dẫn thiếu cột ${c.key}`);

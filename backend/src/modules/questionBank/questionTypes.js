@@ -12,16 +12,20 @@
  *      multiple_choice, true_false_not_given, và matching (ghép tiêu đề: mỗi mục là một câu, chọn đúng tiêu đề).
  *  - TEXT_TYPES: học viên GÕ chữ ngắn, so khớp với danh sách đáp án chấp nhận (có giới hạn số từ).
  *      fill_blank (điền vào ô trống trong câu) và short_answer (trả lời ngắn cho một câu hỏi đứng riêng).
- * Họ thứ ba (M9b), dạng cần GIÁO VIÊN chấm theo rubric:
+ * Họ thứ ba (M9d), CHỌN NHIỀU: học viên chọn đúng N giá trị trong danh sách (IELTS "Choose TWO letters"):
+ *  - MULTI_SELECT_TYPES: multiple_select. Câu trả lời là MẢNG giá trị (không phải chuỗi), nên cần xử lý riêng ở kiểm tra câu trả lời, chấm điểm,
+ *    kết quả và hiển thị số câu. Đây là dạng DUY NHẤT có điểm một phần: mỗi đáp án đúng được points/N, KHÔNG trừ điểm đáp án sai.
+ * Họ thứ tư (M9b), dạng cần GIÁO VIÊN chấm theo rubric:
  *  - MANUAL_GRADED_TYPES: essay (Writing, học viên gõ bài) và file_submission (Speaking, học viên nộp tệp ghi âm/video, M9c).
  *    Khác hai họ trên: không có đáp án chuẩn (answerKey trống), điểm do giáo viên nhập theo các tiêu chí của rubric.
  *  - FILE_TYPES (con của họ chấm tay): dạng mà câu trả lời là TỆP đính kèm (bảng attempt_files) thay vì văn bản trong answer_json.
  */
 const CHOICE_TYPES = Object.freeze(['multiple_choice', 'true_false_not_given', 'matching']);
 const TEXT_TYPES = Object.freeze(['fill_blank', 'short_answer']);
+const MULTI_SELECT_TYPES = Object.freeze(['multiple_select']);
 
 // Dạng máy chấm được ngay khi chốt lượt (so khớp với đáp án chuẩn). Dạng khác phải chờ giáo viên.
-const AUTO_GRADED_TYPES = Object.freeze([...CHOICE_TYPES, ...TEXT_TYPES]);
+const AUTO_GRADED_TYPES = Object.freeze([...CHOICE_TYPES, ...TEXT_TYPES, ...MULTI_SELECT_TYPES]);
 
 // Dạng giáo viên chấm tay theo rubric (không có đáp án chuẩn).
 const MANUAL_GRADED_TYPES = Object.freeze(['essay', 'file_submission']);
@@ -30,6 +34,7 @@ const MANUAL_GRADED_TYPES = Object.freeze(['essay', 'file_submission']);
 const FILE_TYPES = Object.freeze(['file_submission']);
 
 // Chỉ trộn thứ tự lựa chọn của trắc nghiệm thường (khi đề bật shuffleOptions).
+//  - multiple_select: nhãn lựa chọn (A-E) thường được tham chiếu trong đề ("Choose TWO letters A-E"), giữ thứ tự cố định như matching.
 //  - true_false_not_given: 3 lựa chọn cố định, trộn sẽ gây nhầm.
 //  - matching: lựa chọn là các tiêu đề có nhãn cố định (i, ii, iii...). Trộn sẽ làm học viên tìm tiêu đề khó hơn so với đề thật.
 const SHUFFLEABLE_OPTION_TYPES = Object.freeze(['multiple_choice']);
@@ -40,6 +45,7 @@ const SHOWS_ACCEPTED_ANSWERS_TYPES = TEXT_TYPES;
 
 const isChoiceType = (t) => CHOICE_TYPES.includes(t);
 const isTextType = (t) => TEXT_TYPES.includes(t);
+const isMultiSelectType = (t) => MULTI_SELECT_TYPES.includes(t);
 const isManualType = (t) => MANUAL_GRADED_TYPES.includes(t);
 const isFileType = (t) => FILE_TYPES.includes(t);
 
@@ -51,4 +57,4 @@ const isFileType = (t) => FILE_TYPES.includes(t);
  */
 const allowedSkillsFor = (type) => (type === 'file_submission' ? ['speaking'] : isManualType(type) ? ['writing'] : ['listening', 'reading']);
 
-module.exports = { CHOICE_TYPES, TEXT_TYPES, AUTO_GRADED_TYPES, MANUAL_GRADED_TYPES, FILE_TYPES, SHUFFLEABLE_OPTION_TYPES, SHOWS_ACCEPTED_ANSWERS_TYPES, isChoiceType, isTextType, isManualType, isFileType, allowedSkillsFor };
+module.exports = { CHOICE_TYPES, TEXT_TYPES, MULTI_SELECT_TYPES, AUTO_GRADED_TYPES, MANUAL_GRADED_TYPES, FILE_TYPES, SHUFFLEABLE_OPTION_TYPES, SHOWS_ACCEPTED_ANSWERS_TYPES, isChoiceType, isTextType, isMultiSelectType, isManualType, isFileType, allowedSkillsFor };

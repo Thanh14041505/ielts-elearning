@@ -10,7 +10,7 @@ Website học và thi thử IELTS với bốn vai trò: **Admin, Cán bộ quả
 
 - **Gửi Claude code backend:** mở repository/project folder, cung cấp quyền đọc các file này, yêu cầu Claude đọc `CLAUDE_PROMPT.md` và `docs/PRD.md` trước khi sửa code. Để Claude triển khai theo từng milestone và commit/diff rõ ràng nếu workflow nhóm có Git.
 - **Bàn giao cho teammate làm frontend:** chia sẻ repository cùng `README.md`, `docs/PRD.md` và `docs/API_CONTRACT.md`; yêu cầu AI của teammate đọc cả ba file trước khi tạo page hoặc gọi API.
-- **Trạng thái hiện tại:** đã có SQL (3 file), nền tảng backend, Auth, Users/RBAC, khóa học/lớp/ghi danh/bài học/tiến độ, file service (upload an toàn, tải, URL có chữ ký), API ngân hàng câu hỏi (6 dạng: 5 tự chấm + essay chấm tay) và **API đề thi** (tạo đề, chọn câu thủ công/tự động, publish kèm snapshot, nhân bản; học viên chỉ xem thông tin đề) chạy được và có test. Các module còn lại (import học viên từ Excel, frontend scaffold) **chưa làm**. Bảng trạng thái chi tiết và hướng dẫn chạy ở `backend/README.md`, `docs/HUONG_DAN_SU_DUNG_API.md`.
+- **Trạng thái hiện tại (cập nhật 05/12/2026):** **backend đã hoàn thiện theo PRD v2.6**: SQL (3 file + 1 migration M9d), Auth (kể cả đổi/đặt lại mật khẩu), Users/RBAC, khóa học/lớp/ghi danh/bài học/tiến độ, file service, ngân hàng câu hỏi (8 dạng, gồm chọn nhiều đáp án), đề thi + snapshot, làm bài có thời gian, tự chấm, chấm tay Writing/Speaking theo rubric, thống kê, thảo luận lớp, import/export Excel (câu hỏi và học viên). **Frontend (React + Vite) đã có bản dựng** cho 4 vai trò nhưng 6 module (câu hỏi, đề thi, làm bài, chấm bài, thống kê, thảo luận) mặc định còn chạy bằng dữ liệu mô phỏng; chỗ FE gọi lệch backend được liệt kê ở `docs/FE_HANDOFF_ATTEMPT.md` mục 17. **Còn dở:** một số mục P2 (xem `docs/PRD.md`). Bảng trạng thái chi tiết và hướng dẫn chạy ở `backend/README.md`, `docs/HUONG_DAN_SU_DUNG_API.md`.
 
 ## 2. Công nghệ và kiến trúc
 
@@ -27,7 +27,7 @@ Không dùng microservices ở phiên bản đầu. Ưu tiên chạy được lu
 ## 3. Tài liệu chính
 
 - `docs/HUONG_DAN_SU_DUNG_API.md` — **hướng dẫn từng bước cài đặt, chạy, thử API (Swagger/Postman/curl), JSON mẫu và bảng test case**.
-- `docs/postman/` — Postman collection (164 request, 246 kiểm tra tự động), environment và tệp mẫu để upload.
+- `docs/postman/` — Postman collection (280 request, 411 kiểm tra tự động; phủ M1-M12 + M9d + đổi mật khẩu + import học viên; đã chạy bằng Newman, chạy lại nhiều lần được), environment và tệp mẫu để upload.
 - `docs/PRD.md` — yêu cầu sản phẩm, vai trò, workflow, quy tắc nghiệp vụ, mô hình dữ liệu và tiêu chí nghiệm thu.
 - `CLAUDE_PROMPT.md` — prompt gửi Claude cùng PRD để triển khai code.
 - `docs/API_CONTRACT.md` — contract API dùng chung giữa FE và BE; cần được giữ đồng bộ với Swagger/OpenAPI của backend.

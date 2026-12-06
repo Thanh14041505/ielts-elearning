@@ -19,6 +19,8 @@ function toStudentQuestion(q) {
       ...(c.options ? { options: c.options.map((o) => ({ value: o.value, text: o.text })) } : {}),
       // maxWords là hướng dẫn cho người làm bài ("không quá N từ"), không phải đáp án.
       ...(c.maxWords !== undefined ? { maxWords: c.maxWords } : {}),
+      // selectCount (multiple_select) là hướng dẫn "chọn N đáp án" cho học viên, không phải đáp án.
+      ...(c.selectCount !== undefined ? { selectCount: c.selectCount } : {}),
       // minWords (essay) là hướng dẫn "viết ít nhất N từ" cho học viên, không phải đáp án.
       ...(c.minWords !== undefined ? { minWords: c.minWords } : {}),
       // file_submission (Speaking): học viên cần biết nộp được mấy tệp, loại nào và thời lượng gợi ý (đều là hướng dẫn, không phải đáp án).

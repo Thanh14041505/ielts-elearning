@@ -1,4 +1,4 @@
-# Hướng dẫn dùng và kiểm thử API (milestone hiện tại: M9c Speaking, nộp tệp và quyền tải tệp)
+# Hướng dẫn dùng và kiểm thử API (milestone hiện tại: M9d chọn nhiều đáp án, AUTH-06 mật khẩu, M12 phần 2 import học viên, bảo trì)
 
 Tài liệu này đi từng bước: cài đặt, chạy server, thử API bằng 4 cách, JSON mẫu cho từng endpoint, bảng test case,
 cách chạy test tự động, và xử lý lỗi thường gặp.
@@ -6,11 +6,11 @@ cách chạy test tự động, và xử lý lỗi thường gặp.
 > **Phạm vi hiện tại:** đăng nhập/phân quyền, người dùng, khóa học, lớp, phân công giáo viên, ghi danh, bài học, tiến độ học, tệp (upload/tải/phát audio),
 > **ngân hàng câu hỏi** (kỹ năng, chủ đề, nhóm câu hỏi/đoạn đọc/audio, câu hỏi 5 dạng: trắc nghiệm, Đúng/Sai/Không có thông tin, điền từ, ghép tiêu đề `matching`, trả lời ngắn `short_answer`),
 > và **đề thi** (tạo đề, chia section, chọn câu thủ công hoặc tự động theo tiêu chí, publish kèm snapshot, nhân bản, lưu trữ; học viên xem thông tin đề).
-> **Chưa có API:** import học viên từ Excel; dạng câu chọn nhiều đáp án (M9d, tùy chọn): cấu trúc đã chốt. (Làm bài, kết quả, các dạng câu, chấm tay Writing/Speaking và tệp nhận xét đã có: Bước 12-16.)
+> **M9d (chọn nhiều đáp án) đã có: Bước 23.** Đổi/đặt lại mật khẩu, nhật ký đăng nhập và import học viên: Bước 20-22. **Nâng cấp từ bản trước M9d:** chạy `sql/04_migration_m9d_multiple_select.sql` (chỉ mở rộng ENUM, chạy lặp được) hoặc dựng lại DB từ `sql/02_schema.sql`.
 
 > **Về môi trường đã kiểm chứng:** mọi lệnh và bộ test dưới đây mình đã chạy thật trên Linux với Node 22 và MySQL 8.0.46.
 > Các lệnh PowerShell cho Windows là cú pháp chuẩn nhưng **mình chưa chạy trên máy Windows**; nếu có lệnh nào lỗi, hãy báo lại.
-> Postman collection đã được chạy tự động bằng Newman (công cụ dòng lệnh của Postman), chưa chạy qua giao diện Postman Desktop.
+> Postman collection đã được chạy tự động bằng Newman (công cụ dòng lệnh của Postman), chưa chạy qua giao diện Postman Desktop. Có thể chạy lại nhiều lần trên cùng database (import dùng lớp `PM-IMPORT` và email cố định, chấp nhận trạng thái đã có).
 
 ---
 
@@ -126,7 +126,7 @@ Chọn cách phù hợp. **Khuyến nghị: B (Postman, chạy tự động) r�
 
 Upload tệp trong Swagger: mở `POST /files` → Try it out → chọn tệp ở ô `file`, chọn `purpose` → Execute.
 
-### Cách B: Postman collection (tự chạy 164 request, 246 kiểm tra)
+### Cách B: Postman collection (tự chạy 280 request, 411 kiểm tra; phủ M1-M12, M9d, đổi mật khẩu và import học viên)
 
 1. Postman → **Import** → chọn 2 file trong `docs/postman/`:
    - `ielts-api.postman_collection.json`
@@ -134,7 +134,7 @@ Upload tệp trong Swagger: mở `POST /files` → Try it out → chọn tệp �
 2. Góc phải trên chọn môi trường **IELTS local**. Bấm biểu tượng mắt (👁) → **Edit** môi trường, sửa:
    - `adminEmail`, `adminPassword`: đúng tài khoản Admin ở bước 4 (mặc định file ghi `DOI-MAT-KHAU-ADMIN-CUA-BAN` để nhắc bạn đổi).
    - Nếu server không chạy ở cổng 4000: sửa `baseUrl` và `origin`.
-3. **Cho Postman đọc được các tệp mẫu để upload** (các request ở nhóm 6 và 1 request ở nhóm 7). Chọn một trong hai:
+3. **Cho Postman đọc được các tệp mẫu để upload** (các request ở nhóm 6, 1 request ở nhóm 7 và các request upload ở nhóm 16, 17). Chọn một trong hai:
    - Postman → **Settings → General → Working directory** → chọn thư mục `docs/postman` (chứa thư mục `samples/`); hoặc
    - Mở từng request upload, ở dòng `file` bấm **Select file** và chọn lại tệp trong `docs/postman/samples/`.
 4. Chuột phải vào collection → **Run collection** → **Run**. Chạy **toàn bộ theo thứ tự** (các request lưu ID/token cho request sau).
@@ -145,7 +145,7 @@ Chạy bằng dòng lệnh (không cần mở Postman), từ thư mục `docs/po
 npx newman run ielts-api.postman_collection.json -e ielts-local.postman_environment.json \
   --env-var adminPassword="Mat-khau-admin-cua-ban-2026" --working-dir .
 ```
-Kết quả mong đợi cuối báo cáo: `requests 164`, `assertions 246`, cột failed toàn `0`.
+Kết quả mong đợi cuối báo cáo: `requests 280`, `assertions 411`, cột failed toàn `0`.
 
 Cấu trúc collection (đi theo một câu chuyện hoàn chỉnh):
 
@@ -172,7 +172,7 @@ Server đang chạy ở terminal khác, rồi:
 cd backend
 npm run smoke
 ```
-Cần `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env` (đọc từ đó). Kết quả mong đợi: `Kết quả: 78 đạt, 0 lỗi.`
+Cần `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env` (đọc từ đó). Kết quả mong đợi: `Kết quả: 139 đạt, 0 lỗi.` (mục 1-8 là M1-M6; **mục 9-15 phủ thêm đổi mật khẩu, làm bài, chấm Writing, thống kê, thảo luận, import/export Excel và chọn nhiều đáp án**). Smoke tạo dữ liệu thật trong DB; dùng database riêng khi thử.
 
 ### Cách D: curl / PowerShell
 
@@ -819,6 +819,124 @@ curl -X POST http://localhost:3000/api/v1/files -H "Authorization: Bearer $TOKEN
 
 ---
 
+### Bước 20: Đổi mật khẩu và Admin đặt lại mật khẩu (AUTH-06)
+
+**20a. Học viên tự đổi mật khẩu** (token học viên). `POST /auth/change-password`:
+```json
+{ "currentPassword": "Sup3r-secret-pass", "newPassword": "Mat-khau-moi-2026" }
+```
+Kết quả 200 (giống đăng nhập; cookie `refresh_token` được đặt lại; mọi phiên cũ bị thu hồi):
+```json
+{ "data": { "tokenType": "Bearer", "accessToken": "eyJ...(rút gọn)", "expiresIn": 900,
+  "user": { "id": 6, "email": "student2@x.co", "fullName": "User student2@x.co", "phone": null, "role": "student", "status": "active", "lastLoginAt": "2026-12-01T09:00:00.000Z", "createdAt": "2026-12-01T09:00:00.000Z" } } }
+```
+Sai mật khẩu hiện tại: **422** (không phải 401), field `currentPassword`:
+```json
+{ "error": { "code": "VALIDATION_ERROR", "message": "Please check the submitted fields.",
+  "details": [ { "in": "body", "field": "currentPassword", "message": "Mật khẩu hiện tại không đúng" } ] }, "requestId": "..." }
+```
+Thử thêm: mật khẩu mới trùng mật khẩu cũ / ngắn hơn 8 ký tự / dài hơn 72 byte => 422. Đăng nhập lại bằng mật khẩu cũ => 401, bằng mật khẩu mới => 200.
+
+**20b. Admin đặt lại mật khẩu** (token Admin). `POST /users/{id}/reset-password` (không có body):
+```json
+{ "data": { "user": { "id": 5, "email": "student1@x.co", "fullName": "User student1@x.co", "phone": null, "role": "student", "status": "active", "lastLoginAt": "2026-12-01T09:00:00.000Z", "createdAt": "2026-12-01T09:00:00.000Z" },
+  "temporaryPassword": "meqFZ3EinTvMpZ" } }
+```
+`temporaryPassword` chỉ hiện **một lần** (response `Cache-Control: no-store`); gọi lại sẽ ra mật khẩu khác. Mọi phiên cũ của người đó bị thu hồi. Admin gọi cho **chính mình** => 403; giáo viên/học viên => 403.
+
+### Bước 21: Import học viên từ Excel (M12 phần 2, chỉ Admin)
+
+1. Tải tệp mẫu: `GET /users/import/template` (token Admin) → mở bằng Excel, **xóa 2 dòng ví dụ** (`@example.invalid`), điền danh sách. Cột: `email`, `fullName` (bắt buộc), `phone`, `classCode`.
+2. Tải tệp lên: `POST /files` (multipart) với `purpose = import`, field `file` là tệp `.xlsx` → lấy `data.id` (ví dụ `2`).
+3. **Chạy thử** `POST /users/import`:
+```json
+{ "fileId": 2, "dryRun": true }
+```
+```json
+{ "data": { "dryRun": true, "valid": true, "totalRows": 2, "errorCount": 0, "errors": [],
+  "summary": { "usersCreated": 2, "usersExisting": 0, "enrollmentsCreated": 1, "enrollmentsSkipped": 0 } } }
+```
+4. **Import thật** (cùng `fileId`, bỏ `dryRun`): 201, kèm **mật khẩu tạm một lần**:
+```json
+{ "data": { "id": 1, "type": "students", "status": "completed", "fileId": 2, "totalRows": 2, "successRows": 2, "errorCount": 0,
+  "summary": { "usersCreated": 2, "usersExisting": 0, "enrollmentsCreated": 1, "enrollmentsSkipped": 0 }, "errors": [], "createdBy": 1, "createdAt": "2026-12-01T09:00:00.000Z",
+  "accounts": [
+    { "row": 2, "email": "an.nguyen@example.com", "fullName": "Nguyễn Văn An", "classCode": "CLASS-A", "userId": 7, "created": true, "enrollment": "created", "temporaryPassword": "vceW36wA6bgyn6" },
+    { "row": 3, "email": "binh.tran@example.com", "fullName": "Trần Thị Bình", "classCode": null, "userId": 8, "created": true, "enrollment": null, "temporaryPassword": "fWqsG3CdfBLe9n" } ] } }
+```
+Muốn nhận luôn **tệp Excel kết quả** (có cột Mật khẩu tạm): gửi `{ "fileId": 2, "responseFormat": "xlsx" }` (Postman: **Send and Download**). **Lưu ngay**: không có cách xem lại mật khẩu.
+5. Đăng nhập thử bằng email và `temporaryPassword` vừa nhận => 200, `role: "student"`. Xem lớp: `GET /classes/{id}/enrollments` có học viên mới.
+6. **Import lại cùng tệp**: 201, `usersCreated: 0`, mọi `temporaryPassword` là `null`, không ghi danh lặp; mật khẩu đã cấp vẫn dùng được.
+7. **Tệp có lỗi** => 422 `IMPORT_FAILED`, **không tạo gì** (kể cả dòng đúng). Lỗi trong tệp được báo trước; lỗi đối chiếu DB chỉ báo khi tệp đã sạch:
+```json
+{ "error": { "code": "IMPORT_FAILED", "message": "Import failed with 2 error(s); nothing was saved (job #3).",
+  "details": [
+    { "in": "file", "sheet": "Students", "row": 2, "field": "email", "message": "\"teachera@x.co\" belongs to a teacher account, not a student." },
+    { "in": "file", "sheet": "Students", "row": 2, "field": "classCode", "message": "Class \"NO-CLASS\" does not exist." } ] }, "requestId": "..." }
+```
+Lịch sử: `GET /imports?type=students` (job thành công và thất bại).
+
+### Bước 22: Nhật ký đăng nhập và dọn tệp mồ côi
+
+**22a.** `GET /users/{id}/login-events?pageSize=2` (token Admin). Mới nhất trước; lọc `?success=false` để xem các lần thất bại:
+```json
+{ "data": [ { "id": 7, "success": true, "failureReason": null, "ipAddress": "127.0.0.1", "userAgent": "", "createdAt": "2026-12-01T09:00:00.000Z" } ],
+  "pagination": { "page": 1, "pageSize": 2, "totalItems": 1, "totalPages": 1 } }
+```
+`failureReason` thất bại: `bad_password`, `account_not_active`. Giáo viên/học viên/Manager => 403.
+
+**22b. Dọn tệp mồ côi** (dòng lệnh, không phải API): tệp tải lên mà không gắn vào bài học/nhóm câu hỏi/bài nộp, cũ hơn 7 ngày.
+```bash
+cd backend
+npm run files:cleanup                    # CHỈ liệt kê (dry-run)
+npm run files:cleanup -- --apply         # xóa thật
+npm run files:cleanup -- --apply --days 30
+```
+Tệp còn được dùng không bao giờ bị xóa; tệp `.xlsx` import đã xử lý xong được dọn như tệp mồ côi.
+
+**22c. Dựng database không cần CLI `mysql`** (tiện trên Windows): `npm run db:setup` (từ chối nếu DB đã có bảng), `npm run db:setup -- --with-test` (dựng thêm `<DB_NAME>_test`), `npm run db:setup -- --drop` (xóa và dựng lại; chỉ cho DB có chữ `test` trừ khi đặt `ALLOW_DROP=1`).
+
+
+### Bước 23: Câu hỏi trắc nghiệm chọn nhiều đáp án (M9d, `multiple_select`)
+
+**23a. Giáo viên tạo câu** (token giáo viên). `POST /questions`:
+```json
+{ "skillCode": "reading", "type": "multiple_select", "status": "published",
+  "content": { "prompt": "Which TWO facts about the museum does the writer mention?", "responseType": "multi_choice", "selectCount": 2,
+    "options": [ { "value": "A", "text": "It is free" }, { "value": "B", "text": "It has a cafe" }, { "value": "C", "text": "It opens at 9 am" },
+                 { "value": "D", "text": "It is closed on Mondays" }, { "value": "E", "text": "It has a gift shop" } ] },
+  "answerKey": { "answers": ["B", "C"], "gradingMethod": "normalized_exact" } }
+```
+Kết quả 201: `points` mặc định **2** (= `selectCount`), `answerKey.answers = ["B","C"]`. Thử sai: `answers` chỉ 1 phần tử, trùng nhau, có nhãn `Z` ngoài danh sách, hoặc `selectCount` bằng số lựa chọn => **422** (`details[].field` như `answerKey.answers`, `content.selectCount`). Dùng cho `writing` => 422. Lọc: `GET /questions?type=multiple_select`.
+
+**23b. Đưa vào đề và làm bài** (như Bước 11-12: thêm câu vào section rồi publish). Học viên `POST /assessments/{id}/attempts` => câu này trong `sections[].questions[]` (KHÔNG có `answers`/`answerKey`):
+```json
+{ "id": 1, "type": "multiple_select", "points": 2,
+  "content": { "prompt": "Which TWO facts about the museum does the writer mention?", "responseType": "multi_choice", "options": [ "... 5 lựa chọn A-E ..." ], "selectCount": 2 },
+  "number": 1, "numberEnd": 2, "groupId": null, "answer": null, "savedAt": null }
+```
+Câu chiếm **2 số hiển thị** (`number: 1`, `numberEnd: 2`); câu kế tiếp có `number: 3`.
+
+**23c. Autosave** `PUT /attempts/{attemptId}/answers/{assessmentQuestionId}`, body là **mảng**:
+```json
+{ "answer": ["C", "A"] }
+```
+=> 200, `"answer": ["A","C"]` (server lưu theo thứ tự lựa chọn của câu). Thử sai (đều **422**, field `answer`):
+- `["A","B","C"]` => `You can select at most 2 option(s) for this question.`
+- `"B"` (chuỗi) => `This question takes a list of option values (choose several).`
+- `["A","A"]` => `The answer contains duplicate values.`; giá trị không có trong lựa chọn => 422.
+Chọn ít hơn N (vd `["C"]`) được phép; `[]` hoặc `null` xóa câu trả lời. Gửi **mảng** cho câu dạng khác (một đáp án, điền từ) cũng là 422.
+
+**23d. Nộp và xem kết quả** (`POST .../submit`, `GET /attempts/{id}/result`): với `["A","C"]` (1 đúng, 1 sai) học viên được **1/2 điểm** (không bị trừ vì chọn sai):
+```json
+{ "id": 1, "type": "multiple_select", "number": 1, "numberEnd": 2, "answer": ["A", "C"],
+  "isCorrect": false, "score": 1, "maxScore": 2,
+  "correctAnswers": ["B", "C"], "selectedCorrectCount": 1 }
+```
+`isCorrect` chỉ `true` khi chọn đúng cả N và không chọn gì sai. Không có `correctAnswer` đơn lẻ.
+
+**23e. Excel:** trong `Questions` đặt `type = multiple_select`, `options` như trắc nghiệm, `answer = B|C`, `points` bỏ trống (= số đáp án). Tệp mẫu `GET /questions/import/template` có ví dụ `EXAMPLE-MS-1`.
+
 ## 6. Bảng test case
 
 Cột "Mong đợi" là kết quả đúng. Các dòng đánh dấu ★ **đã nằm sẵn trong Postman collection**; các dòng còn lại là test thêm để bạn thử tay (hầu hết cũng có trong bộ test tự động ở mục 7).
@@ -1046,7 +1164,7 @@ Cột "Mong đợi" là kết quả đúng. Các dòng đánh dấu ★ **đã n
 
 ### 6.9 Làm bài (M7)
 
-Tất cả có trong `tests/attempts.test.js` (chạy cả trên bản giả lập lẫn MySQL thật) và `tests/integration/attempts.integration.js` (đồng thời, chỉ MySQL thật). **Chưa có trong Postman/smoke.**
+Tất cả có trong `tests/attempts.test.js` (chạy cả trên bản giả lập lẫn MySQL thật) và `tests/integration/attempts.integration.js` (đồng thời, chỉ MySQL thật). Luồng chính có trong **Postman nhóm 12** và smoke mục 10.
 
 | # | Việc thử | Mong đợi |
 |---|---|---|
@@ -1076,7 +1194,7 @@ Tất cả có trong `tests/attempts.test.js` (chạy cả trên bản giả l�
 
 ### 6.10 Tự chấm và kết quả (M8)
 
-Có trong `tests/results.test.js` (chạy cả trên bản giả lập lẫn MySQL thật), `tests/grading.test.js` (hàm thuần) và `tests/integration/attempts.integration.js` (đồng thời, chỉ MySQL thật). **Chưa có trong Postman/smoke.**
+Có trong `tests/results.test.js` (chạy cả trên bản giả lập lẫn MySQL thật), `tests/grading.test.js` (hàm thuần) và `tests/integration/attempts.integration.js` (đồng thời, chỉ MySQL thật). Kết quả tự chấm 1/3 điểm có trong **Postman nhóm 12** (12.18-12.20) và smoke mục 10; các chính sách công bố khác chỉ có trong test tự động.
 
 | # | Việc thử | Mong đợi |
 |---|---|---|
@@ -1100,7 +1218,7 @@ Có trong `tests/results.test.js` (chạy cả trên bản giả lập lẫn MyS
 
 ### 6.11 Dạng câu `matching` và `short_answer` (M9a)
 
-Có trong `tests/questionTypesM9a.test.js` (chạy cả trên bản giả lập lẫn MySQL thật), `tests/questionBank.test.js` (kiểm tra schema thuần) và `tests/grading.test.js`. **Chưa có trong Postman/smoke.**
+Có trong `tests/questionTypesM9a.test.js` (chạy cả trên bản giả lập lẫn MySQL thật), `tests/questionBank.test.js` (kiểm tra schema thuần) và `tests/grading.test.js`. Dạng câu mới chỉ có trong test tự động (Postman nhóm 9 có kiểm tra essay sai nội dung 422).
 
 | # | Việc thử | Mong đợi |
 |---|---|---|
@@ -1121,7 +1239,7 @@ Có trong `tests/questionTypesM9a.test.js` (chạy cả trên bản giả lập 
 
 ### 6.12 Câu `essay` và chấm tay Writing (M9b)
 
-Có trong `tests/essayGrading.test.js` (chạy cả trên bản giả lập lẫn MySQL thật), `tests/rubrics.test.js` (hàm thuần) và `tests/integration/attempts.integration.js` (đồng thời/SQL, chỉ MySQL thật). **Chưa có trong Postman/smoke.**
+Có trong `tests/essayGrading.test.js` (chạy cả trên bản giả lập lẫn MySQL thật), `tests/rubrics.test.js` (hàm thuần) và `tests/integration/attempts.integration.js` (đồng thời/SQL, chỉ MySQL thật). Luồng chấm Writing có trong **Postman nhóm 13** và smoke mục 11.
 
 | # | Việc thử | Mong đợi |
 |---|---|---|
@@ -1149,7 +1267,7 @@ Có trong `tests/essayGrading.test.js` (chạy cả trên bản giả lập lẫ
 
 ### 6.13 Speaking `file_submission` và quyền tải tệp (M9c)
 
-Có trong `tests/speakingGrading.test.js` (chạy cả trên bản giả lập lẫn MySQL thật) và `tests/integration/attempts.integration.js` (đồng thời/SQL, chỉ MySQL thật). **Chưa có trong Postman/smoke.**
+Có trong `tests/speakingGrading.test.js` (chạy cả trên bản giả lập lẫn MySQL thật) và `tests/integration/attempts.integration.js` (đồng thời/SQL, chỉ MySQL thật). Speaking chưa có trong Postman/smoke (chỉ test tự động); cần tệp ghi âm thật.
 
 | # | Việc thử | Mong đợi |
 |---|---|---|
@@ -1179,7 +1297,7 @@ Có trong `tests/speakingGrading.test.js` (chạy cả trên bản giả lập l
 
 ### 6.14 Thống kê (M10)
 
-Có trong `tests/analytics.test.js` (chạy cả trên bản giả lập lẫn MySQL thật). **Chưa có trong Postman/smoke.**
+Có trong `tests/analytics.test.js` (chạy cả trên bản giả lập lẫn MySQL thật). Có trong **Postman nhóm 14** và smoke mục 12.
 
 | # | Việc thử | Mong đợi |
 |---|---|---|
@@ -1197,7 +1315,7 @@ Có trong `tests/analytics.test.js` (chạy cả trên bản giả lập lẫn M
 
 ### 6.15 Thảo luận lớp (M11)
 
-Có trong `tests/discussions.test.js` (cả bản giả lập lẫn MySQL thật) và `tests/integration/discussions.integration.js` (đồng thời, chỉ MySQL thật). **Chưa có trong Postman/smoke.**
+Có trong `tests/discussions.test.js` (cả bản giả lập lẫn MySQL thật) và `tests/integration/discussions.integration.js` (đồng thời, chỉ MySQL thật). Có trong **Postman nhóm 15** và smoke mục 13.
 
 | # | Việc thử | Mong đợi |
 |---|---|---|
@@ -1215,7 +1333,7 @@ Có trong `tests/discussions.test.js` (cả bản giả lập lẫn MySQL thật
 
 ### 6.16 Import/Export Excel (M12)
 
-Có trong `tests/importExport.test.js` (cả bản giả lập lẫn MySQL thật), `tests/importExportUnit.test.js` (hàm thuần) và `tests/integration/import.integration.js` (đồng thời, chỉ MySQL thật). **Chưa có trong Postman/smoke.**
+Có trong `tests/importExport.test.js` (cả bản giả lập lẫn MySQL thật), `tests/importExportUnit.test.js` (hàm thuần) và `tests/integration/import.integration.js` (đồng thời, chỉ MySQL thật). Có trong **Postman nhóm 16** và smoke mục 14.
 
 | # | Việc thử | Mong đợi |
 |---|---|---|
@@ -1237,6 +1355,79 @@ Có trong `tests/importExport.test.js` (cả bản giả lập lẫn MySQL thậ
 | E16 | (MySQL) import chờ khi người khác đang đổi chủ/lưu trữ nhóm/chèn câu vào nhóm (chưa commit) | Chờ khóa rồi quyết định trên dữ liệu mới: từ chối, không ghi đè, vị trí không trùng |
 | E17 | (MySQL) hai import song song cùng mã mới / cùng nhóm | Mỗi mã đúng một bản ghi; vị trí liền mạch; chỉ có thể có `IMPORT_CONFLICT` |
 
+### 6.17 Đổi / đặt lại mật khẩu (AUTH-06)
+
+Có trong `tests/passwordManagement.test.js` (cả bản giả lập lẫn MySQL thật) và smoke mục 9 và **Postman nhóm 11**.
+
+| # | Việc thử | Mong đợi |
+|---|---|---|
+| P1 | Đổi mật khẩu đúng | 200, trả phiên mới + cookie; mật khẩu cũ 401, mật khẩu mới 200 |
+| P2 | Hai thiết bị cùng đăng nhập, một bên đổi | Phiên thiết bị kia bị thu hồi (refresh 401); cookie cũ của thiết bị đổi cũng bị thu hồi; cookie mới dùng được |
+| P3 | Sai mật khẩu hiện tại | **422** field `currentPassword` (không phải 401); mật khẩu không đổi |
+| P4 | Mật khẩu mới trùng cũ / ngắn / > 72 byte / thiếu field / field lạ | 422 |
+| P5 | Token còn hạn nhưng tài khoản vừa bị khóa | 401 |
+| P6 | Audit và response | Có `user.change_password`; không có mật khẩu/hash ở bất kỳ đâu; DB chỉ giữ hash bcrypt |
+| P7 | Admin đặt lại mật khẩu | 200 + mật khẩu tạm 14 ký tự, `no-store`; đăng nhập được; mật khẩu cũ và phiên cũ vô hiệu |
+| P8 | Đặt lại hai lần | Hai mật khẩu khác nhau; mật khẩu tạm lần trước bị thay; người dùng đổi tiếp được |
+| P9 | Đặt lại cho tài khoản đang khóa | 200 nhưng đăng nhập vẫn `ACCOUNT_LOCKED`; audit không chứa mật khẩu |
+| P10 | Phân quyền đặt lại | Giáo viên/học viên 403; Admin cho chính mình 403; 404 user lạ; 422 id sai/body có field; 401 ẩn danh |
+| P11 | Hàm sinh mật khẩu tạm | 300 lần: đủ hoa/thường/số, 14 ký tự, không ký tự dễ nhầm, không trùng |
+
+### 6.18 Import học viên (M12 phần 2)
+
+Có trong `tests/studentImport.test.js` (cả hai tầng; kể cả hai ca **đồng thời** trên MySQL) và smoke mục 14 và **Postman nhóm 17**.
+
+| # | Việc thử | Mong đợi |
+|---|---|---|
+| S1 | Import 3 dòng (2 mới, 1 học viên có sẵn, mã lớp viết thường) | 201; `usersCreated 2, usersExisting 1, enrollmentsCreated 2`; mật khẩu tạm đăng nhập được; học viên có sẵn **không** đổi mật khẩu/họ tên; ghi danh đúng lớp |
+| S2 | Mật khẩu tạm ở đâu | Chỉ ở response; DB chỉ hash; job/audit không có mật khẩu; audit không có email |
+| S3 | Import lại cùng tệp | `usersCreated 0`, mật khẩu `null`, không ghi danh lặp, mật khẩu cũ vẫn dùng được |
+| S4 | `dryRun` | 200, không tạo tài khoản/ghi danh/job, không sinh mật khẩu |
+| S5 | Tệp sai (email sai, trùng, thiếu họ tên) rồi tệp sai theo DB (email giáo viên, tài khoản khóa, lớp không tồn tại) | 422 `IMPORT_FAILED` đúng dòng/cột; **không tạo gì** (kể cả dòng đúng); 2 job `failed` |
+| S6 | Lớp sĩ số 2, import 3 dòng | 422 chỉ ở dòng thứ 3; không tạo gì; import đúng 2 dòng thì được |
+| S7 | Lớp đã hoàn thành; học viên từng rút | 422 ở lớp hoàn thành; học viên rút được **ghi danh lại** (`reactivated`) |
+| S8 | `responseFormat: "xlsx"` | 201 tệp xlsx (nosniff, no-store, `X-Import-Job-Id`); mật khẩu trong tệp đăng nhập được; tài khoản có sẵn để trống |
+| S9 | Phân quyền và đầu vào | Giáo viên/Manager/học viên 403; ẩn danh 401; field lạ/`responseFormat` sai 422; tệp không tồn tại 404; sai mục đích 422 |
+| S10 | Tệp mẫu | Tải được, đọc được, hợp lệ về cấu trúc; email ví dụ `@example.invalid` |
+| S11 | (cả hai tầng) hai import đồng thời vào lớp 1 chỗ: tài khoản mới; và học viên có sẵn | Đúng một bên 201; bên kia 422/409; lớp không vượt sĩ số; không tài khoản mồ côi |
+| S12 | Parser: thiếu sheet/cột lạ (`password`)/thiếu cột/không dòng; email trùng khác hoa-thường; phone/mã lớp sai; công thức; > 500 dòng | Báo lỗi rõ; không có đường nhập mật khẩu; đúng 500 dòng thì được |
+
+### 6.19 Nhật ký đăng nhập, dọn tệp mồ côi
+
+Có trong `tests/maintenance.test.js` (cả hai tầng).
+
+| # | Việc thử | Mong đợi |
+|---|---|---|
+| M1 | Admin xem nhật ký của một học viên (2 lần sai, 1 đúng) | Mới nhất trước, đủ `failureReason`, lọc `success`, phân trang; không lộ mật khẩu hay email lạ |
+| M2 | Giáo viên/Manager/học viên/ẩn danh; user lạ; query sai | 403 / 401 / 404 / 422 |
+| M3 | Dọn tệp: tệp còn mới, tệp đang gắn bài học, tệp mồ côi, tệp import | Còn mới và đang dùng không đụng; dry-run không xóa; xóa thật cả storage lẫn DB; học viên vẫn tải được tệp bài học; chạy lại an toàn |
+| M4 | Tệp đã mất nội dung trong storage; ngưỡng ngày < 1 | Vẫn đánh dấu `deleted`; ngưỡng sai bị từ chối |
+
+### 6.20 Chọn nhiều đáp án (M9d)
+
+Có trong `tests/multipleSelect.test.js` (cả hai tầng), smoke mục 15 và **Postman nhóm 18**.
+
+| # | Việc thử | Mong đợi |
+|---|---|---|
+| D1 | Tạo câu hợp lệ (N=2/3), không gửi `points` | 201; `points` = N; `points` tùy chỉnh được giữ |
+| D2 | Schema: N < 2 hoặc > 5; N ≥ số lựa chọn; < 3 lựa chọn; đáp án thừa/thiếu/trùng/ngoài danh sách; nhãn trùng; field của dạng khác (`answer`, `acceptedAnswers`, `correct`) | 422 chỉ rõ `answerKey.answers` / `content.selectCount` / `content.options` |
+| D3 | Dùng cho Writing/Speaking; học viên tạo câu | 422; 403 |
+| D4 | PATCH đổi `selectCount` mà không đổi đáp án | 422; đổi cả hai nhất quán thì 200 |
+| D5 | Autosave `["D","B"]` | 200, lưu/trả `["B","D"]` (theo thứ tự lựa chọn) |
+| D6 | Autosave chọn ít hơn N | 200 (điểm một phần) |
+| D7 | Autosave chọn quá N / trùng / giá trị lạ / chuỗi / object / mảng > 10 phần tử | 422 field `answer`; câu trả lời đã lưu không đổi |
+| D8 | Gửi mảng cho câu một đáp án và câu điền từ | 422 (không phải 500) |
+| D9 | `[]` hoặc `null` | 200, câu trả lời bị xóa (`answer: null`) |
+| D10 | Chấm: đúng cả N / đúng 1 + sai 1 / chỉ đúng 1 / toàn sai / bỏ trống / trùng giá trị / thứ tự đảo / chọn quá N (sửa tay) | trọn điểm / 1/2 điểm (không trừ) / 1/2 / 0 / 0 / 1/2 / trọn điểm / 0 |
+| D11 | `points` = 3 với N=2 chọn đúng 1; `points`=1 với N=3 | 1,5 điểm; 0,33 và 0,67 (làm tròn 2 chữ số) |
+| D12 | Đánh số: câu chọn nhiều N=2 rồi câu thường rồi câu N=3 | `1-2`, `3`, `4-6` ở cả bài làm lẫn kết quả |
+| D13 | Kết quả sau khi nộp | `score` một phần, `isCorrect:false`, `correctAnswers`, `selectedCorrectCount`; `correctCount` chỉ đếm câu trọn điểm; không có `correctAnswer` |
+| D14 | Lượt thứ hai chọn đúng hết | trọn điểm, `isCorrect:true` |
+| D15 | Không lộ đáp án: payload làm bài, kết quả chưa công bố (policy manual) | không có `answers`/`correctAnswers`/`answerKey`/giải thích; có `selectCount` |
+| D16 | Sửa câu gốc (đổi N và đáp án) sau khi publish | đề đã giao vẫn N cũ, vẫn chặn theo snapshot, chấm theo đáp án lúc publish |
+| D17 | Đề bật `shuffleOptions` | lựa chọn câu chọn nhiều không bị trộn (và tải lại không đổi) |
+| D18 | Excel: `B|D`, `b | D`, `A|C|E` với điểm `1,5`; `B` (1 nhãn), `B|Z`, `B|B`, thiếu `options` | tạo đúng; lỗi theo dòng/cột và không ghi gì; xuất ghi `B|D`; import lại không đổi |
+
 ---
 
 ## 7. Chạy bộ test tự động
@@ -1245,10 +1436,13 @@ Tất cả chạy trong thư mục `backend/`.
 
 | Lệnh | Cần MySQL? | Việc làm | Kết quả mong đợi (bản hiện tại) |
 |---|---|---|---|
-| `npm run check` | không | kiểm tra cú pháp mọi file | `Đã kiểm tra 154 file, 0 lỗi.` |
-| `npm test` | không | test API với repository giả lập | `# tests 243`, `# pass 243`, `# fail 0` |
-| `npm run test:integration` | **có** | test trên MySQL thật | `# tests 245`, `# pass 245`, `# fail 0` |
-| `npm run smoke` | có + server đang chạy | chạy luồng thật qua HTTP | `78 đạt, 0 lỗi` |
+| `npm run check` | không | kiểm tra cú pháp mọi file | `Đã kiểm tra 164 file, 0 lỗi.` |
+| `npm run lint` | không | ESLint: lỗi thật (biến không khai báo/thừa...), không áp phong cách | không in gì = sạch |
+| `npm test` | không | test API với repository giả lập | `# tests 284`, `# pass 284`, `# fail 0` |
+| `npm run test:integration` | **có** | test trên MySQL thật | `# tests 286`, `# pass 286`, `# fail 0` |
+| `npm run smoke` | có + server đang chạy | chạy luồng thật qua HTTP | `139 đạt, 0 lỗi` |
+| `npm run db:setup` | có (không cần CLI `mysql`) | dựng database từ `sql/01..03`; từ chối ghi đè DB đã có bảng | `✔ Database ... sẵn sàng (27 bảng ...)` |
+| `npm run files:cleanup` | có | liệt kê (dry-run) hoặc xóa (`-- --apply`) tệp mồ côi cũ hơn 7 ngày | `[dry-run] Tìm thấy N tệp mồ côi ...` |
 
 ### Chuẩn bị cho `npm run test:integration`
 
@@ -1345,4 +1539,4 @@ rồi chạy lại 3 file SQL và `npm run seed:admin`. Tệp đã tải lên n�
 
 ## 12. Những thứ chưa thử được ở milestone này
 
-Chọn nhiều đáp án (M9d), import học viên từ Excel, giao diện web. (Làm bài đã thử được ở Bước 12, kết quả/lịch sử ở Bước 13, dạng câu `matching`/`short_answer` ở Bước 14, `essay` và chấm tay ở Bước 15, Speaking và tệp ở Bước 16, thống kê ở Bước 17, thảo luận lớp ở Bước 18, import/export Excel ở Bước 19; Postman và smoke test **chưa** có phần làm bài, kết quả, dạng câu mới, chấm tay, thống kê, thảo luận và import/export.) Đây là các milestone tiếp theo.
+Giao diện web. (Làm bài đã thử được ở Bước 12, kết quả/lịch sử ở Bước 13, dạng câu `matching`/`short_answer` ở Bước 14, `essay` và chấm tay ở Bước 15, Speaking và tệp ở Bước 16, thống kê ở Bước 17, thảo luận lớp ở Bước 18, import/export Excel ở Bước 19; Postman (nhóm 11-17) và smoke test đã phủ mật khẩu, làm bài, kết quả, chấm Writing, thống kê, thảo luận, import/export và import học viên; Speaking và các dạng câu mới chỉ có trong test tự động.) Đây là các milestone tiếp theo.

@@ -5,7 +5,7 @@ const { validateQuestionPayload } = require('../modules/questionBank/questionSch
 const { toStaffQuestion, toStaffGroup } = require('../modules/questionBank/serializers');
 
 // Các dạng chấm tự động được (Listening/Reading). Writing/Speaking có dạng riêng (essay, file_submission) chưa hỗ trợ.
-const { allowedSkillsFor, isManualType } = require('../modules/questionBank/questionTypes');
+const { allowedSkillsFor, isManualType, isMultiSelectType } = require('../modules/questionBank/questionTypes');
 
 const toPublicTopic = (t) => ({ id: t.topicId, slug: t.slug, name: t.name, description: t.description ?? null });
 const slugify = (name) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -143,8 +143,8 @@ function createQuestionBankService({ qbRepo, fileRepo, auditRepo }) {
       const question = await qbRepo.createQuestion({
         skillId, topicId: input.topicId, groupId, groupPosition, type: input.type, difficulty: input.difficulty,
         content: payload.content, answerKey: payload.answerKey, rubric: payload.rubric, explanation: input.explanation,
-        // Điểm mặc định theo dạng: tự chấm 1 điểm/câu; essay 9 điểm (khớp thang 0-9 của rubric nên điểm câu = trung bình tiêu chí).
-        points: input.points ?? (isManualType(input.type) ? 9 : 1), status: input.status, createdBy: actor.userId,
+        // Điểm mặc định theo dạng: tự chấm 1 điểm/câu; chọn nhiều đáp án = N điểm (mỗi đáp án đúng 1 điểm, như IELTS); essay 9 điểm (khớp thang 0-9 của rubric nên điểm câu = trung bình tiêu chí).
+        points: input.points ?? (isManualType(input.type) ? 9 : isMultiSelectType(input.type) ? payload.content.selectCount : 1), status: input.status, createdBy: actor.userId,
       });
       // Audit không ghi nội dung/đáp án.
       await audit(actor, 'question.create', 'question', question.questionId, { type: input.type, skill: input.skillCode, status: input.status }, requestId);

@@ -8,7 +8,7 @@
  * Số liệu (điểm, %) ghi dạng SỐ chứ không phải chuỗi nên không cần thoát.
  */
 const { QUESTION_COLUMNS, GROUP_COLUMNS, SHEET_QUESTIONS, SHEET_GROUPS, MAX_QUESTION_ROWS, MAX_GROUP_ROWS } = require('./questionExcel');
-const { CHOICE_TYPES, TEXT_TYPES, isManualType } = require('../questionBank/questionTypes');
+const { CHOICE_TYPES, TEXT_TYPES, isMultiSelectType, isManualType } = require('../questionBank/questionTypes');
 
 // write-excel-file là ESM thuần: nạp động một lần.
 let writerModule;
@@ -35,6 +35,7 @@ const SAMPLE_QUESTIONS = [
   { externalId: 'EXAMPLE-TFNG-1', skillCode: 'reading', type: 'true_false_not_given', difficulty: 'medium', prompt: 'The writer says the museum is free on Sundays.', answer: 'NOT GIVEN' },
   { externalId: 'EXAMPLE-MATCH-1', skillCode: 'reading', type: 'matching', groupExternalId: 'EXAMPLE-G1', prompt: 'Paragraph A', options: 'i: Early life | ii: A surprising discovery | iii: Future plans', answer: 'ii' },
   { externalId: 'EXAMPLE-FB-1', skillCode: 'reading', type: 'fill_blank', groupExternalId: 'EXAMPLE-G1', prompt: 'The museum opens at ______.', answer: '9 am', acceptedAnswers: '9am; 9 a.m.', maxWords: 2 },
+  { externalId: 'EXAMPLE-MS-1', skillCode: 'reading', type: 'multiple_select', prompt: 'Which TWO facts about the museum does the writer mention?', options: 'A: It is free | B: It has a cafe | C: It opens at 9 am | D: It is closed on Mondays | E: It has a gift shop', answer: 'B|C' },
   { externalId: 'EXAMPLE-SA-1', skillCode: 'reading', type: 'short_answer', groupExternalId: 'EXAMPLE-G1', difficulty: 'hard', prompt: 'What is the main topic of the passage?', answer: 'climate change', maxWords: 3, points: 2 },
 ];
 const SAMPLE_GROUPS = [
@@ -73,13 +74,14 @@ async function buildQuestionTemplate() {
 const norm = (s) => String(s).normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 function questionRow(q) {
   const c = q.content; const a = q.answerKey;
-  const isChoice = CHOICE_TYPES.includes(q.type); const isText = TEXT_TYPES.includes(q.type);
+  const isChoice = CHOICE_TYPES.includes(q.type) || isMultiSelectType(q.type); const isText = TEXT_TYPES.includes(q.type);
   const val = {
     externalId: q.externalId, skillCode: q.skillCode, type: q.type, difficulty: q.difficulty, topic: q.topicSlug, groupExternalId: q.group?.externalId ?? null,
     prompt: c.prompt,
     // true_false_not_given dùng bộ lựa chọn mặc định (suy ra từ đáp án) nên để trống cho gọn.
     options: isChoice && q.type !== 'true_false_not_given' ? c.options.map((o) => `${o.value}: ${o.text}`).join(' | ') : null,
-    answer: a.answer,
+    // multiple_select: các nhãn đúng nối bằng | (đúng định dạng import lại được).
+    answer: isMultiSelectType(q.type) ? a.answers.join('|') : a.answer,
     acceptedAnswers: isText ? a.acceptedAnswers.filter((x) => norm(x) !== norm(a.answer)).join('; ') : null,
     maxWords: isText ? c.maxWords : null, explanation: q.explanation, points: q.points, id: q.questionId, status: q.status,
   };
@@ -124,4 +126,48 @@ async function buildClassResults({ students, assessments, cells }) {
   ]);
 }
 
-module.exports = { escapeCell, buildQuestionTemplate, buildQuestionExport, buildClassResults, SAMPLE_QUESTIONS, SAMPLE_GROUPS };
+// ----------------------------------------------------------------------------------------------
+// IMPORT HỌC VIÊN: tệp mẫu và tệp KẾT QUẢ (chứa mật khẩu tạm, chỉ sinh một lần ở response, không lưu ở đâu).
+// ----------------------------------------------------------------------------------------------
+const { STUDENT_COLUMNS, SHEET_STUDENTS, MAX_STUDENT_ROWS } = require('./studentExcel');
+
+// Dùng đuôi `.invalid` (RFC 2606: không bao giờ là tên miền thật) để dòng ví dụ không thể trùng email của người thật.
+const SAMPLE_STUDENTS = [
+  { email: 'hoc.vien.1@example.invalid', fullName: 'Nguyễn Văn A', phone: '0901234567', classCode: 'IELTS-01' },
+  { email: 'hoc.vien.2@example.invalid', fullName: 'Trần Thị B', phone: '', classCode: '' },
+];
+
+async function buildStudentTemplate() {
+  const header = STUDENT_COLUMNS.map((c) => H(c.key));
+  const rows = SAMPLE_STUDENTS.map((r) => STUDENT_COLUMNS.map((c) => T(r[c.key])));
+  const guide = [
+    [H('Hướng dẫn import học viên')],
+    [T('1. Xóa các dòng ví dụ (đuôi @example.invalid) trước khi import; nếu không các tài khoản ví dụ sẽ được tạo thật.')],
+    [T(`2. Sheet "${SHEET_STUDENTS}" là bắt buộc, tối đa ${MAX_STUDENT_ROWS} dòng. Dòng 1 là tiêu đề cột, giữ nguyên tên cột.`)],
+    [T('3. Mật khẩu KHÔNG nhập trong tệp: hệ thống tự sinh mật khẩu tạm cho từng tài khoản MỚI và trả về MỘT lần duy nhất sau khi import (tệp kết quả). Hãy lưu lại và gửi cho học viên, yêu cầu đổi mật khẩu ngay lần đăng nhập đầu.')],
+    [T('4. Cả tệp được kiểm tra trước khi ghi: một dòng sai thì KHÔNG có tài khoản hay ghi danh nào được tạo; lỗi báo theo từng dòng/cột. Có thể chạy thử (dryRun) trước.')],
+    [T('5. Email đã có tài khoản học viên đang hoạt động: không tạo lại, không đổi mật khẩu/hồ sơ, chỉ ghi danh thêm vào lớp (nếu có classCode). Email của tài khoản không phải học viên hoặc đang bị khóa: báo lỗi.')],
+    [T('6. Lớp phải tồn tại, chưa hoàn thành/lưu trữ và còn chỗ (sĩ số). Công thức Excel không được tính.')],
+    [null],
+    [H('Cột'), H('Bắt buộc'), H('Ý nghĩa')],
+    ...STUDENT_COLUMNS.map((c) => [T(c.key), T(c.required ? 'Có' : ''), T(c.desc)]),
+  ];
+  return toBuffer([
+    { sheet: SHEET_STUDENTS, data: [header, ...rows], columns: widths([30, 28, 16, 14]) },
+    { sheet: 'Hướng dẫn', data: guide, columns: widths([110, 10, 110]) },
+  ]);
+}
+
+const ACCOUNT_LABEL = { true: 'Đã tạo mới', false: 'Đã có sẵn' };
+const ENROLL_LABEL = { created: 'Đã ghi danh', reactivated: 'Ghi danh lại', already_enrolled: 'Đã ghi danh trước đó' };
+async function buildStudentResults(accounts) {
+  const header = ['Dòng', 'Email', 'Họ tên', 'Mã lớp', 'Tài khoản', 'Ghi danh', 'Mật khẩu tạm'].map(H);
+  const rows = accounts.map((a) => [N(a.row), T(a.email), T(a.fullName), T(a.classCode), T(ACCOUNT_LABEL[a.created]), T(ENROLL_LABEL[a.enrollment] ?? ''), T(a.temporaryPassword)]);
+  const note = [[H('Lưu ý')], [T('Mật khẩu tạm chỉ hiển thị trong tệp này và KHÔNG thể xem lại. Gửi cho từng học viên qua kênh riêng và yêu cầu đổi mật khẩu ngay.')]];
+  return toBuffer([
+    { sheet: 'Kết quả', data: [header, ...rows], columns: widths([8, 32, 28, 14, 14, 22, 18]) },
+    { sheet: 'Lưu ý', data: note, columns: widths([110]) },
+  ]);
+}
+
+module.exports = { escapeCell, buildQuestionTemplate, buildQuestionExport, buildClassResults, buildStudentTemplate, buildStudentResults, SAMPLE_QUESTIONS, SAMPLE_GROUPS, SAMPLE_STUDENTS };

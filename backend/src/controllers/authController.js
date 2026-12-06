@@ -50,6 +50,13 @@ function createAuthController({ authService, config }) {
       res.status(204).end();
     }),
 
+    changePassword: asyncHandler(async (req, res) => {
+      const result = await authService.changePassword(req.auth.userId, req.body, clientMeta(req), req.id);
+      // Phiên mới thay cho phiên cũ (đã bị thu hồi): đặt lại cookie refresh và trả access token mới như khi đăng nhập.
+      setRefreshCookie(res, result.session.refreshToken, result.session.refreshExpiresAt);
+      res.json(sessionBody(result));
+    }),
+
     me: asyncHandler(async (req, res) => {
       res.json({ data: await authService.me(req.auth.userId) });
     }),

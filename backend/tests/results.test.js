@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { closeAllPools, request } = require('./helpers/testApp');
 const { createAttemptService } = require('../src/services/attemptService');
-const { T0, MIN, SEC, at, iso, SECRET_EXPLANATION, SECRET_FILL, opts, mc, tf, fb, mkPublished, world, questionsOf } = require('./helpers/attemptKit');
+const { T0, MIN, SEC, at, iso, SECRET_EXPLANATION, SECRET_FILL, mc, tf, fb, mkPublished, world, questionsOf } = require('./helpers/attemptKit');
 
 test.after(closeAllPools);
 

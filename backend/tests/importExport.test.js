@@ -9,7 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { closeAllPools, request, bearer } = require('./helpers/testApp');
-const { T0, MIN, at, mc: mcQ, tf, fb, mkPublished, world, SECRET_FILL } = require('./helpers/attemptKit');
+const { mc: mcQ, tf, fb, mkPublished, world, SECRET_FILL } = require('./helpers/attemptKit');
 const { readWorkbook } = require('../src/modules/importExport/safeXlsx');
 const { q, g, makeXlsx, questionsOnly, repack, bomb, padded, parts, QH, GH } = require('./helpers/xlsxKit');
 
@@ -299,7 +299,7 @@ test('Tệp mẫu: tải được, đúng loại tệp, và import NGUYÊN TRẠ
   assert.deepEqual(sheets.map((s) => s.sheet), ['Questions', 'Groups', 'Hướng dẫn']);
   const done = await imp(w, 'teacherA', res.body);
   assert.equal(done.status, 201, JSON.stringify(done.body));
-  assert.deepEqual(done.body.data.summary, { groupsCreated: 1, groupsUpdated: 0, questionsCreated: 5, questionsUpdated: 0 });
+  assert.deepEqual(done.body.data.summary, { groupsCreated: 1, groupsUpdated: 0, questionsCreated: 6, questionsUpdated: 0 });
 });
 
 // ============================================================================================

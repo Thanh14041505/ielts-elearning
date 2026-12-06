@@ -8,7 +8,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { buildWorld } = require('./helpers/world');
 const { closeAllPools, request, bearer } = require('./helpers/testApp');
 const { createAttemptService } = require('../src/services/attemptService');
 

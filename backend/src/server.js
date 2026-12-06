@@ -23,6 +23,7 @@ const { createGradingRepository } = require('./repositories/gradingRepository');
 const { createAnalyticsRepository } = require('./repositories/analyticsRepository');
 const { createDiscussionRepository } = require('./repositories/discussionRepository');
 const { createImportJobRepository } = require('./repositories/importJobRepository');
+const { createStudentImportRepository } = require('./repositories/studentImportRepository');
 const { createLocalStorage } = require('./modules/files/localStorage');
 const pkg = require('../package.json');
 
@@ -50,6 +51,7 @@ async function main() {
     analyticsRepo: createAnalyticsRepository(pool),
     discussionRepo: createDiscussionRepository(pool),
     importJobRepo: createImportJobRepository(pool),
+    studentImportRepo: createStudentImportRepository(pool),
   };
   // Lưu tệp cục bộ (adapter có thể thay bằng object storage sau này). Tạo thư mục tạm và dọn tệp tải dở từ lần chạy trước.
   const storage = createLocalStorage({ rootDir: config.upload.dir });

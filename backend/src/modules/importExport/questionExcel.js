@@ -11,7 +11,7 @@
  * essay/file_submission nhập tay. Công thức Excel KHÔNG được thực thi. Toàn bộ tệp được kiểm tra trước khi ghi bất cứ thứ gì.
  */
 const { validateQuestionPayload } = require('../questionBank/questionSchemas');
-const { AUTO_GRADED_TYPES, CHOICE_TYPES, TEXT_TYPES, isManualType, allowedSkillsFor } = require('../questionBank/questionTypes');
+const { AUTO_GRADED_TYPES, CHOICE_TYPES, TEXT_TYPES, isMultiSelectType, isManualType, allowedSkillsFor } = require('../questionBank/questionTypes');
 
 const MAX_QUESTION_ROWS = 2000;
 const MAX_GROUP_ROWS = 500;
@@ -25,17 +25,17 @@ const EXTERNAL_ID = /^[A-Za-z0-9._:/-]{1,120}$/;
 const QUESTION_COLUMNS = Object.freeze([
   { key: 'externalId', required: true, desc: 'Mã ổn định của câu (duy nhất, tối đa 120 ký tự: chữ, số, . _ : / -). Import lại cùng mã sẽ CẬP NHẬT câu, không tạo trùng.' },
   { key: 'skillCode', required: true, desc: 'listening hoặc reading (5 dạng tự chấm chỉ dùng cho hai kỹ năng này).' },
-  { key: 'type', required: true, desc: 'multiple_choice | true_false_not_given | matching | fill_blank | short_answer. (essay và file_submission: nhập tay trong hệ thống.)' },
+  { key: 'type', required: true, desc: 'multiple_choice | true_false_not_given | matching | fill_blank | short_answer | multiple_select (chọn nhiều đáp án). (essay và file_submission: nhập tay trong hệ thống.)' },
   { key: 'difficulty', desc: 'easy | medium | hard. Bỏ trống = medium.' },
   { key: 'topic', desc: 'Chủ đề: slug hoặc tên đúng như trong danh sách chủ đề của hệ thống (GET /topics). Bỏ trống = không gắn chủ đề.' },
   { key: 'groupExternalId', desc: 'Mã nhóm (đoạn đọc/audio) chứa câu này: một nhóm trong sheet Groups của tệp này, hoặc nhóm đã có trong hệ thống (do bạn sở hữu). Bỏ trống = câu đứng riêng.' },
   { key: 'prompt', required: true, desc: 'Nội dung câu hỏi. fill_blank: dùng ______ cho ô trống.' },
   { key: 'options', desc: 'Các lựa chọn, ngăn cách bằng | . Ghi nhãn kiểu "A: nội dung | B: nội dung" (hoặc không ghi nhãn: tự gán A, B, C...). multiple_choice 2-8 lựa chọn; matching 2-20; true_false_not_given để trống (TRUE/FALSE/NOT GIVEN; nếu đáp án là YES/NO thì YES/NO/NOT GIVEN). KHÔNG dùng cho fill_blank/short_answer.' },
-  { key: 'answer', required: true, desc: 'Đáp án đúng. Dạng chọn đáp án: nhãn của lựa chọn (vd B). Dạng gõ chữ: đáp án chuẩn.' },
+  { key: 'answer', required: true, desc: 'Đáp án đúng. Dạng chọn đáp án: nhãn của lựa chọn (vd B). Dạng gõ chữ: đáp án chuẩn. multiple_select: các nhãn đúng ngăn cách bằng | (vd B|D); số nhãn = số đáp án phải chọn (2-5), cần 3-10 lựa chọn.' },
   { key: 'acceptedAnswers', desc: 'CHỈ cho fill_blank/short_answer: các đáp án chấp nhận thêm, ngăn cách bằng ; (đáp án chính được tự thêm vào).' },
   { key: 'maxWords', desc: 'BẮT BUỘC với fill_blank/short_answer: số từ tối đa của đáp án (1-10). Không dùng cho dạng chọn đáp án.' },
   { key: 'explanation', desc: 'Giải thích (chỉ học viên thấy sau khi kết quả được công bố). Tối đa 5000 ký tự.' },
-  { key: 'points', desc: 'Điểm của câu (> 0, tối đa 100, tối đa 2 chữ số thập phân). Bỏ trống = 1.' },
+  { key: 'points', desc: 'Điểm của câu (> 0, tối đa 100, tối đa 2 chữ số thập phân). Bỏ trống = 1 (multiple_select: bỏ trống = số đáp án đúng, mỗi đáp án đúng được points/N).' },
 ]);
 const GROUP_COLUMNS = Object.freeze([
   { key: 'externalId', required: true, desc: 'Mã ổn định của nhóm (duy nhất).' },
@@ -126,6 +126,7 @@ function fieldOfPath(path) {
   if (path.startsWith('content.options')) return 'options';
   if (path.startsWith('content.maxWords') || path.startsWith('answerKey.maxWords')) return 'maxWords';
   if (path.startsWith('answerKey.acceptedAnswers')) return 'acceptedAnswers';
+  if (path.startsWith('content.selectCount')) return 'answer';
   if (path.startsWith('answerKey')) return 'answer';
   if (path.startsWith('content')) return 'prompt';
   return path;
@@ -168,8 +169,8 @@ function buildQuestion(raw, row, ctx, errors) {
   if (pts.error) E('points', pts.error);
 
   // Phần phụ thuộc dạng câu: chỉ xét khi dạng hợp lệ, để một lỗi gốc không đẻ ra hàng loạt lỗi phụ.
-  let content; let answerKey;
-  const isChoice = CHOICE_TYPES.includes(type); const isText = TEXT_TYPES.includes(type);
+  let content; let answerKey; let points = pts.value;
+  const isChoice = CHOICE_TYPES.includes(type); const isText = TEXT_TYPES.includes(type); const isMulti = isMultiSelectType(type);
   if (isChoice) {
     if (raw.maxWords) E('maxWords', `maxWords is not used by type "${type}".`);
     if (raw.acceptedAnswers) E('acceptedAnswers', `acceptedAnswers is only used by fill_blank and short_answer, not "${type}".`);
@@ -185,6 +186,21 @@ function buildQuestion(raw, row, ctx, errors) {
     }
     content = { prompt: raw.prompt, responseType: 'single_choice', options };
     answerKey = { answer, acceptedAnswers: [answer], gradingMethod: 'normalized_exact' };
+  } else if (isMulti) {
+    // multiple_select (M9d): `answer` là TẬP nhãn ngăn cách bằng | (vd "B|D"); selectCount = số nhãn (không có cột riêng để khỏi lệch với đáp án).
+    if (raw.maxWords) E('maxWords', `maxWords is not used by type "${type}".`);
+    if (raw.acceptedAnswers) E('acceptedAnswers', `acceptedAnswers is only used by fill_blank and short_answer, not "${type}".`);
+    let options = [];
+    if (raw.options) { const p = parseOptions(raw.options); if (p.error) E('options', p.error); else options = p.options; }
+    else E('options', `options are required for type "${type}".`);
+    const answers = raw.answer.split('|').map((s) => s.trim()).filter(Boolean).map((a) => {
+      if (options.some((o) => o.value === a)) return a;
+      const hit = options.filter((o) => norm(o.value) === norm(a)); // "b" -> "B" khi duy nhất
+      return hit.length === 1 ? hit[0].value : a;
+    });
+    content = { prompt: raw.prompt, responseType: 'multi_choice', options, selectCount: answers.length };
+    answerKey = { answers, gradingMethod: 'normalized_exact' };
+    if (raw.points === '') points = answers.length; // mỗi đáp án đúng 1 điểm
   } else if (isText) {
     if (raw.options) E('options', `options are not used by type "${type}".`);
     let maxWords;
@@ -208,7 +224,7 @@ function buildQuestion(raw, row, ctx, errors) {
   }
   return {
     ref: { sheet: SHEET_QUESTIONS, row }, externalId, skillCode, type, difficulty, topicId, groupExternalId: raw.groupExternalId || null,
-    content: result.content, answerKey: result.answerKey, explanation, points: pts.value,
+    content: result.content, answerKey: result.answerKey, explanation, points,
   };
 }
 
@@ -260,5 +276,5 @@ function parseQuestionWorkbook(sheets, { resolveTopic }) {
 
 module.exports = {
   MAX_QUESTION_ROWS, MAX_GROUP_ROWS, MAX_ERRORS, QUESTION_COLUMNS, GROUP_COLUMNS, INFO_COLUMNS, SHEET_QUESTIONS, SHEET_GROUPS,
-  cellText, parseOptions, parseQuestionWorkbook,
+  cellText, parseOptions, parseQuestionWorkbook, readTable, isBlankRow,
 };

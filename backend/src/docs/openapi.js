@@ -314,20 +314,20 @@ Object.assign(spec.components.schemas, {
     type: 'object', description: 'Phần HỌC VIÊN được thấy. Cấu trúc theo dạng câu hỏi; field lạ bị từ chối. Xem docs/QUESTION_BANK_DESIGN.md.',
     properties: {
       prompt: T, responseType: { type: 'string', enum: ['single_choice', 'text'] },
-      options: { type: 'array', description: 'multiple_choice (2-8 lựa chọn) và true_false_not_given (đúng 3: TRUE/FALSE/NOT GIVEN hoặc YES/NO/NOT GIVEN)', items: { type: 'object', properties: { value: T, text: T } } },
+      options: { type: 'array', description: 'multiple_choice (2-8 lựa chọn), true_false_not_given (đúng 3: TRUE/FALSE/NOT GIVEN hoặc YES/NO/NOT GIVEN), multiple_select (3-10 lựa chọn, không bị trộn)', items: { type: 'object', properties: { value: T, text: T } } },
       maxWords: { ...I, description: 'fill_blank/short_answer: giới hạn số từ (1-10)' }, placeholder: T,
     },
   },
   QuestionAnswerKey: {
     type: 'object', description: 'Đáp án: CHỈ staff thấy, không bao giờ gửi cho học viên.',
-    properties: { answer: T, acceptedAnswers: { type: 'array', items: T, description: 'Phải gồm `answer`, không trùng nhau; với điền từ mỗi đáp án không vượt maxWords' }, maxWords: { ...I, description: 'Chỉ fill_blank/short_answer; phải bằng content.maxWords' }, gradingMethod: { type: 'string', enum: ['normalized_exact'] } },
+    properties: { answers: { type: 'array', items: T, description: 'CHỈ multiple_select (thay cho answer/acceptedAnswers): đúng `content.selectCount` giá trị khác nhau, đều là `value` của một lựa chọn; thứ tự không quan trọng' }, answer: T, acceptedAnswers: { type: 'array', items: T, description: 'Phải gồm `answer`, không trùng nhau; với điền từ mỗi đáp án không vượt maxWords' }, maxWords: { ...I, description: 'Chỉ fill_blank/short_answer; phải bằng content.maxWords' }, gradingMethod: { type: 'string', enum: ['normalized_exact'] } },
   },
   Question: {
     type: 'object', description: 'Mặt nhìn của STAFF (có đáp án và giải thích).',
     properties: {
       id: I, externalId: { ...T, nullable: true }, skill: T, topicId: { ...I, nullable: true }, groupId: { ...I, nullable: true },
       groupPosition: { ...I, nullable: true }, position: { ...I, nullable: true, description: 'Cùng giá trị với groupPosition' },
-      type: { type: 'string', enum: ['multiple_choice', 'true_false_not_given', 'fill_blank', 'matching', 'short_answer', 'essay', 'file_submission'] }, difficulty: { type: 'string', enum: ['easy', 'medium', 'hard'] },
+      type: { type: 'string', enum: ['multiple_choice', 'true_false_not_given', 'fill_blank', 'matching', 'short_answer', 'essay', 'file_submission', 'multiple_select'] }, difficulty: { type: 'string', enum: ['easy', 'medium', 'hard'] },
       status: { type: 'string', enum: ['draft', 'published', 'archived'] }, points: { type: 'number' },
       content: ref('QuestionContent'), answerKey: ref('QuestionAnswerKey'), explanation: { ...T, nullable: true }, createdBy: { ...I, nullable: true }, createdAt: T, updatedAt: T,
     },
@@ -377,7 +377,7 @@ Object.assign(spec.paths, {
       responses: { 200: many('Question'), ...E } },
     post: { tags: QB, summary: 'Tạo câu hỏi (Admin/Teacher)', security: authed,
       description: [
-        'Hỗ trợ `multiple_choice`, `true_false_not_given`, `fill_blank`, `matching` (mỗi mục ghép là một câu, `content.options` là danh sách tiêu đề 2-20, không bị trộn) và `short_answer` (như fill_blank nhưng không có ô trống) cho kỹ năng **listening/reading**, và `essay` (Writing, chấm tay) cho kỹ năng **writing**: `content = { prompt, responseType: "long_text", minWords, maxWords? }`, **không có `answerKey`**, `points` mặc định 9, rubric 4 tiêu chí IELTS do server gắn (`rubric` trong response của staff). `file_submission` (Speaking, giáo viên chấm) cho kỹ năng **speaking**: `content = { prompt, responseType: "file", maxFiles (1-3, mặc định 1), allowedExtensions (mặc định mp3/wav/mp4/webm), maxDurationSeconds? (chỉ hiển thị) }`, **không có `answerKey`**, `points` mặc định 9, rubric 4 tiêu chí IELTS Speaking do server gắn.',
+        'Hỗ trợ `multiple_choice`, `true_false_not_given`, `fill_blank`, `matching` (mỗi mục ghép là một câu, `content.options` là danh sách tiêu đề 2-20, không bị trộn) và `short_answer` (như fill_blank nhưng không có ô trống) và `multiple_select` (**chọn nhiều đáp án**, M9d: `content = { prompt, responseType: "multi_choice", options (3-10, không bị trộn), selectCount (N, 2-5, nhỏ hơn số lựa chọn) }`, `answerKey = { answers: [đúng N giá trị khác nhau], gradingMethod }`, `points` mặc định = N, mỗi đáp án đúng được points/N, không trừ điểm đáp án sai) cho kỹ năng **listening/reading**, và `essay` (Writing, chấm tay) cho kỹ năng **writing**: `content = { prompt, responseType: "long_text", minWords, maxWords? }`, **không có `answerKey`**, `points` mặc định 9, rubric 4 tiêu chí IELTS do server gắn (`rubric` trong response của staff). `file_submission` (Speaking, giáo viên chấm) cho kỹ năng **speaking**: `content = { prompt, responseType: "file", maxFiles (1-3, mặc định 1), allowedExtensions (mặc định mp3/wav/mp4/webm), maxDurationSeconds? (chỉ hiển thị) }`, **không có `answerKey`**, `points` mặc định 9, rubric 4 tiêu chí IELTS Speaking do server gắn.',
         '`content` và `answerKey` được kiểm tra theo dạng câu hỏi (đáp án phải thuộc lựa chọn, đáp án điền từ không vượt `maxWords`, field lạ bị từ chối).',
         'Gắn vào nhóm bằng `groupId` (cùng kỹ năng, chưa lưu trữ, bạn có quyền sửa nhóm). Không gửi `groupPosition` thì tự lấy vị trí kế tiếp; trùng vị trí => 409 `POSITION_TAKEN`. Mặc định `status` = draft.',
       ].join(' '),
@@ -527,11 +527,11 @@ Object.assign(spec.components.schemas, {
   AttemptQuestion: {
     type: 'object', description: 'Câu hỏi trong lượt làm bài (danh sách trắng field, KHÔNG có đáp án/giải thích). `id` là id câu TRONG ĐỀ, dùng cho autosave.',
     properties: {
-      id: I, number: { ...I, description: 'Số thứ tự hiển thị (1..N) theo đúng thứ tự đã trộn; FE dùng số này thay vì tự đánh số' },
-      type: { type: 'string', enum: ['multiple_choice', 'true_false_not_given', 'fill_blank', 'matching', 'short_answer', 'essay', 'file_submission'] }, points: Num, groupId: { ...I, nullable: true, description: 'Trỏ tới `sections[].groups[].id`' },
-      content: { type: 'object', properties: { prompt: T, responseType: T, options: { type: 'array', items: { type: 'object', properties: { value: T, text: T } } }, maxWords: I, minWords: { ...I, description: 'essay: gợi ý viết ít nhất N từ (không chặn nộp)' }, maxFiles: { ...I, description: 'file_submission: số tệp tối đa (mặc định 1, tối đa 3)' }, allowedExtensions: { type: 'array', items: T, description: 'file_submission: loại tệp được nộp (mp3, wav, mp4, webm)' }, maxDurationSeconds: { ...I, description: 'file_submission: thời lượng gợi ý (chỉ hiển thị, server không đo)' }, placeholder: T } },
+      id: I, number: { ...I, description: 'Số thứ tự hiển thị (1..N) theo đúng thứ tự đã trộn; FE dùng số này thay vì tự đánh số. Câu multiple_select chiếm N số liên tiếp: `number` là số đầu' }, numberEnd: { ...I, description: 'Chỉ có ở multiple_select: số hiển thị cuối (number + selectCount - 1); hiển thị "Questions 5-6". Câu kế tiếp đánh số từ numberEnd + 1' },
+      type: { type: 'string', enum: ['multiple_choice', 'true_false_not_given', 'fill_blank', 'matching', 'short_answer', 'essay', 'file_submission', 'multiple_select'] }, points: Num, groupId: { ...I, nullable: true, description: 'Trỏ tới `sections[].groups[].id`' },
+      content: { type: 'object', properties: { selectCount: { ...I, description: 'multiple_select: số đáp án phải chọn (N, 2-5); học viên chọn TỐI ĐA N, chọn ít hơn vẫn được điểm một phần' }, prompt: T, responseType: T, options: { type: 'array', items: { type: 'object', properties: { value: T, text: T } } }, maxWords: I, minWords: { ...I, description: 'essay: gợi ý viết ít nhất N từ (không chặn nộp)' }, maxFiles: { ...I, description: 'file_submission: số tệp tối đa (mặc định 1, tối đa 3)' }, allowedExtensions: { type: 'array', items: T, description: 'file_submission: loại tệp được nộp (mp3, wav, mp4, webm)' }, maxDurationSeconds: { ...I, description: 'file_submission: thời lượng gợi ý (chỉ hiển thị, server không đo)' }, placeholder: T } },
       files: { type: 'array', description: 'Chỉ câu file_submission: các tệp học viên đã nộp ([] nếu chưa có). `answer` luôn null với dạng này.', items: ref('AttachedFile') },
-      answer: { ...T, nullable: true, description: 'Câu trả lời đã lưu của chính học viên; null nếu chưa trả lời' }, savedAt: { ...T, nullable: true },
+      answer: { oneOf: [T, { type: 'array', items: T }], nullable: true, description: 'Câu trả lời đã lưu của chính học viên; null nếu chưa trả lời. multiple_select: MẢNG giá trị theo thứ tự lựa chọn của câu' }, savedAt: { ...T, nullable: true },
     },
   },
   AttachedFile: { type: 'object', description: 'Tệp đính kèm (thông tin hiển thị). Nội dung tải qua POST /files/{id}/access-url (có kiểm tra quyền).', properties: { fileId: I, name: T, extension: T, mimeType: T, sizeBytes: I } },
@@ -571,7 +571,7 @@ Object.assign(spec.paths, {
       description: '`answer`: giá trị lựa chọn (multiple_choice, true_false_not_given, matching: phải đúng một `value` của câu, phân biệt hoa/thường) hoặc nội dung gõ (fill_blank, short_answer, tối đa 300 ký tự, cắt khoảng trắng hai đầu); `null` để bỏ chọn/xóa. ' +
         'Nhận được tới `deadlineAt` + ân hạn (mặc định 5 giây, `ATTEMPT_AUTOSAVE_GRACE_SECONDS`). Quá mức đó, hoặc lượt đã nộp: **409 `ATTEMPT_CLOSED`** (lượt quá hạn được chốt ngay). ' +
         '**FE nên gửi tuần tự theo từng câu** (đợi response của lần trước), vì hai request song song cho cùng một câu có thể đến không đúng thứ tự.',
-      requestBody: body({ answer: { ...T, nullable: true } }, ['answer']),
+      requestBody: body({ answer: { oneOf: [T, { type: 'array', items: T, maxItems: 10 }], nullable: true, description: 'Chuỗi (câu một đáp án / điền từ / essay), hoặc MẢNG giá trị lựa chọn cho multiple_select (tối đa N phần tử, không trùng, thứ tự tùy ý: server lưu theo thứ tự lựa chọn của câu; [] hoặc null = xóa). Gửi sai kiểu hoặc chọn quá N: 422 field `answer`.' } }, ['answer']),
       responses: { 200: one('AttemptSaved'), 409: errResp('ATTEMPT_CLOSED'), ...attemptErrors } },
   },
   '/attempts/{attemptId}/submit': {
@@ -600,7 +600,7 @@ Object.assign(spec.components.schemas, {
       sections: { type: 'array', items: { type: 'object', properties: {
         id: I, skill: T, title: T, position: I, score: { type: 'object', properties: { rawScore: Num, maxScore: Num } }, groups: { type: 'array', items: ref('AttemptGroup') },
         questions: { type: 'array', items: { allOf: [ref('AttemptQuestion'), { type: 'object', properties: {
-          isCorrect: { type: 'boolean', nullable: true, description: 'null với câu chấm tay (essay)' }, score: { ...Num, nullable: true, description: 'null khi câu chấm tay đang chờ chấm' }, maxScore: Num, gradingStatus: { type: 'string', enum: ['not_required', 'pending', 'graded'], description: 'Chỉ có ở câu chấm tay' }, wordCount: { ...I, description: 'Chỉ essay' }, files: { type: 'array', items: ref('AttachedFile'), description: 'Chỉ file_submission: tệp học viên đã nộp' }, feedbackFiles: { type: 'array', items: ref('AttachedFile'), description: 'Tệp nhận xét của giáo viên (chỉ có khi kết quả đã công bố)' }, rubricScores: { type: 'array', description: 'Điểm từng tiêu chí (chỉ khi đã chấm)', items: { type: 'object', properties: { key: T, label: T, score: Num, maxScore: Num } } }, feedback: { ...T, nullable: true, description: 'Nhận xét của giáo viên (chỉ khi đã chấm và kết quả đã công bố)' }, gradedAt: { ...T, nullable: true }, correctAnswer: { ...T, nullable: true, description: 'Không có ở câu chấm tay' }, acceptedAnswers: { type: 'array', items: T, description: 'Chỉ có ở dạng gõ chữ (fill_blank, short_answer)' }, explanation: { ...T, nullable: true } } }] } },
+          isCorrect: { type: 'boolean', nullable: true, description: 'null với câu chấm tay (essay). multiple_select: true chỉ khi đạt TRỌN điểm; điểm một phần có score > 0 nhưng isCorrect = false' }, correctAnswers: { type: 'array', items: T, description: 'Chỉ multiple_select (thay cho correctAnswer): các giá trị đúng' }, selectedCorrectCount: { ...I, description: 'Chỉ multiple_select: số đáp án đúng học viên đã chọn' }, score: { ...Num, nullable: true, description: 'null khi câu chấm tay đang chờ chấm' }, maxScore: Num, gradingStatus: { type: 'string', enum: ['not_required', 'pending', 'graded'], description: 'Chỉ có ở câu chấm tay' }, wordCount: { ...I, description: 'Chỉ essay' }, files: { type: 'array', items: ref('AttachedFile'), description: 'Chỉ file_submission: tệp học viên đã nộp' }, feedbackFiles: { type: 'array', items: ref('AttachedFile'), description: 'Tệp nhận xét của giáo viên (chỉ có khi kết quả đã công bố)' }, rubricScores: { type: 'array', description: 'Điểm từng tiêu chí (chỉ khi đã chấm)', items: { type: 'object', properties: { key: T, label: T, score: Num, maxScore: Num } } }, feedback: { ...T, nullable: true, description: 'Nhận xét của giáo viên (chỉ khi đã chấm và kết quả đã công bố)' }, gradedAt: { ...T, nullable: true }, correctAnswer: { ...T, nullable: true, description: 'Không có ở câu chấm tay' }, acceptedAnswers: { type: 'array', items: T, description: 'Chỉ có ở dạng gõ chữ (fill_blank, short_answer)' }, explanation: { ...T, nullable: true } } }] } },
       } } },
     },
   },
@@ -826,7 +826,7 @@ const jobId = idPath('jobId');
 Object.assign(spec.paths, {
   '/questions/import': {
     post: { tags: IO, summary: 'Import câu hỏi từ Excel (Admin, giáo viên)', security: authed,
-      description: 'Bước 1: tải tệp `.xlsx` lên bằng `POST /files` (purpose = `import`). Bước 2: gọi API này với `fileId`. Sheet `Questions` bắt buộc (tối đa 2000 dòng), sheet `Groups` tùy chọn (tối đa 500). 5 dạng tự chấm; essay/file_submission nhập tay. '
+      description: 'Bước 1: tải tệp `.xlsx` lên bằng `POST /files` (purpose = `import`). Bước 2: gọi API này với `fileId`. Sheet `Questions` bắt buộc (tối đa 2000 dòng), sheet `Groups` tùy chọn (tối đa 500). 6 dạng tự chấm (gồm `multiple_select`: cột `answer` ghi các nhãn đúng ngăn cách bằng `|`, vd `B|D`; `points` bỏ trống = số đáp án đúng); essay/file_submission nhập tay. '
         + 'Cả tệp được kiểm tra TRƯỚC khi ghi và ghi trong MỘT transaction: có một lỗi thì không lưu gì (422 `IMPORT_FAILED`, `details[]` = `{sheet,row,field,message}`, tối đa 200 lỗi, đã ghi job `failed`). '
         + 'Import lại cùng `externalId` thì CẬP NHẬT (không tạo trùng; chỉ chủ sở hữu/Admin; kỹ năng và dạng không đổi). Cập nhật không đổi `status`. Công thức Excel không được thực thi. `dryRun: true`: kiểm tra đầy đủ, không ghi, không tạo job, trả 200 `ImportDryRun`. Tệp tối đa 5 MB; tệp có nội dung giải nén quá lớn ("zip bomb") bị từ chối (422).',
       requestBody: { required: true, content: json({ type: 'object', required: ['fileId'], properties: { fileId: I, status: { type: 'string', enum: ['draft', 'published'], default: 'published', description: 'Trạng thái của câu/nhóm MỚI tạo.' }, dryRun: { type: 'boolean', default: false } } }) },
@@ -863,6 +863,40 @@ Object.assign(spec.paths, {
     get: { tags: IO, summary: 'Xuất kết quả lớp ra Excel (Admin, Manager, giáo viên của lớp)', security: authed,
       description: 'Sheet `Tổng hợp` (mỗi học viên) và `Chi tiết` (mỗi học viên × đề đang published: lượt TỐT NHẤT, điểm thô, tối đa, %, số lượt, trạng thái). Điểm thô và %, KHÔNG band; lượt chờ chấm không có điểm. Cùng quyền và quy tắc tính với thống kê lớp.',
       responses: { 200: xlsxResp('Tệp .xlsx'), ...E } },
+  },
+});
+
+// ============================== AUTH-06: đổi / đặt lại mật khẩu ==============================
+Object.assign(spec.paths, {
+  '/auth/change-password': {
+    post: {
+      tags: ['Auth'], summary: 'Đổi mật khẩu của chính mình', security: authed,
+      description: 'Cần mật khẩu hiện tại. Thành công: thu hồi MỌI refresh token cũ rồi cấp phiên mới cho thiết bị đang đổi ' +
+        '(cookie `refresh_token` được đặt lại, body giống đăng nhập). Thiết bị khác không gia hạn được phiên; access token cũ của chúng ' +
+        'vẫn dùng được tối đa 15 phút (token stateless). Sai mật khẩu hiện tại trả **422** (field `currentPassword`), KHÔNG phải 401, ' +
+        'để FE không nhầm với phiên hết hạn. **[FE]** sau khi gọi, thay access token đang giữ bằng token trong response.',
+      requestBody: { required: true, content: json({ type: 'object', required: ['currentPassword', 'newPassword'], properties: { currentPassword: { type: 'string' }, newPassword: { type: 'string', minLength: 8, description: '>= 8 ký tự, tối đa 72 byte, phải khác mật khẩu hiện tại' } } }) },
+      responses: { 200: { description: 'OK', content: json({ type: 'object', properties: { data: ref('Session') } }) }, 401: errResp('Chưa đăng nhập'), 422: errResp('Sai mật khẩu hiện tại / mật khẩu mới yếu hoặc trùng mật khẩu cũ'), 429: errResp('Quá nhiều lần thử') },
+    },
+  },
+  '/users/{id}/login-events': {
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+    get: {
+      tags: ['Users'], summary: 'Nhật ký đăng nhập của một tài khoản (Admin) — AUTH-05', security: authed,
+      description: 'Mới nhất trước. Gồm cả lần đăng nhập thất bại gắn với tài khoản (sai mật khẩu, tài khoản bị khóa). Lần dùng email KHÔNG tồn tại không gắn với tài khoản nào nên không xuất hiện ở đây. Không bao giờ có mật khẩu/token.',
+      parameters: [{ name: 'page', in: 'query', schema: { type: 'integer', default: 1 } }, { name: 'pageSize', in: 'query', schema: { type: 'integer', default: 20, maximum: 100 } }, { name: 'success', in: 'query', schema: { type: 'boolean' } }],
+      responses: { 200: { description: 'OK', content: json({ type: 'object', properties: { data: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' }, success: { type: 'boolean' }, failureReason: { type: 'string', nullable: true, enum: ['bad_password', 'account_not_active', null] }, ipAddress: { type: 'string', nullable: true }, userAgent: { type: 'string', nullable: true }, createdAt: { type: 'string', format: 'date-time' } } } }, pagination: ref('Pagination') } }) }, 401: errResp('Chưa đăng nhập'), 403: errResp('Không phải Admin'), 404: errResp('Không tìm thấy user'), 422: errResp('Tham số sai') },
+    },
+  },
+  '/users/{id}/reset-password': {
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+    post: {
+      tags: ['Users'], summary: 'Admin đặt lại mật khẩu cho người dùng khác', security: authed,
+      description: 'Không có body. Server sinh mật khẩu tạm (14 ký tự) và trả về **MỘT lần duy nhất** trong `data.temporaryPassword` ' +
+        '(DB chỉ giữ hash). Thu hồi mọi phiên của người đó. Response có `Cache-Control: no-store`. Admin không dùng được cho chính mình (403, dùng change-password). ' +
+        '**[FE]** hiển thị mật khẩu tạm đúng một lần kèm nút sao chép, và nhắc người dùng đổi ngay sau khi đăng nhập.',
+      responses: { 200: { description: 'OK', content: json({ type: 'object', properties: { data: { type: 'object', properties: { user: ref('User'), temporaryPassword: { type: 'string' } } } } }) }, 401: errResp('Chưa đăng nhập'), 403: errResp('Không phải Admin / đặt cho chính mình'), 404: errResp('Không tìm thấy user'), 422: errResp('Body không rỗng') },
+    },
   },
 });
 

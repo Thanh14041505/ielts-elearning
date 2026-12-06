@@ -4,7 +4,10 @@ const { buildPagination } = require('../utils/pagination');
 const { floorToSecond } = require('../modules/attempt/ordering');
 const { readWorkbook, UnsafeXlsxError } = require('../modules/importExport/safeXlsx');
 const { parseQuestionWorkbook, MAX_ERRORS } = require('../modules/importExport/questionExcel');
-const { buildQuestionTemplate, buildQuestionExport, buildClassResults } = require('../modules/importExport/excelBuilders');
+const { buildQuestionTemplate, buildQuestionExport, buildClassResults, buildStudentTemplate, buildStudentResults } = require('../modules/importExport/excelBuilders');
+const { parseStudentWorkbook } = require('../modules/importExport/studentExcel');
+const { generateTemporaryPassword } = require('../utils/passwords');
+const bcrypt = require('bcryptjs');
 
 const MAX_IMPORT_BYTES = 5 * 1024 * 1024;   // PRD 13.3: tệp import tối đa 5 MB (kích thước SAU NÉN; phần giải nén có trần riêng ở safeXlsx)
 const MAX_EXPORT_ROWS = 5000;               // xuất quá nhiều thì yêu cầu lọc bớt, tránh dựng tệp khổng lồ trong RAM
@@ -27,7 +30,11 @@ const toPublicJob = (j, { withErrors = true } = {}) => {
  * Quy tắc cốt lõi (PRD mục 12 R4): kiểm tra TOÀN BỘ tệp trước khi ghi; báo lỗi theo dòng/cột; một transaction ("tất cả hoặc không gì cả");
  * ghi `import_jobs`; công thức Excel không được thực thi; giới hạn 5 MB / 2000 dòng; xuất có chống chèn công thức.
  */
-function createImportExportService({ importJobRepo, qbRepo, fileRepo, storage, auditRepo, analyticsService, now = () => new Date() }) {
+// Mật khẩu tạm là chuỗi ngẫu nhiên ~80 bit entropy nên không cần bcrypt cost cao như mật khẩu người dùng tự đặt (không brute-force được).
+// Dùng cost thấp (tối đa 8, ~30 ms/mật khẩu) để import hàng trăm học viên không giữ máy chủ hàng chục giây; người dùng đổi mật khẩu thì hash mới theo cost cấu hình.
+const TEMP_PASSWORD_MAX_ROUNDS = 8;
+
+function createImportExportService({ importJobRepo, studentImportRepo, qbRepo, fileRepo, storage, auditRepo, analyticsService, bcryptRounds = 12, now = () => new Date() }) {
   const stamp = () => floorToSecond(now());
   const fileError = (message) => errors.validation([{ in: 'body', field: 'fileId', message }]);
 
@@ -94,6 +101,70 @@ function createImportExportService({ importJobRepo, qbRepo, fileRepo, storage, a
       await auditRepo.record({ actorId: actor.userId, action: 'import.questions', entityType: 'import_job', entityId: job.jobId, details: { status: 'completed', ...counts, newItemsStatus: status }, requestId });
       return toPublicJob(job);
     },
+
+    /**
+     * Import học viên từ Excel (chỉ Admin; route đã chặn người khác). Hai lượt gọi repository:
+     *  1) CHẠY THỬ (dryRun) để có kế hoạch + lỗi theo dòng mà CHƯA tốn thời gian băm mật khẩu;
+     *  2) nếu sạch và không phải dryRun: sinh mật khẩu tạm cho các tài khoản MỚI, băm, rồi ghi thật (transaction, đọc lại hiện trạng dưới khóa).
+     * Mật khẩu tạm chỉ đi vào response này; không vào DB (chỉ hash), job, audit hay log.
+     */
+    async importStudents(actor, { fileId, dryRun }, requestId) {
+      const file = await loadImportFile(actor, fileId);
+      const buf = await storage.read(file.storageKey, { maxBytes: MAX_IMPORT_BYTES });
+      if (!buf) throw errors.notFound('The file content is no longer available.');
+      let sheets;
+      try { sheets = await readWorkbook(buf); } catch (err) {
+        if (err instanceof UnsafeXlsxError) throw fileError(err.message);
+        throw err;
+      }
+      const parsed = parseStudentWorkbook(sheets);
+      let allErrors = parsed.errors; let counts = null; let plan = null;
+      if (!allErrors.length) {
+        const trial = await studentImportRepo.importStudentBatch({ actorId: actor.userId, rows: parsed.rows, hashes: new Map(), enrolledAt: stamp(), dryRun: true });
+        allErrors = trial.errors; counts = trial.counts; plan = trial;
+      }
+      const totalErrors = allErrors.length;
+      const shown = allErrors.slice(0, MAX_ERRORS);
+
+      if (dryRun) return { dryRun: true, valid: totalErrors === 0, totalRows: parsed.totalRows, errorCount: totalErrors, errors: shown, summary: totalErrors ? null : counts };
+      if (totalErrors) {
+        const job = await importJobRepo.create({ jobType: 'students', fileId, status: 'failed', totalRows: parsed.totalRows, successRows: 0, report: { errors: shown, totalErrors, summary: null }, createdBy: actor.userId, createdAt: stamp() });
+        await auditRepo.record({ actorId: actor.userId, action: 'import.students', entityType: 'import_job', entityId: job.jobId, details: { status: 'failed', errors: totalErrors, totalRows: parsed.totalRows }, requestId });
+        throw new AppError(422, 'IMPORT_FAILED', `Import failed with ${totalErrors} error(s); nothing was saved (job #${job.jobId}).`,
+          shown.map((e) => ({ in: 'file', sheet: e.sheet, row: e.row, field: e.field, message: e.message })));
+      }
+
+      const passwords = new Map(); const hashes = new Map();
+      const rounds = Math.min(bcryptRounds, TEMP_PASSWORD_MAX_ROUNDS);
+      for (const op of plan.ops) {
+        if (!op.create) continue;
+        const pw = generateTemporaryPassword();
+        passwords.set(op.email, pw);
+        hashes.set(op.email, await bcrypt.hash(pw, rounds));
+      }
+      const real = await studentImportRepo.importStudentBatch({ actorId: actor.userId, rows: parsed.rows, hashes, enrolledAt: stamp(), dryRun: false });
+      if (real.errors.length) {
+        // Hiện trạng đổi giữa lượt chạy thử và lượt ghi thật (vd lớp vừa đầy): không ghi gì, báo như lỗi import thường.
+        const shownReal = real.errors.slice(0, MAX_ERRORS);
+        const job = await importJobRepo.create({ jobType: 'students', fileId, status: 'failed', totalRows: parsed.totalRows, successRows: 0, report: { errors: shownReal, totalErrors: real.errors.length, summary: null }, createdBy: actor.userId, createdAt: stamp() });
+        await auditRepo.record({ actorId: actor.userId, action: 'import.students', entityType: 'import_job', entityId: job.jobId, details: { status: 'failed', errors: real.errors.length, totalRows: parsed.totalRows }, requestId });
+        throw new AppError(422, 'IMPORT_FAILED', `Import failed with ${real.errors.length} error(s); nothing was saved (job #${job.jobId}).`,
+          shownReal.map((e) => ({ in: 'file', sheet: e.sheet, row: e.row, field: e.field, message: e.message })));
+      }
+      const c = real.counts;
+      const job = await importJobRepo.create({ jobType: 'students', fileId, status: 'completed', totalRows: parsed.totalRows, successRows: c.usersCreated + c.usersExisting, report: { errors: [], totalErrors: 0, summary: c }, createdBy: actor.userId, createdAt: stamp() });
+      // Audit chỉ ghi SỐ LIỆU: không ghi email, mật khẩu hay hash.
+      await auditRepo.record({ actorId: actor.userId, action: 'import.students', entityType: 'import_job', entityId: job.jobId, details: { status: 'completed', ...c }, requestId });
+      const accounts = real.ops.map((op) => ({
+        row: op.ref.row, email: op.email, fullName: op.fullName, classCode: op.classCode, userId: op.userId,
+        created: op.create, enrollment: op.enroll, temporaryPassword: op.create ? passwords.get(op.email) : null,
+      }));
+      return { job: toPublicJob(job), accounts };
+    },
+
+    studentTemplate: async () => send(await buildStudentTemplate(), 'student-import-template.xlsx'),
+    // Tệp kết quả (kèm mật khẩu tạm) dựng từ dữ liệu vừa sinh; không lưu ở đâu.
+    studentResultsFile: async (accounts, jobId) => send(await buildStudentResults(accounts), `student-import-${jobId}-results.xlsx`),
 
     // Lịch sử import: Admin thấy tất cả, người khác chỉ thấy của mình.
     async listJobs(actor, query) {

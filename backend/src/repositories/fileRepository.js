@@ -49,6 +49,22 @@ function createFileRepository(pool) {
       return Number(row.n);
     },
 
+    /**
+     * Tệp MỒ CÔI: còn 'ready', tạo trước `before`, và KHÔNG được gắn vào bài học / audio nhóm câu hỏi / bài nộp-nhận xét.
+     * Cố ý KHÔNG tính tham chiếu từ import_jobs: tệp .xlsx import chỉ là nguồn để đọc một lần, lịch sử import chỉ cần số liệu và báo lỗi.
+     * (referenceCount bên trên vẫn tính import_jobs để người dùng không xóa tay tệp của một lần import đang được tham chiếu.)
+     */
+    async listOrphans({ before, limit }) {
+      const [rows] = await pool.query(
+        `SELECT f.* FROM files f
+          WHERE f.status = 'ready' AND f.created_at < ?
+            AND NOT EXISTS (SELECT 1 FROM lesson_resources r WHERE r.file_id = f.file_id)
+            AND NOT EXISTS (SELECT 1 FROM question_groups g WHERE g.audio_file_id = f.file_id)
+            AND NOT EXISTS (SELECT 1 FROM attempt_files a WHERE a.file_id = f.file_id)
+          ORDER BY f.file_id LIMIT ?`, [before, limit]);
+      return rows.map(mapFile);
+    },
+
     // Các bài học đang gắn tệp này (để quyết định học viên/giáo viên nào được xem tệp có access_level = 'class').
     async lessonContexts(fileId) {
       const [rows] = await pool.execute(

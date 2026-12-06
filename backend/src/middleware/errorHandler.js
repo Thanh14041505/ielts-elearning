@@ -12,7 +12,6 @@ function notFoundHandler(req, res, next) {
  *  - Mọi thứ khác: log đầy đủ ở server, nhưng client chỉ nhận INTERNAL_ERROR (không stack, không SQL).
  */
 function createErrorHandler(logger) {
-  // eslint-disable-next-line no-unused-vars
   return (err, req, res, next) => {
     let status = 500;
     let body = { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred.', details: [] };

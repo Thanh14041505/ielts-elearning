@@ -1,7 +1,7 @@
 # Bàn giao cho FE: màn hình làm bài (M7)
 
 > Dành cho bạn làm giao diện (và AI hỗ trợ). Đọc cùng `docs/API_CONTRACT.md` (mục "Quyết định Làm bài") và Swagger `/api/v1/docs` (tag **Attempts**).
-> Backend M7 (làm bài), M8 (tự chấm + kết quả) và M9a-M9b (matching, short_answer, essay + chấm tay Writing) đã chạy và có test. **Chưa có**: chọn nhiều đáp án (M9d). **Đọc mục 10 (Writing), mục 11 (giao diện chấm của giáo viên) và mục 12 (Speaking: nộp tệp, nghe/chấm, tệp nhận xét).** Màn hình "Làm bài" hiện dùng 7 dạng câu hỏi: `multiple_choice`, `true_false_not_given`, `fill_blank`, `matching`, `short_answer` (mục 9), `essay` (Writing, mục 10) và `file_submission` (Speaking, mục 12).
+> Backend M7 (làm bài), M8 (tự chấm + kết quả) và M9a-M9b (matching, short_answer, essay + chấm tay Writing) đã chạy và có test. **M9d (chọn nhiều đáp án, dạng `multiple_select`) đã có: đọc mục 18.** **Đọc mục 10 (Writing), mục 11 (giao diện chấm của giáo viên) và mục 12 (Speaking: nộp tệp, nghe/chấm, tệp nhận xét).** Màn hình "Làm bài" hiện dùng 8 dạng câu hỏi (dạng thứ 8 `multiple_select`, mục 18): `multiple_choice`, `true_false_not_given`, `fill_blank`, `matching`, `short_answer` (mục 9), `essay` (Writing, mục 10) và `file_submission` (Speaking, mục 12).
 
 ## 1. Việc FE cần làm (checklist)
 
@@ -128,7 +128,7 @@ Vì server tự chốt khi hết giờ, màn hình "đã nộp" phải hiển th
 
 ## 7. Việc sẽ đến ở các bước sau (để FE chuẩn bị chỗ trên giao diện)
 
-- **M9d:** dạng câu chọn nhiều đáp án (chọn 2/3, mỗi đáp án đúng 1 điểm); hàng đợi chấm của giáo viên; trạng thái lượt `graded`. (`releaseReason: "waiting_for_grading"` với chính sách `after_grading` đã có từ M9b, xem mục 10.)
+- ~~**M9d:** dạng câu chọn nhiều đáp án~~ đã có (mục 18); hàng đợi chấm của giáo viên và trạng thái lượt `graded` đã có từ M9b. (`releaseReason: "waiting_for_grading"` với chính sách `after_grading` xem mục 10.)
 
 ## 8. Màn hình kết quả và lịch sử (M8)
 
@@ -531,3 +531,85 @@ Tệp có lỗi → **422** (không lưu gì):
 - Cập nhật (cùng `externalId`) **không đổi trạng thái** câu. Import lại tệp cũ không tạo trùng.
 - Câu **essay/file_submission không import được**; chúng nằm ở sheet `Manual` khi xuất (chỉ để xem).
 - Nội dung xuất ra có thể bắt đầu bằng dấu `'` ở ô văn bản bắt đầu bằng `= + - @`: đó là **chống chèn công thức**, import sẽ gỡ lại; đừng tự xử lý.
+
+## 16. Mật khẩu, nhật ký đăng nhập và import học viên (AUTH-06, AUTH-05, M12 phần 2)
+
+JSON mẫu đầy đủ (lấy từ response thật): `docs/HUONG_DAN_SU_DUNG_API.md` Bước 20-22. Quy tắc: `docs/API_CONTRACT.md` các khối "Quyết định Mật khẩu..." và "Quyết định Import học viên".
+
+### 16.1 Việc FE cần làm (checklist)
+
+**Đổi mật khẩu (mọi vai trò):**
+- [ ] Trang "Đổi mật khẩu" trong hồ sơ: `currentPassword`, `newPassword` (+ ô nhập lại ở FE), nút gửi `POST /auth/change-password`.
+- [ ] **Thành công trả cả phiên mới** (`accessToken`, cookie refresh mới): thay access token đang giữ trong bộ nhớ bằng token trong response. Không cần đăng nhập lại.
+- [ ] **Sai mật khẩu hiện tại là 422 (field `currentPassword`), KHÔNG phải 401**: hiển thị lỗi ngay ở ô đó. Đừng để interceptor coi là phiên hết hạn.
+- [ ] Hiển thị luật mật khẩu mới: ít nhất 8 ký tự, tối đa 72 **byte** (tiếng Việt/emoji chiếm nhiều byte), phải khác mật khẩu hiện tại.
+- [ ] Sau khi đổi, các thiết bị khác sẽ bị đăng xuất khi access token của chúng hết hạn (tối đa 15 phút): nói rõ trong thông báo thành công.
+
+**Mật khẩu tạm (sau reset hoặc import):**
+- [ ] Hệ thống **chưa có cờ bắt đổi mật khẩu lần đầu**. FE nên gợi ý/dẫn người dùng tới trang đổi mật khẩu (ví dụ banner sau lần đăng nhập đầu); chưa có dữ liệu để biết "đây có phải mật khẩu tạm không", nên chỉ có thể nhắc theo hướng dẫn của Admin.
+
+**Admin: đặt lại mật khẩu** (`POST /users/:id/reset-password`, không body):
+- [ ] Nút "Đặt lại mật khẩu" ở chi tiết người dùng, có hộp xác nhận.
+- [ ] Hiển thị `temporaryPassword` **đúng một lần** trong hộp thoại có nút Sao chép; cảnh báo rõ "không xem lại được". Không lưu vào state lâu dài, không ghi vào log/URL.
+- [ ] Ẩn nút với chính tài khoản đang đăng nhập (server trả 403).
+
+**Admin: nhật ký đăng nhập** (tùy chọn): tab "Nhật ký đăng nhập" ở chi tiết người dùng, `GET /users/:id/login-events` (phân trang, bộ lọc thành công/thất bại).
+
+**Admin: import học viên** (`/users/import`):
+- [ ] Nút tải tệp mẫu `GET /users/import/template` (trả `.xlsx`; gọi bằng fetch có token rồi lưu file, vì link trực tiếp không gửi được header Authorization).
+- [ ] Chọn tệp → `POST /files` (`purpose = import`) → **chạy thử** `POST /users/import { fileId, dryRun: true }` → hiển thị bảng lỗi (`sheet, row, field, message`) hoặc tóm tắt `summary`.
+- [ ] Xác nhận → import thật. Hai cách nhận mật khẩu tạm: (a) `responseFormat: "xlsx"`: nhận **tệp** để lưu ngay (đọc `Content-Type`; lỗi 422 vẫn là JSON nên phải kiểm tra `res.ok` trước khi coi là tệp); (b) JSON mặc định: FE tự dựng bảng `accounts[]` có nút Sao chép/Tải CSV.
+- [ ] Cảnh báo rõ: mật khẩu tạm **không xem lại được** sau khi đóng màn hình.
+- [ ] `409 IMPORT_CONFLICT` hoặc `422` do lớp vừa đầy: cho thử lại / sửa tệp.
+- [ ] Lưu ý quy mô: tối đa **500 dòng**/tệp, 5 MB.
+
+### 16.2 Lưu ý
+- Tệp import học viên **không có cột mật khẩu**; cột lạ bị từ chối.
+- Email đã có tài khoản học viên chỉ được ghi danh thêm, **không bị đổi mật khẩu/họ tên**; hiển thị `created: false` / `temporaryPassword: null` cho dòng đó.
+- Chỉ Admin thấy các màn trên; giáo viên/Manager không có quyền (server trả 403).
+
+## 17. Nối API thật cho các module FE đang mock: những chỗ FE đang gọi KHÁC backend
+
+Các adapter "thật" trong `frontend/src/api/services.js` của 6 module (câu hỏi, đề thi, làm bài, chấm bài, thống kê, thảo luận) được viết theo hợp đồng **đề xuất** lúc backend chưa xong; backend chọn đường dẫn/body hơi khác. Bảng dưới là kết quả **đọc code** (chưa chạy FE nối BE thật), nên hãy xác nhận lại bằng Network tab khi sửa. Quy ước của dự án: **chỉ sửa trong `services.js`**, sau đó tắt từng cờ `VITE_USE_MOCK_*`.
+
+| FE đang gọi (chế độ thật) | Backend thật | Việc cần sửa ở FE |
+|---|---|---|
+| `GET /me/assessments` (đề cho học viên) | Không có. Dùng `GET /assessments` (học viên chỉ thấy thông tin đề đã publish của lớp mình) và `GET /me/attempts` | Sửa `attemptsApi.available` |
+| `GET /grading/attempts/:attemptId` | Không có. Luồng BE: `GET /grading/queue` rồi `GET /answers/:answerId` | Đổi mô hình chấm sang theo `answerId` |
+| `PATCH /attempts/:id/answers/:aqId/grade` | `PATCH /answers/:answerId/grade` (`answerId` của bảng `attempt_answers`) | Đổi id và đường dẫn |
+| `POST /grading/attempts/:id/finish` | Không có; lượt tự chuyển `graded` khi mọi câu chấm tay xong | Bỏ nút hoặc chỉ tải lại |
+| `GET /assessments/:id/results` | Không có. Dùng `GET /classes/:id/analytics` và `GET /classes/:id/results/export` | Dựng trang kết quả theo lớp từ analytics |
+| `GET /discussions?classId=` | `GET /classes/:classId/discussions` | Đổi đường dẫn |
+| `PATCH /discussion-replies/:id` | `PATCH /discussions/:threadId/replies/:replyId` | Thêm `threadId` |
+| `POST /questions/import` body `{ rows }` | Body **strict** `{ fileId, status?, dryRun? }`: upload `.xlsx` bằng `POST /files` (`purpose: "import"`) trước | Đổi từ gửi từng dòng sang upload tệp (FE hiện đọc Excel ở trình duyệt) |
+| `GET /analytics/overview` | Có | Chưa đối chiếu hình dạng JSON |
+
+Khớp (không cần sửa): `start`, `get`, `saveAnswer`, `submit`, `result`, `mine` của luồng làm bài; `/questions` và `/assessments` (CRUD, publish) về đường dẫn (tên field chưa đối chiếu từng cái).
+
+## 18. Trắc nghiệm chọn nhiều đáp án (M9d, dạng `multiple_select`)
+
+Quy tắc đầy đủ: `docs/API_CONTRACT.md` khối "Quyết định Trắc nghiệm chọn nhiều đáp án"; JSON mẫu: `docs/HUONG_DAN_SU_DUNG_API.md` Bước 23.
+
+### 18.1 Checklist FE
+**Màn hình làm bài (học viên):**
+- [ ] Nhận dạng câu theo `type === "multiple_select"` (không dùng `responseType` để suy luận vì `multi_choice` là giá trị mới).
+- [ ] Hiển thị **checkbox** (không phải radio) cho `content.options`; ghi rõ hướng dẫn "Choose **`content.selectCount`** answers".
+- [ ] **Chặn chọn quá N ngay ở giao diện** (vô hiệu hóa các ô còn lại khi đã đủ N) nhưng vẫn xử lý **422 field `answer`** từ server (có thể gặp khi hai tab). Chọn **ít hơn N được phép** (điểm một phần), đừng bắt buộc đủ N khi nộp.
+- [ ] Autosave: `PUT /attempts/:id/answers/:assessmentQuestionId` với `{ "answer": ["A", "C"] }` (**mảng** giá trị, không phải chuỗi nối). Bỏ hết lựa chọn: gửi `[]` hoặc `null`. Response trả lại `answer` đã chuẩn hóa theo thứ tự lựa chọn (có thể khác thứ tự bạn gửi).
+- [ ] Khi tải lại lượt, `answer` của câu này là **mảng** (hoặc `null`): đừng giả định luôn là chuỗi (các dạng khác vẫn là chuỗi).
+- [ ] **Đánh số:** dùng `number` và `numberEnd` do server trả: câu chiếm 2 số hiển thị "Questions 5-6", câu kế tiếp bắt đầu từ `numberEnd + 1`. Đừng tự cộng 1 mỗi câu. Bảng điều hướng câu nên có đủ N ô cho câu này (cùng trỏ về một câu).
+- [ ] **Không trộn lựa chọn:** server luôn trả `options` theo thứ tự cố định cho dạng này.
+
+**Màn hình kết quả:**
+- [ ] `answer` (mảng đã chọn), `correctAnswers` (mảng đúng), `selectedCorrectCount`, `score`/`maxScore` (điểm một phần, ví dụ 1/2), `isCorrect` (`true` chỉ khi đạt **trọn** điểm). Dạng này **không có** `correctAnswer` đơn lẻ.
+- [ ] Hiển thị từng lựa chọn: đúng/chọn đúng, đúng/bỏ sót, sai/đã chọn (suy ra từ `answer` và `correctAnswers`).
+- [ ] `totalQuestions`/`correctCount` đếm theo **câu trong đề**, không theo số hiển thị.
+
+**Giáo viên (soạn câu):**
+- [ ] Form tạo/sửa: `options` (3-10), `selectCount` (2-5, nhỏ hơn số lựa chọn), tích chọn đúng đúng N đáp án => gửi `answerKey: { answers: [...], gradingMethod: "normalized_exact" }`. Điểm bỏ trống = N (hiển thị mặc định).
+- [ ] Lỗi 422 trả `details[].field` dạng `answerKey.answers`, `content.selectCount`, `content.options`.
+- [ ] Import Excel: cột `answer` ghi `B|D`; xem mẫu `GET /questions/import/template` (có dòng ví dụ).
+
+### 18.2 Lưu ý nâng cấp
+Dùng DB đã có dữ liệu: chạy `sql/04_migration_m9d_multiple_select.sql` (chỉ mở rộng ENUM, chạy lặp được). DB mới dựng từ `sql/02_schema.sql` đã có sẵn.
+

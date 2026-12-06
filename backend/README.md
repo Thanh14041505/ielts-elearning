@@ -52,8 +52,11 @@ Không có mật khẩu mặc định nào trong code hoặc SQL.
 | `npm start` | Chạy production |
 | `npm test` | Unit/API test (không cần MySQL, dùng repository giả lập) |
 | `npm run test:integration` | Test trên MySQL **thật**: repository + chạy lại bộ test API học tập với DB thật. Cần `DB_*` trỏ tới **database test riêng** (script từ chối nếu `DB_NAME` không chứa chữ "test") |
-| `npm run smoke` | Smoke test end-to-end trên **server đang chạy** (57 kiểm tra: tạo dữ liệu, học, tệp, ngân hàng câu hỏi, phép thử phân quyền). Cần `ADMIN_EMAIL`/`ADMIN_PASSWORD` trong `.env` |
-| `npm run check` | Kiểm tra cú pháp mọi file `.js` (chưa có ESLint) |
+| `npm run smoke` | Smoke test end-to-end trên **server đang chạy** (139 kiểm tra: tạo dữ liệu, học, tệp, ngân hàng câu hỏi, đề thi, **đổi/đặt lại mật khẩu, làm bài, chấm Writing, thống kê, thảo luận, import/export Excel, import học viên**, phép thử phân quyền). Cần `ADMIN_EMAIL`/`ADMIN_PASSWORD` trong `.env` |
+| `npm run check` | Kiểm tra cú pháp mọi file `.js` |
+| `npm run lint` | ESLint 9 (cấu hình `eslint.config.js`): bắt lỗi thật (biến không khai báo/thừa...), không áp phong cách |
+| `npm run db:setup` | Dựng database từ `sql/01..03` **không cần CLI `mysql`** (tiện trên Windows). Từ chối nếu DB đã có bảng; `-- --with-test` dựng thêm `<DB_NAME>_test`; `-- --drop` xóa và dựng lại (chỉ DB có chữ `test`, trừ khi `ALLOW_DROP=1`) |
+| `npm run files:cleanup` | Dọn **tệp mồ côi** (không gắn vào bài học/nhóm câu hỏi/bài nộp, cũ hơn 7 ngày). Mặc định chỉ liệt kê (dry-run); `-- --apply` để xóa thật, `-- --days N` đổi ngưỡng |
 | `REBUILD=1 bash scripts/dev/with-mysql.sh npm run test:integration` | Bật MySQL trong CÙNG lệnh, dựng lại DB từ `sql/01..03` rồi chạy lệnh con (dùng cho mọi lệnh cần MySQL thật; `REBUILD=1` bắt buộc sau mỗi lần sửa schema, phải đặt TRƯỚC `bash`) |
 | `python3 scripts/dev/mutate.py "M9c:"` | **Kiểm tra đột biến**: cố ý phá từng kiểm soát rồi xem test có bắt không (`MODE=mem|db` để chọn nhóm; `--check` quét file còn dính đột biến sau khi bị ngắt giữa chừng). Xem đầu file để biết cách thêm đột biến |
 | `npm run attempts:finalize` | Quét và **chốt** các lượt làm bài đã quá hạn mà không ai chạm tới (đặt cron / Task Scheduler mỗi 1–5 phút). Không bắt buộc cho tính đúng đắn (lượt quá hạn cũng được chốt ngay khi có request chạm tới) nhưng giúp trạng thái/thống kê không bị treo ở `in_progress`. Chạy thừa hoặc song song vẫn an toàn |
@@ -80,7 +83,7 @@ src/
   container.js   nối repository -> service -> controller (composition root)
   app.js         dựng Express app (test dùng được, không cần DB)
   server.js      khởi động thật + tắt êm
-scripts/         seedAdmin.js, run-tests.js, check-syntax.js
+scripts/         seedAdmin.js, dbSetup.js, cleanupOrphanFiles.js, finalizeExpiredAttempts.js, run-tests.js, check-syntax.js
 tests/           *.test.js (không cần DB) · integration/ (cần MySQL)
 ```
 
@@ -142,17 +145,19 @@ Luồng một request: `route -> validate -> authenticate -> authorize -> contro
 | File service: upload (kiểm tra nội dung thật), tải, Range, URL có chữ ký, xóa, danh sách | ✅ Xong |
 | Tài nguyên bài học là tệp tải lên | ✅ Xong (cùng file service) |
 | Ngân hàng câu hỏi: kỹ năng, chủ đề, nhóm câu hỏi (đoạn đọc/audio), câu hỏi 7 dạng (multiple_choice, true_false_not_given, fill_blank, matching, short_answer, essay, file_submission), lọc/tìm kiếm/phân trang, lưu trữ, quyền sở hữu | ✅ Xong (API + test) |
-| Ngân hàng câu hỏi: trắc nghiệm nhiều đáp án (chọn 2/3) | ⏳ Chưa làm (M9d, tùy chọn; cấu trúc đã chốt ở mục 13.2 của PRD) |
+| Ngân hàng câu hỏi: trắc nghiệm nhiều đáp án `multiple_select` (chọn N đáp án, điểm một phần, không trừ điểm sai, chiếm N số câu) | ✅ Xong (M9d). **Đổi schema:** ENUM `question_type`; DB cũ chạy `sql/04_migration_m9d_multiple_select.sql` |
 | Thống kê (M10): tổng quan Admin/Manager, thống kê lớp, dashboard học viên, tình trạng nộp bài tập | ✅ Xong (API + test hai tầng + kiểm tra đột biến). **FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 13** |
 | Thảo luận lớp (M11): đăng bài/trả lời, sửa (tác giả), đóng/ẩn/mở lại (Admin + giáo viên của lớp), xóa mềm; văn bản thuần | ✅ Xong (API + test hai tầng + test đồng thời MySQL + kiểm tra đột biến). **FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 14** |
 | Import/Export Excel (M12 phần 1): import câu hỏi (kiểm tra toàn bộ trước khi ghi, một transaction, chống zip bomb), tệp mẫu, xuất câu hỏi, xuất kết quả lớp | ✅ Xong (API + test hai tầng + test đồng thời MySQL + kiểm tra đột biến). **FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 15** |
-| Import học viên từ Excel (M12 phần 2) | ⏳ Chưa làm (cần đổi mật khẩu AUTH-06) |
+| Đổi mật khẩu `POST /auth/change-password`, Admin đặt lại `POST /users/:id/reset-password` (AUTH-06) | ✅ Xong (thu hồi phiên cũ, mật khẩu tạm trả một lần) |
+| Import học viên từ Excel (M12 phần 2): `POST /users/import`, tệp mẫu, ghi danh luôn, mật khẩu tạm một lần | ✅ Xong (chỉ Admin; tất cả-hoặc-không-gì; đồng thời an toàn) |
+| Nhật ký đăng nhập `GET /users/:id/login-events` (AUTH-05, Admin) | ✅ Xong |
+| Lệnh bảo trì: `db:setup`, `files:cleanup`, `lint` | ✅ Xong |
 | Đề thi: tạo đề, section, chọn câu thủ công/tự động (seed), publish + **snapshot**, khóa cấu trúc, nhân bản, lưu trữ; học viên xem thông tin đề | ✅ Xong (API + test, kể cả test đồng thời trên MySQL) |
 | Làm bài (M7): bắt đầu idempotent, deadline do server, autosave, nộp idempotent, tự chốt khi hết giờ (lazy + `npm run attempts:finalize`), trộn câu/lựa chọn theo seed, audio bài nghe | ✅ Xong (API + test, kể cả test đồng thời và kiểm tra đột biến trên MySQL thật). **FE: xem `docs/FE_HANDOFF_ATTEMPT.md`** |
 | Tự chấm Listening/Reading (chấm trong transaction chốt, từ snapshot), kết quả theo `releasePolicy` (`GET /attempts/:id/result`), lịch sử `GET /me/attempts` | ✅ Xong (M8; API + test, gồm test đồng thời và kiểm tra đột biến trên MySQL thật). **FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 8** |
 | Chấm tay Writing (`essay`): hàng đợi, xem bài, chấm theo rubric 4 tiêu chí IELTS, chấm lại, `graded`, công bố `after_grading` | ✅ Xong (M9b; API + test, gồm test đồng thời và kiểm tra đột biến trên MySQL thật). **FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 10-11** |
 | Speaking (`file_submission`): nộp tệp ghi âm/video, chấm theo rubric Speaking, quyền tải tệp theo lớp, tệp nhận xét của giáo viên | ✅ Xong (M9c; API + test, gồm test đồng thời và kiểm tra đột biến trên MySQL thật). **FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 12** |
-| Import học viên từ Excel | ⏳ Chưa làm |
 | Frontend scaffold | ⏳ Chưa làm |
 
 Chưa có endpoint "giả": những gì chưa làm thì chưa có route và chưa nằm trong OpenAPI.
@@ -162,7 +167,7 @@ Chưa có endpoint "giả": những gì chưa làm thì chưa có route và chư
 - `registration.enabled` trong `system_settings` mới được seed, **backend chưa đọc** nó; đăng ký công khai luôn bật.
 - **Chưa quét virus/macro** trong tệp tải lên (chỉ kiểm tra loại tệp bằng nội dung). Chưa có hạn mức dung lượng theo người dùng, chỉ có giới hạn mỗi tệp + rate limit theo IP.
 - Tệp lưu trên đĩa cục bộ: nhớ sao lưu `UPLOAD_DIR` cùng với database; không commit thư mục này (đã có trong `.gitignore`).
-- Chưa có ESLint; `npm run check` chỉ bắt lỗi cú pháp.
+- ESLint đã có (`npm run lint`) nhưng chỉ bắt lỗi thật, không áp phong cách; `npm run check` kiểm tra cú pháp.
 - **Nâng cấp lên M9c cần dựng lại DB** (cột sinh `submission_file_id` + khóa UNIQUE ở `attempt_files`), như các lần nâng cấp M6 → M7 trước đó.
 - **Nâng cấp từ M6 lên M7 cần dựng lại DB** (chưa có migration): schema `assessment_attempts` có thêm cột `shuffle_seed`, `open_flag` và khóa `uq_attempt_one_open`. Chạy `DROP DATABASE ielts_elearning;` (và DB test) rồi chạy lại `sql/01..03`. Dữ liệu cũ sẽ mất: tạo lại Admin bằng `npm run seed:admin`.
 - **Làm bài:** quyền ghi danh chỉ kiểm tra lúc *bắt đầu* (đang làm dở mà bị rút khỏi lớp vẫn làm nốt lượt đó). Hai autosave song song cho **cùng một câu** có thể đến không đúng thứ tự (FE phải gửi tuần tự theo câu, đã ghi trong tài liệu FE). Chưa có rate limit riêng cho API làm bài.
