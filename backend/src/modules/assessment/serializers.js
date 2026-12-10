@@ -42,7 +42,7 @@ function baseFields(a) {
   };
 }
 
-function toStaffAssessment(a, { sections, items } = {}) {
+function toStaffAssessment(a, { sections, items, summary } = {}) {
   const published = a.status !== 'draft' && a.publishedAt != null;
   const out = {
     ...baseFields(a), selectionCriteria: a.selectionCriteria ?? null,
@@ -55,11 +55,14 @@ function toStaffAssessment(a, { sections, items } = {}) {
     }));
     out.questionCount = items.length;
     out.totalPoints = items.reduce((n, i) => n + displayPoints(i, published), 0);
+  } else if (summary) {
+    // Danh sách đề: không kèm cây phần/câu nhưng có số liệu tổng hợp để màn hình hiển thị "n câu · m điểm" mà không phải gọi thêm.
+    Object.assign(out, summary);
   }
   return out;
 }
 
-function toStudentAssessment(a, now, { sections, items } = {}) {
+function toStudentAssessment(a, now, { sections, items, summary } = {}) {
   const out = { ...baseFields(a), availability: availability(a, now) };
   if (sections) {
     out.sections = sections.map((s) => ({
@@ -68,6 +71,8 @@ function toStudentAssessment(a, now, { sections, items } = {}) {
     }));
     out.questionCount = items.length;
     out.totalPoints = items.reduce((n, i) => n + i.points, 0);
+  } else if (summary) {
+    Object.assign(out, summary);
   }
   return out;
 }

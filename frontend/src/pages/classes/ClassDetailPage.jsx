@@ -23,7 +23,12 @@ export default function ClassDetailPage() {
     <>
       <PageHeader title={c.name}
         subtitle={<><code>{c.code}</code> · <Link to={`/courses/${c.courseId}`}>{c.courseTitle}</Link> · <StatusBadge status={c.status} /></>}
-        actions={isAdmin && <Button variant="ghost" onClick={() => setEditing((v) => !v)}>{editing ? 'Đóng' : 'Sửa lớp'}</Button>} />
+        actions={user.role !== 'student' && (
+          <div className="row">
+            <Link className="btn btn-ghost" to={`/classes/${classId}/analytics`}>Thống kê lớp</Link>
+            {isAdmin && <Button variant="ghost" onClick={() => setEditing((v) => !v)}>{editing ? 'Đóng' : 'Sửa lớp'}</Button>}
+          </div>
+        )} />
       {editing && <ClassForm cls={c} onSaved={() => { setEditing(false); cls.reload(); }} />}
 
       <Card>

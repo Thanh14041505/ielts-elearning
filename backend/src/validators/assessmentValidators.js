@@ -15,8 +15,16 @@ const minutes = z.number().int().min(1).max(600);
 const atLeastOne = (b) => Object.keys(b).length > 0;
 const windowOk = (b) => !(b.opensAt && b.closesAt) || b.closesAt > b.opensAt;
 
+// Một phần của đề kèm danh sách câu hỏi (dùng khi tạo đề trọn gói hoặc thay cấu trúc đề nháp).
+const structureSection = z.object({
+  skillCode, title: text(200).min(1), instructions: text(10000).optional(), timeLimitMinutes: minutes.optional(),
+  questionIds: z.array(z.number().int().positive()).max(100).default([]),
+}).strict();
+const sectionsArray = z.array(structureSection).max(10);
+
 const create = {
   body: z.object({
+    sections: sectionsArray.optional(),
     classId: z.number().int().positive().optional(), isPublicPractice: z.boolean().default(false),
     title: text(200).min(1), description: text(5000).optional(), type, instructions: text(10000).optional(),
     timeLimitMinutes: minutes.optional(), opensAt: instant.optional(), closesAt: instant.optional(),
@@ -40,6 +48,9 @@ const update = {
     randomizeQuestions: z.boolean().optional(), shuffleOptions: z.boolean().optional(), status: z.literal('archived').optional(),
   }).strict().refine(atLeastOne, 'Cần ít nhất một field để cập nhật').refine(windowOk, { message: 'closesAt must be after opensAt', path: ['closesAt'] }),
 };
+
+// Thay TOÀN BỘ cấu trúc (phần + câu) của đề nháp trong một transaction. sections=[] để xóa sạch cấu trúc.
+const structure = { params: idParam('assessmentId'), body: z.object({ sections: sectionsArray }).strict() };
 
 const sectionCreate = {
   params: idParam('assessmentId'),
@@ -67,4 +78,4 @@ const generate = {
 };
 const publish = { params: idParam('assessmentId') };
 
-module.exports = { create, list, get, update, sectionCreate, sectionUpdate, sectionDelete, addQuestions, removeQuestion, generate, publish };
+module.exports = { create, list, get, update, structure, sectionCreate, sectionUpdate, sectionDelete, addQuestions, removeQuestion, generate, publish };

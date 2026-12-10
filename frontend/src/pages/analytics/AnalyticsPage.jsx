@@ -82,7 +82,7 @@ function Overview({ d }) {
       </div>
 
       <Card title="Lượt nộp bài 14 ngày qua">
-        <Columns data={d.activity} />
+        {d.activity.length ? <Columns data={d.activity} /> : <EmptyState>Chưa có số liệu theo ngày (backend chưa cung cấp).</EmptyState>}
       </Card>
 
       <Card title="Theo lớp">

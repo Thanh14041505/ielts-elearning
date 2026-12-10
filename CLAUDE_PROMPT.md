@@ -7,7 +7,7 @@
 > **Việc mình muốn làm trong phiên này:** `<điền: ví dụ "R1: mở rộng Postman và smoke test cho M7-M11" hoặc "R4: M12 Import/Export Excel">`.
 >
 > **Cách làm:**
-> 1. Giải nén zip, `cd backend && npm install && npm run check && npm test` (kỳ vọng **284/284**). Đọc **PRD mục 0** trước; các tài liệu khác chỉ đọc khi cần (bảng 0.3 trong PRD). Đừng đọc hết zip.
+> 1. Giải nén zip, `cd backend && npm install && npm run check && npm test` (kỳ vọng **300/300**). Đọc **PRD mục 0** trước; các tài liệu khác chỉ đọc khi cần (bảng 0.3 trong PRD). Đừng đọc hết zip.
 > 2. **Hỏi mình chốt các điểm ở PRD mục 13 tương ứng với việc này TRƯỚC khi code** (đã có đề xuất mặc định, mình chỉ cần xác nhận/đổi). Không tự quyết các điểm chưa chốt.
 > 3. Viết code **có comment tiếng Việt giải thích Ý ĐỒ** (vì sao làm vậy, không chỉ làm gì) và ghi chú đầy đủ trong tài liệu để mình đọc lại hiểu được. Cái gì **dính frontend** thì ghi rõ (đánh dấu **[FE]** trong `docs/API_CONTRACT.md` và cập nhật `docs/FE_HANDOFF_ATTEMPT.md`) để đồng đội biết việc cần làm.
 > 4. Giữ quy trình chất lượng ở PRD mục 10: test chạy trên **cả bản giả lập lẫn MySQL thật** (`bash scripts/dev/with-mysql.sh ...`, nhớ `REBUILD=1` khi đổi schema), **test đồng thời trên MySQL thật** cho thao tác ghi nhiều bước, quét lộ đáp án (khóa và giá trị), **kiểm tra đột biến** (`scripts/dev/mutate.py`). Đọc kỹ quy tắc REPEATABLE READ (PRD mục 6) trước khi viết transaction.

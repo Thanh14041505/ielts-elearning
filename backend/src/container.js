@@ -46,7 +46,7 @@ function buildControllers({ config, logger, repos, pool, now, version, storage }
   const enrollmentService = createEnrollmentService({ classRepo, enrollmentRepo, userRepo, auditRepo, access, now });
   const lessonService = createLessonService({ courseRepo, lessonRepo, fileRepo, auditRepo, access });
   // analyticsService dùng chung cho thống kê (M10) và xuất kết quả lớp ra Excel (M12).
-  const analyticsService = createAnalyticsService({ analyticsRepo, classRepo, access, now });
+  const analyticsService = createAnalyticsService({ analyticsRepo, classRepo, assessmentRepo, access, now });
   const fileService = createFileService({ fileRepo, courseRepo, userRepo, attemptRepo, gradingRepo, auditRepo, access, storage, config, logger, now });
   const progressService = createProgressService({ courseRepo, lessonRepo, classRepo, enrollmentRepo, progressRepo, access, now });
 

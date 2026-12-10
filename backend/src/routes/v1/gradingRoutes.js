@@ -12,5 +12,7 @@ module.exports = ({ gradingController: c, authenticate }) => {
   const r = express.Router();
   r.use(authenticate, authorize('admin', 'manager', 'teacher'));
   r.get('/queue', validate(v.queue), c.queue);
+  // Nhận xét chung cho cả lượt (Admin và giáo viên của lớp; Manager 403).
+  r.put('/attempts/:attemptId/overall-feedback', validate(v.overallFeedback), c.setOverallFeedback);
   return r;
 };

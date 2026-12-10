@@ -71,12 +71,48 @@ function createAssessmentService({ assessmentRepo, qbRepo, classRepo, enrollment
     const [sections, items] = await Promise.all([assessmentRepo.listSections(a.assessmentId), assessmentRepo.listItems(a.assessmentId)]);
     return toStudentAssessment(a, now(), { sections, items });
   }
+
+  /**
+   * Kiểm tra và chuẩn bị cây phần/câu hỏi dùng chung cho "tạo đề trọn gói" và "thay cấu trúc": cùng quy tắc với addQuestions
+   * (câu phải tồn tại và nhìn thấy được, chưa lưu trữ, cùng kỹ năng với phần) và thêm: không trùng câu trong toàn đề.
+   * Toàn bộ lỗi được gom lại trả một lần để người dùng sửa một lượt.
+   */
+  async function prepareSections(actor, sections) {
+    const prepared = [];
+    const seen = new Set();
+    const problems = [];
+    for (const [i, s] of sections.entries()) {
+      const skillId = await qbRepo.findSkillIdByCode(s.skillCode);
+      if (!skillId) throw invalid(`sections[${i}].skillCode`, 'Unknown skill.');
+      const ids = s.questionIds ?? [];
+      const found = new Map(ids.length ? (await qbRepo.findQuestionsByIds(ids)).map((q) => [q.questionId, q]) : []);
+      for (const id of ids) {
+        const q = found.get(id);
+        const visible = q && (actor.role !== 'teacher' || q.status === 'published' || q.createdBy === actor.userId);
+        if (seen.has(id)) problems.push(`Question ${id} appears more than once in this assessment.`);
+        else if (!visible) problems.push(`Question ${id} was not found or is not available to you.`);
+        else if (q.status === 'archived') problems.push(`Question ${id} is archived.`);
+        else if (q.skillCode !== s.skillCode) problems.push(`Question ${id} is a ${q.skillCode} question but section ${i + 1} is ${s.skillCode}.`);
+        seen.add(id);
+      }
+      prepared.push({
+        skillId, title: s.title, instructions: s.instructions, timeLimitMinutes: s.timeLimitMinutes,
+        items: ids.map((id) => ({ questionId: id, type: found.get(id)?.type, points: found.get(id)?.points })),
+      });
+    }
+    if (problems.length) throw errors.validation(problems.map((message) => ({ in: 'body', field: 'sections', message })));
+    return prepared;
+  }
+
   const scopeFor = (actor) => (actor.role === 'student' ? { type: 'student', userId: actor.userId } : actor.role === 'teacher' ? { type: 'teacher', userId: actor.userId } : { type: 'all' });
 
   return {
     async list(actor, query) {
       const { rows, total } = await assessmentRepo.list({ ...query, scope: scopeFor(actor) });
-      const items = rows.map((a) => (actor.role === 'student' ? toStudentAssessment(a, now()) : toStaffAssessment(a)));
+      const sums = await assessmentRepo.summaries(rows.map((a) => a.assessmentId)); // số phần/câu/điểm: 2 truy vấn gộp cho cả trang
+      const items = rows.map((a) => (actor.role === 'student'
+        ? toStudentAssessment(a, now(), { summary: sums.get(a.assessmentId) })
+        : toStaffAssessment(a, { summary: sums.get(a.assessmentId) })));
       return { items, pagination: buildPagination(query, total) };
     },
 
@@ -97,9 +133,29 @@ function createAssessmentService({ assessmentRepo, qbRepo, classRepo, enrollment
         if (cls.status === 'archived') throw errors.conflict('Cannot create an assessment for an archived class.');
         if (actor.role !== 'admin' && !(await classRepo.isTeacherOfClass(actor.userId, input.classId))) throw errors.forbidden('You can only create assessments for classes you teach.');
       }
-      const a = await assessmentRepo.create({ ...input, createdBy: actor.userId });
-      await audit(actor, 'assessment.create', a.assessmentId, { type: a.type, classId: a.classId, public: a.isPublicPractice }, requestId);
+      // `sections` (tùy chọn): tạo đề kèm cấu trúc trong một transaction. Kiểm tra câu hỏi TRƯỚC khi ghi để lỗi không để lại đề dở.
+      const { sections, ...meta } = input;
+      const prepared = sections?.length ? await prepareSections(actor, sections) : null;
+      const a = prepared
+        ? await assessmentRepo.createWithStructure({ ...meta, createdBy: actor.userId }, prepared)
+        : await assessmentRepo.create({ ...meta, createdBy: actor.userId });
+      await audit(actor, 'assessment.create', a.assessmentId, { type: a.type, classId: a.classId, public: a.isPublicPractice, ...(prepared ? { sections: prepared.length } : {}) }, requestId);
       return staffView(a);
+    },
+
+    /**
+     * Thay toàn bộ cấu trúc (phần + câu) của đề NHÁP trong một transaction: hoặc được cây mới, hoặc giữ nguyên cây cũ.
+     * Khác với gọi lần lượt addSection/addQuestions: không có trạng thái dở dang và id phần/câu chỉ đổi khi cả cây hợp lệ.
+     */
+    async replaceStructure(actor, assessmentId, { sections }, requestId) {
+      const a = await load(assessmentId);
+      await assertCanManage(actor, a);
+      if (a.status !== 'draft') throw notDraft();
+      const prepared = await prepareSections(actor, sections);
+      const res = await assessmentRepo.replaceStructure(assessmentId, prepared);
+      if (res.notDraft) throw notDraft();
+      await audit(actor, 'assessment.replace_structure', assessmentId, { sections: prepared.length, questions: prepared.reduce((n, s) => n + s.items.length, 0) }, requestId);
+      return staffView(await load(assessmentId));
     },
 
     /**

@@ -12,6 +12,8 @@ const mapAttempt = (r) => r && ({
   objectiveScore: numOrNull(r.objective_score), teacherScore: numOrNull(r.teacher_score), totalScore: numOrNull(r.total_score), maxScore: numOrNull(r.max_score), gradingStatus: r.grading_status,
   // Người chấm cuối cùng và thời điểm chấm xong (chỉ có khi lượt đã `graded`, M9b).
   gradedBy: numOrNull(r.graded_by), gradedAt: r.graded_at ?? null,
+  // Nhận xét chung của giáo viên cho CẢ LƯỢT (độc lập với nhận xét từng câu); null nếu chưa có.
+  overallFeedback: r.overall_feedback ?? null,
 });
 
 /**

@@ -321,6 +321,11 @@ function createMemoryRepos() {
         passageText: g.passageText ?? null, audioFileId: g.audioFileId ?? null, status: g.status, createdBy: g.createdBy, createdAt: new Date(), updatedAt: new Date() };
       state.qgroups.push(row); return decGroup(row);
     },
+    async createGroupWithQuestions(g, questions) {
+      const group = await this.createGroup(g);
+      for (const q of questions) await this.createQuestion({ ...q, groupId: group.groupId });
+      return this.findGroupDetail(group.groupId);
+    },
     async findGroupDetail(id) { return decGroup(state.qgroups.find((g) => g.groupId === id)); },
     async listGroups({ scope, skillCode: sc, topicId, status, q, page: p, pageSize }) {
       let rows = state.qgroups.filter((g) => sharedOk(scope, g) && (!sc || skillCode(g.skillId) === sc) && (!topicId || g.topicId === topicId)
@@ -451,6 +456,43 @@ function createMemoryRepos() {
         resultsReleased: false, randomizeQuestions: !!a.randomizeQuestions, shuffleOptions: !!a.shuffleOptions, selectionCriteria: null, isPublicPractice: !!a.isPublicPractice,
         status: 'draft', publishedAt: null, createdBy: a.createdBy, createdAt: new Date(), updatedAt: new Date() };
       state.assessments.push(row); return decAssess(row);
+    },
+    // Tạo đề kèm cấu trúc: kiểm tra trước (không để lại gì nếu lỗi), giống transaction của bản MySQL.
+    async createWithStructure(a, sections) {
+      const row = await assessmentRepo.create(a);
+      await assessmentRepo.replaceStructure(row.assessmentId, sections);
+      return assessmentRepo.findById(row.assessmentId);
+    },
+    async replaceStructure(assessmentId, sections) {
+      if (state.assessments.find((a) => a.assessmentId === assessmentId).status !== 'draft') return { notDraft: true };
+      const old = new Set(state.asections.filter((s) => s.assessmentId === assessmentId).map((s) => s.sectionId));
+      state.asections = state.asections.filter((s) => s.assessmentId !== assessmentId);
+      state.aitems = state.aitems.filter((i) => !old.has(i.sectionId));
+      let sp = 1;
+      for (const s of sections) {
+        const sec = { sectionId: ++state.seq.asection, assessmentId, skillId: s.skillId, title: s.title, instructions: s.instructions ?? null, position: sp, timeLimitMinutes: s.timeLimitMinutes ?? null };
+        sp += 1;
+        state.asections.push(sec);
+        let pos = 1;
+        for (const it of s.items) {
+          state.aitems.push({ assessmentQuestionId: ++state.seq.aitem, assessmentId, sectionId: sec.sectionId, questionId: it.questionId, position: pos, type: it.type, points: it.points, snapshot: null });
+          pos += 1;
+        }
+      }
+      return { result: true };
+    },
+    async summaries(ids) {
+      const out = new Map();
+      for (const id of ids) {
+        const a = state.assessments.find((x) => x.assessmentId === id);
+        const items = state.aitems.filter((i) => i.assessmentId === id);
+        const pts = items.reduce((n, i) => {
+          const q = i.questionId ? state.questions2.find((x) => x.questionId === i.questionId) : null;
+          return n + (a.status === 'draft' ? q?.points ?? i.points : i.points);
+        }, 0);
+        out.set(id, { sectionCount: state.asections.filter((s) => s.assessmentId === id).length, questionCount: items.length, totalPoints: pts });
+      }
+      return out;
     },
     async findById(id) { return decAssess(state.assessments.find((a) => a.assessmentId === id)); },
     async list({ scope, classId, status, type, q, page: p, pageSize }) {
@@ -691,7 +733,7 @@ function createMemoryRepos() {
       feedbackFiles: state.attemptFiles.filter((f) => f.answerId === ans.answerId && f.kind === 'feedback').map((f) => fileDesc(f.fileId)),
       answer: { answerId: ans.answerId, attemptId: ans.attemptId, assessmentQuestionId: ans.assessmentQuestionId, answer: ans.answer, savedAt: ans.savedAt, gradingStatus: ans.gradingStatus,
         manualScore: ans.manualScore, finalScore: ans.finalScore, rubricScores: deepClone(ans.rubricScores), feedback: ans.feedback, gradedBy: ans.gradedBy, gradedByName: grader?.fullName ?? null, gradedAt: ans.gradedAt },
-      attempt: { attemptId: att.attemptId, status: att.status, attemptNo: att.attemptNo, studentId: att.studentId, submittedAt: att.submittedAt, gradingStatus: att.gradingStatus, assessmentId: att.assessmentId },
+      attempt: { attemptId: att.attemptId, status: att.status, attemptNo: att.attemptNo, studentId: att.studentId, submittedAt: att.submittedAt, gradingStatus: att.gradingStatus, overallFeedback: att.overallFeedback ?? null, assessmentId: att.assessmentId },
       assessment: { assessmentId: a.assessmentId, title: a.title, classId: a.classId ?? null },
       cls: cls ? { classId: cls.classId, name: cls.name } : null,
       student: { userId: stu.userId, fullName: stu.fullName },
@@ -711,10 +753,21 @@ function createMemoryRepos() {
         rows: rows.slice((p - 1) * pageSize, p * pageSize).map((c) => ({
           answerId: c.answer.answerId, attemptId: c.attempt.attemptId, attemptNo: c.attempt.attemptNo, submittedAt: c.attempt.submittedAt, answer: c.answer.answer,
           fileCount: c.files.length,
+          attemptProgress: (() => {
+            const mine = state.answers.filter((x) => x.attemptId === c.attempt.attemptId && MANUAL.includes(ansContext(x).item.type));
+            return { gradingStatus: c.attempt.gradingStatus, manualCount: mine.length, gradedCount: mine.filter((x) => x.gradingStatus === 'graded').length };
+          })(),
           gradingStatus: c.answer.gradingStatus, finalScore: c.answer.finalScore, gradedAt: c.answer.gradedAt, assessment: c.assessment, cls: c.cls, student: c.student, item: c.item,
         })),
       };
     },
+    async findAttemptForFeedback(attemptId) {
+      const att = state.attempts.find((a) => a.attemptId === attemptId);
+      if (!att) return null;
+      const a = state.assessments.find((x) => x.assessmentId === att.assessmentId);
+      return { attemptId: att.attemptId, status: att.status, overallFeedback: att.overallFeedback ?? null, assessment: { assessmentId: a.assessmentId, classId: a.classId ?? null } };
+    },
+    async setOverallFeedback(attemptId, text) { state.attempts.find((a) => a.attemptId === attemptId).overallFeedback = text; },
     async findAnswerContext(answerId) { const ans = state.answers.find((x) => x.answerId === answerId); return ans ? ansContext(ans) : null; },
     // Giáo viên phụ trách lớp của đề chứa tệp đính kèm này? (mô phỏng gradingRepository.teacherCanViewAttemptFile)
     async teacherCanViewAttemptFile(teacherId, fileId) {
@@ -789,6 +842,14 @@ function createMemoryRepos() {
         submissionsSince: state.attempts.filter((a) => isFinishedStatus(a.status) && a.submittedAt && a.submittedAt >= since).length,
         pendingGradingCount: state.attempts.filter((a) => isFinishedStatus(a.status) && ['pending', 'partial'].includes(a.gradingStatus)).length,
       };
+    },
+    async submissionsByDay({ since }) {
+      const by = new Map();
+      for (const a of state.attempts.filter((x) => isFinishedStatus(x.status) && x.submittedAt && x.submittedAt >= since)) {
+        const day = new Date(a.submittedAt).toISOString().slice(0, 10);
+        by.set(day, (by.get(day) ?? 0) + 1);
+      }
+      return [...by].map(([day, count]) => ({ day, count }));
     },
     async skillRowsAll() {
       const by = new Map();

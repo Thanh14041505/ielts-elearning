@@ -3,7 +3,7 @@
  * Mỗi editor nhận: content, answerKey, onContent(next), onAnswerKey(next), fe (lỗi theo field từ API 422).
  */
 import { Button, Field } from '../../components/ui';
-import { BLANK_RE, TFNG_SETS, choiceKey, tfngOptions, tfngVariant } from './questionTypes';
+import { BLANK_RE, MATCHING_MAX_HEADINGS, ROMAN, TFNG_SETS, choiceKey, tfngOptions, tfngVariant } from './questionTypes';
 
 const nextLetter = (list) => String.fromCharCode(65 + list.length); // A, B, C...
 const nextNumber = (list) => String(list.length + 1);
@@ -42,18 +42,20 @@ function AcceptedInput({ value = [], onChange, placeholder }) {
  * content { prompt, responseType: 'single_choice', options: [{ value: 'A', text }] }, answerKey { answer, acceptedAnswers, gradingMethod }.
  * Trong RowList, `id` chỉ dùng để hiển thị chữ cái; khi lưu đổi thành `value`.
  */
-function MultipleChoiceEditor({ content, answerKey, onContent, onAnswerKey, fe }) {
+function MultipleChoiceEditor({ content, answerKey, onContent, onAnswerKey, fe, matching = false }) {
   const answer = answerKey?.answer || '';
+  const maxOptions = matching ? MATCHING_MAX_HEADINGS : 8;
+  const idOf = matching ? (list) => ROMAN[list.length] : nextLetter;
   const rows = content.options.map((o) => ({ id: o.value, text: o.text }));
   return (
     <>
       <Field label="Câu hỏi" error={fe['content.prompt']}>
         <textarea rows={2} value={content.prompt} onChange={(e) => onContent({ ...content, prompt: e.target.value })} />
       </Field>
-      <Field label="Các lựa chọn — chọn đáp án đúng" hint="Tối đa 8 lựa chọn" error={fe['content.options'] || fe['answerKey.answer'] || fe['answerKey.acceptedAnswers']}>
-        <RowList rows={rows} min={2} makeId={nextLetter} placeholder="Nội dung lựa chọn"
+      <Field label={matching ? 'Danh sách tiêu đề — chọn tiêu đề đúng cho mục này' : 'Các lựa chọn — chọn đáp án đúng'} hint={`Tối đa ${maxOptions} lựa chọn`} error={fe['content.options'] || fe['answerKey.answer'] || fe['answerKey.acceptedAnswers']}>
+        <RowList rows={rows} min={2} makeId={idOf} placeholder={matching ? 'Nội dung tiêu đề' : 'Nội dung lựa chọn'}
           onChange={(next, removedAt) => {
-            if (next.length > 8) return;
+            if (next.length > maxOptions) return;
             onContent({ ...content, options: next.map((r) => ({ value: r.id, text: r.text })) });
             // Xóa một lựa chọn làm chữ cái phía sau dồn lên: dời đáp án theo, hoặc bỏ chọn nếu xóa đúng đáp án.
             if (removedAt !== undefined && answer) {
@@ -69,7 +71,117 @@ function MultipleChoiceEditor({ content, answerKey, onContent, onAnswerKey, fe }
             </label>
           )} />
       </Field>
-      <small className="muted">Dạng "chọn 2 đáp án" chưa hỗ trợ (backend hiện chỉ có một đáp án đúng).</small>
+    </>
+  );
+}
+
+/**
+ * Chọn NHIỀU đáp án (IELTS "Choose TWO letters"). Backend bắt: 3-10 lựa chọn, selectCount 2-5 và PHẢI nhỏ hơn số lựa chọn,
+ * đáp án đúng phải có ĐÚNG selectCount giá trị. Học viên chọn ít hơn vẫn được điểm một phần (mỗi đáp án đúng 1 điểm).
+ */
+function MultipleSelectEditor({ content, answerKey, onContent, onAnswerKey, fe }) {
+  const answers = answerKey?.answers || [];
+  const rows = content.options.map((o) => ({ id: o.value, text: o.text }));
+  const n = content.selectCount;
+  const setKey = (next) => onAnswerKey({ ...answerKey, gradingMethod: 'normalized_exact', answers: next });
+  const toggle = (id) => setKey(answers.includes(id) ? answers.filter((x) => x !== id) : [...answers, id]);
+  return (
+    <>
+      <Field label="Câu hỏi" error={fe['content.prompt']}>
+        <textarea rows={2} value={content.prompt} onChange={(e) => onContent({ ...content, prompt: e.target.value })} />
+      </Field>
+      <div className="two-col">
+        <Field label="Số đáp án phải chọn" hint="Từ 2 đến 5, và ít hơn số lựa chọn" error={fe['content.selectCount']}>
+          <input type="number" min={2} max={5} value={n}
+            onChange={(e) => { onContent({ ...content, selectCount: Number(e.target.value) }); setKey(answers.slice(0, Number(e.target.value))); }} />
+        </Field>
+        <small className="muted">Đã tick {answers.length}/{n} đáp án đúng.</small>
+      </div>
+      <Field label={`Các lựa chọn — tick đúng ${n} đáp án`} hint="Từ 3 đến 10 lựa chọn" error={fe['content.options'] || fe['answerKey.answers']}>
+        <RowList rows={rows} min={3} makeId={nextLetter} placeholder="Nội dung lựa chọn"
+          onChange={(next, removedAt) => {
+            if (next.length > 10) return;
+            onContent({ ...content, options: next.map((r) => ({ value: r.id, text: r.text })) });
+            // Xóa một lựa chọn làm chữ cái phía sau dồn lên: dời các đáp án đã tick theo, bỏ tick nếu xóa đúng đáp án.
+            if (removedAt !== undefined) {
+              setKey(answers.filter((a) => rows.findIndex((r) => r.id === a) !== removedAt)
+                .map((a) => { const at = rows.findIndex((r) => r.id === a); return at > removedAt ? next[at - 1].id : a; }));
+            }
+          }}
+          renderExtra={(o) => (
+            <label className="check">
+              <input type="checkbox" checked={answers.includes(o.id)} onChange={() => toggle(o.id)} />
+              Đúng
+            </label>
+          )} />
+      </Field>
+    </>
+  );
+}
+
+/**
+ * Soạn cả BỘ ghép tiêu đề trong một lần (backend thật): danh sách tiêu đề + các mục cần ghép, mỗi mục chọn tiêu đề đúng.
+ * Lưu thành một nhóm + N câu `matching` (xem questionTypes.newMatchingSet). Chỉ dùng khi TẠO MỚI.
+ */
+function MatchingSetEditor({ content, onContent, fe }) {
+  const headings = content.headings;
+  const setItem = (i, patch) => onContent({ ...content, items: content.items.map((it, j) => (j === i ? { ...it, ...patch } : it)) });
+  const removeHeading = (i) => {
+    const gone = headings[i].value;
+    const next = headings.filter((_, j) => j !== i).map((h, j) => ({ ...h, value: ROMAN[j] }));
+    // Xóa một tiêu đề làm các số La Mã phía sau dồn lên: dời đáp án theo, bỏ chọn nếu đang chọn đúng tiêu đề bị xóa.
+    const remap = (a) => { if (!a) return ''; if (a === gone) return ''; const at = ROMAN.indexOf(a); return at > i ? ROMAN[at - 1] : a; };
+    onContent({ ...content, headings: next, items: content.items.map((it) => ({ ...it, answer: remap(it.answer) })) });
+  };
+  return (
+    <>
+      <div className="two-col">
+        <Field label="Tên bộ câu hỏi" hint="Để tìm lại trong ngân hàng, vd: Reading 12 — Matching headings" error={fe.title}>
+          <input value={content.title} maxLength={200} onChange={(e) => onContent({ ...content, title: e.target.value })} />
+        </Field>
+        <Field label="Hướng dẫn">
+          <input value={content.instructions} onChange={(e) => onContent({ ...content, instructions: e.target.value })} />
+        </Field>
+      </div>
+      <Field label="Đoạn văn (không bắt buộc)" hint="Hiện cho học viên phía trên các câu của bộ này">
+        <textarea rows={4} value={content.passageText} onChange={(e) => onContent({ ...content, passageText: e.target.value })} />
+      </Field>
+      <div className="two-col">
+        <Field label="Danh sách tiêu đề (i, ii, iii…)" hint={`Tối đa ${MATCHING_MAX_HEADINGS}; nên có vài tiêu đề gây nhiễu`}>
+          <div className="stack tight">
+            {headings.map((h, i) => (
+              <div key={i} className="option-row">
+                <span className="option-id">{h.value}</span>
+                <input value={h.text} placeholder="Nội dung tiêu đề"
+                  onChange={(e) => onContent({ ...content, headings: headings.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} />
+                <Button type="button" variant="ghost" disabled={headings.length <= 2} onClick={() => removeHeading(i)} title="Xóa">✕</Button>
+              </div>
+            ))}
+            <div>
+              <Button type="button" variant="ghost" disabled={headings.length >= MATCHING_MAX_HEADINGS}
+                onClick={() => onContent({ ...content, headings: [...headings, { value: ROMAN[headings.length], text: '' }] })}>+ Thêm tiêu đề</Button>
+            </div>
+          </div>
+        </Field>
+        <Field label="Các mục cần ghép — chọn tiêu đề đúng" error={fe.questions}>
+          <div className="stack tight">
+            {content.items.map((it, i) => (
+              <div key={i} className="option-row">
+                <input value={it.prompt} placeholder="vd: Paragraph A" onChange={(e) => setItem(i, { prompt: e.target.value })} />
+                <select className="narrow-select" value={it.answer} onChange={(e) => setItem(i, { answer: e.target.value })}>
+                  <option value="">→ ?</option>
+                  {headings.map((h) => <option key={h.value} value={h.value}>→ {h.value}</option>)}
+                </select>
+                <Button type="button" variant="ghost" disabled={content.items.length <= 1} onClick={() => onContent({ ...content, items: content.items.filter((_, j) => j !== i) })} title="Xóa">✕</Button>
+              </div>
+            ))}
+            <div>
+              <Button type="button" variant="ghost" disabled={content.items.length >= 60}
+                onClick={() => onContent({ ...content, items: [...content.items, { prompt: `Paragraph ${String.fromCharCode(65 + content.items.length)}`, answer: '' }] })}>+ Thêm mục</Button>
+            </div>
+          </div>
+        </Field>
+      </div>
     </>
   );
 }
@@ -240,7 +352,10 @@ export function QuestionEditor({ type, ...props }) {
     case 'multiple_choice': return <MultipleChoiceEditor {...props} />;
     case 'fill_blank': return <FillBlankEditor {...props} />;
     case 'true_false_not_given': return <TfngEditor {...props} />;
-    case 'matching': return <MatchingEditor {...props} />;
+    // Câu matching của backend thật: một mục (danh sách tiêu đề + một đáp án) nên soạn như trắc nghiệm; mô hình `items/options/pairs` là của bản mock.
+    case 'matching': return props.content?.items ? <MatchingEditor {...props} /> : <MultipleChoiceEditor {...props} matching />;
+    case 'matching_set': return <MatchingSetEditor {...props} />;
+    case 'multiple_select': return <MultipleSelectEditor {...props} />;
     case 'short_answer': return <ShortAnswerEditor {...props} />;
     case 'essay': return <EssayEditor {...props} />;
     case 'file_submission': return <EssayEditor {...props} isFile />;
@@ -290,9 +405,35 @@ export function QuestionPreview({ type, content }) {
           </div>
         </div>
       );
+    case 'multiple_select':
+      return (
+        <div className="stack tight">
+          <p className="prewrap">{c.prompt || '…'}</p>
+          <small className="muted">Chọn {c.selectCount} đáp án</small>
+          {c.options?.map((o) => <label key={o.value} className="check"><input type="checkbox" disabled /><strong>{o.value}.</strong> {o.text}</label>)}
+        </div>
+      );
+    case 'matching_set':
+      return (
+        <div className="stack tight">
+          <p>{c.instructions}</p>
+          {c.passageText && <p className="prewrap small">{c.passageText}</p>}
+          <ul className="plain">{c.headings?.map((h) => <li key={h.value}><strong>{h.value}</strong> {h.text}</li>)}</ul>
+          <ol className="plain">{c.items?.map((it, i) => <li key={i}>{it.prompt} <select disabled><option>—</option></select></li>)}</ol>
+        </div>
+      );
     case 'fill_blank':
       return <FillBlankText prompt={c.prompt || '…'} input={<input className="blank" disabled placeholder={c.placeholder || ''} />} maxWords={c.maxWords} />;
     case 'matching':
+      // Một mục của backend thật: đề + danh sách tiêu đề dạng lựa chọn (không có items/options.id của bản mock).
+      if (!c.items) {
+        return (
+          <div className="stack tight">
+            <p className="prewrap">{c.prompt || '…'}</p>
+            {c.options?.map((o) => <label key={o.value} className="check"><input type="radio" name="pv" disabled /><strong>{o.value}.</strong> {o.text}</label>)}
+          </div>
+        );
+      }
       return (
         <div className="stack tight">
           <p>{c.prompt}</p>

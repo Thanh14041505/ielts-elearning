@@ -1438,8 +1438,8 @@ Tất cả chạy trong thư mục `backend/`.
 |---|---|---|---|
 | `npm run check` | không | kiểm tra cú pháp mọi file | `Đã kiểm tra 164 file, 0 lỗi.` |
 | `npm run lint` | không | ESLint: lỗi thật (biến không khai báo/thừa...), không áp phong cách | không in gì = sạch |
-| `npm test` | không | test API với repository giả lập | `# tests 284`, `# pass 284`, `# fail 0` |
-| `npm run test:integration` | **có** | test trên MySQL thật | `# tests 286`, `# pass 286`, `# fail 0` |
+| `npm test` | không | test API với repository giả lập | `# tests 300`, `# pass 300`, `# fail 0` |
+| `npm run test:integration` | **có** | test trên MySQL thật | `# tests 300`, `# pass 300`, `# fail 0` |
 | `npm run smoke` | có + server đang chạy | chạy luồng thật qua HTTP | `139 đạt, 0 lỗi` |
 | `npm run db:setup` | có (không cần CLI `mysql`) | dựng database từ `sql/01..03`; từ chối ghi đè DB đã có bảng | `✔ Database ... sẵn sàng (27 bảng ...)` |
 | `npm run files:cleanup` | có | liệt kê (dry-run) hoặc xóa (`-- --apply`) tệp mồ côi cũ hơn 7 ngày | `[dry-run] Tìm thấy N tệp mồ côi ...` |

@@ -62,6 +62,7 @@ Không có mật khẩu mặc định nào trong code hoặc SQL.
 | `npm run attempts:finalize` | Quét và **chốt** các lượt làm bài đã quá hạn mà không ai chạm tới (đặt cron / Task Scheduler mỗi 1–5 phút). Không bắt buộc cho tính đúng đắn (lượt quá hạn cũng được chốt ngay khi có request chạm tới) nhưng giúp trạng thái/thống kê không bị treo ở `in_progress`. Chạy thừa hoặc song song vẫn an toàn |
 | `npm run seed:admin` | Tạo Admin đầu tiên |
 | `npm run seed:demo-questions` | Nạp ngân hàng câu hỏi demo từ `demo-data/question_bank_demo.json` (thêm `-- --dry-run` để chỉ kiểm tra, `-- --audio-dir <thư mục>` để kèm file audio). Xem `demo-data/README.md` |
+| `npm run seed:demo-classroom` | Dựng lớp demo hoàn chỉnh qua API của server ĐANG CHẠY: giáo viên, 3 học viên, khóa học + bài học, lớp, đề 4 kỹ năng đã publish và 1 bài làm mẫu chờ chấm. Cần `ADMIN_EMAIL`/`ADMIN_PASSWORD` (và `DEMO_PASSWORD`, bỏ trống thì sinh ngẫu nhiên và in một lần); chạy `seed:demo-questions` trước. Chạy lại không tạo trùng. |
 
 Tạo database test: `sed 's/ielts_elearning/ielts_elearning_test/g' sql/0{1,2,3}_*.sql | mysql -u root -p`, rồi chạy
 `DB_NAME=ielts_elearning_test npm run test:integration`.

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { usersApi } from '../../api/services';
 import { ROLE_LABELS } from '../../auth/roles';
+import ExcelImportCard from '../imports/ExcelImportCard';
 import { useAuth } from '../../auth/AuthContext';
 import { useAsync } from '../../components/useAsync';
 import { formatDate } from '../../components/format';
@@ -12,6 +13,7 @@ export default function UsersPage() {
   const { user: me } = useAuth();
   const [filter, setFilter] = useState({ page: 1, pageSize: 20, q: '', roleCode: '', status: '' });
   const [showForm, setShowForm] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [actionError, setActionError] = useState(null);
   const list = useAsync(() => usersApi.list(filter), [filter]);
 
@@ -28,7 +30,13 @@ export default function UsersPage() {
   return (
     <>
       <PageHeader title="Người dùng" subtitle="Tạo tài khoản giáo viên, cán bộ, học viên; khóa/mở tài khoản"
-        actions={<Button onClick={() => setShowForm((v) => !v)}>{showForm ? 'Đóng' : '+ Tạo người dùng'}</Button>} />
+        actions={(
+          <>
+            <Button variant="ghost" onClick={() => setShowImport((v) => !v)}>{showImport ? 'Đóng nhập Excel' : 'Nhập học viên từ Excel'}</Button>
+            <Button onClick={() => setShowForm((v) => !v)}>{showForm ? 'Đóng' : '+ Tạo người dùng'}</Button>
+          </>
+        )} />
+      {showImport && <ExcelImportCard kind="students" />}
 
       {showForm && <CreateUserForm onCreated={() => { setShowForm(false); list.reload(); }} />}
 

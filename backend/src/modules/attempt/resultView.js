@@ -80,6 +80,8 @@ function toReleasedResult({ attempt, assessment, state, sections, items, answers
   return {
     ...toResultStatus(attempt, assessment, state),
     score: scoreBlock(attempt, { correctCount, answeredCount, totalQuestions, pendingCount }),
+    // Nhận xét chung của giáo viên cho cả lượt: chỉ có trong kết quả ĐÃ công bố (cùng hàng rào với nhận xét từng câu).
+    overallFeedback: attempt.overallFeedback ?? null,
     assessment: { id: assessment.assessmentId, title: assessment.title, type: assessment.type },
     sections: outSections,
   };

@@ -182,3 +182,7 @@ Nếu Claude tạo cấu trúc khác, cần cập nhật README để đúng v�
 **Người phụ trách FE:** React layouts/pages/forms, state và route guard phía UI, timer hiển thị, answer autosave qua API client, dashboard, test/manual interactions. FE không được là nơi duy nhất thực hiện kiểm tra quyền hoặc deadline.
 
 **Cả hai:** review API contract, chuẩn bị demo data, tích hợp theo từng module, regression test và chuẩn bị kịch bản bảo vệ.
+
+## Tích hợp FE ↔ BE
+
+FE mặc định gọi API thật của backend qua lớp adapter `frontend/src/api/real/`. Cách chạy, phạm vi đã kiểm chứng và danh sách việc còn thiếu: **`docs/FE_BE_INTEGRATION.md`**.

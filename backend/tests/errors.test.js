@@ -43,6 +43,14 @@ test('loadConfig: thiếu/ngắn JWT secret làm khởi động thất bại', (
   assert.throws(() => loadConfig({ JWT_ACCESS_SECRET: 'short' }), /32/);
 });
 
+test('loadConfig: COOKIE_SAMESITE mặc định lax; none bắt buộc COOKIE_SECURE=true; giá trị lạ bị từ chối', () => {
+  const base = { JWT_ACCESS_SECRET: 'x'.repeat(40) };
+  assert.equal(loadConfig(base).auth.cookieSameSite, 'lax');
+  assert.equal(loadConfig({ ...base, COOKIE_SAMESITE: 'none', COOKIE_SECURE: 'true' }).auth.cookieSameSite, 'none');
+  assert.throws(() => loadConfig({ ...base, COOKIE_SAMESITE: 'none' }), /COOKIE_SECURE/);
+  assert.throws(() => loadConfig({ ...base, COOKIE_SAMESITE: 'whatever' }), /COOKIE_SAMESITE/);
+});
+
 test('loadConfig: production bắt buộc COOKIE_SECURE=true và secret không phải placeholder', () => {
   const base = { NODE_ENV: 'production', JWT_ACCESS_SECRET: 'x'.repeat(40) };
   assert.throws(() => loadConfig(base), /COOKIE_SECURE/);

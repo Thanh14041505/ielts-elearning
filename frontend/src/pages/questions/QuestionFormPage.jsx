@@ -1,22 +1,36 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { questionsApi } from '../../api/services';
+import { USE_MOCK_QUESTIONS, questionsApi } from '../../api/services';
 import { useAsync } from '../../components/useAsync';
 import { useAuth } from '../../auth/AuthContext';
 import { formatDate } from '../../components/format';
 import { Alert, Button, Card, Field, PageHeader, Spinner, StatusBadge } from '../../components/ui';
-import { DIFFICULTIES, QUESTION_TYPES, SKILLS } from './questionTypes';
+import { DIFFICULTIES, QUESTION_TYPES, SKILLS, newMatchingSet, typeOptions } from './questionTypes';
 import { QuestionEditor, QuestionPreview } from './QuestionEditors';
 
 // Kỹ năng gợi ý khi đổi dạng câu hỏi (vẫn cho chọn lại).
 const DEFAULT_SKILL = { essay: 'writing', file_submission: 'speaking' };
 
+const REAL_BACKEND = !USE_MOCK_QUESTIONS;
+
 function blankQuestion(type = 'multiple_choice') {
   const t = QUESTION_TYPES[type];
+  // Backend thật: "Ghép nối" mới = soạn cả BỘ (nhóm + N câu) trong một lần lưu; mock giữ mô hình items/options/pairs.
+  const matchingSet = REAL_BACKEND && type === 'matching';
   return {
-    type: type, skill: DEFAULT_SKILL[type] || 'reading', topicId: '', difficulty: 'medium', points: 1,
-    content: t.newContent(), answerKey: t.newAnswerKey(), rubric: t.newRubric ? t.newRubric() : null, explanation: '', status: 'draft',
+    type: type, skill: DEFAULT_SKILL[type] || 'reading', topicId: '', difficulty: 'medium',
+    points: type === 'multiple_select' ? 2 : 1, // chọn nhiều đáp án: mặc định mỗi đáp án đúng 1 điểm
+    content: matchingSet ? newMatchingSet() : t.newContent(), answerKey: matchingSet ? null : t.newAnswerKey(), rubric: t.newRubric ? t.newRubric() : null, explanation: '', status: 'draft',
   };
+}
+
+/** Kiểm tra bộ ghép nối trước khi gửi (backend vẫn kiểm tra lại); trả về thông báo lỗi hoặc null. */
+function matchingSetProblem(c) {
+  if (!c.title.trim()) return 'Hãy đặt tên cho bộ câu hỏi.';
+  if (c.headings.some((h) => !h.text.trim())) return 'Mọi tiêu đề đều cần nội dung.';
+  if (c.items.some((it) => !it.prompt.trim())) return 'Mọi mục cần ghép đều cần nội dung.';
+  if (c.items.some((it) => !it.answer)) return 'Hãy chọn tiêu đề đúng cho từng mục.';
+  return null;
 }
 
 // Dọn dữ liệu trước khi gửi: bỏ khoảng trắng thừa và đáp án rỗng, đổi topicId '' -> null.
@@ -54,17 +68,28 @@ export default function QuestionFormPage() {
 
   if (existing.loading || !q) return existing.error ? <Alert error={existing.error} /> : <Spinner />;
 
+  const isSet = REAL_BACKEND && isNew && q.type === 'matching' && 'headings' in (q.content || {});
   const set = (patch) => { setSaved(false); setError(null); setQ((prev) => ({ ...prev, ...patch })); };
   const changeType = (type) => {
     if (type === q.type) return;
     const b = blankQuestion(type);
-    set({ type: type, content: b.content, answerKey: b.answerKey, rubric: b.rubric, skill: DEFAULT_SKILL[type] || q.skill });
+    set({ type: type, content: b.content, answerKey: b.answerKey, rubric: b.rubric, skill: DEFAULT_SKILL[type] || q.skill, ...(type === 'multiple_select' ? { points: b.points } : {}) });
   };
 
   const save = async (status) => {
     setSaving(true);
     setError(null);
     try {
+      if (isSet) {
+        const problem = matchingSetProblem(q.content);
+        if (problem) throw new Error(problem);
+        await questionsApi.createMatchingSet({
+          skill: q.skill, topicId: q.topicId ? Number(q.topicId) : null, difficulty: q.difficulty, points: Number(q.points),
+          explanation: q.explanation || null, status, ...q.content,
+        });
+        navigate('/questions');
+        return;
+      }
       const payload = toPayload(q, status);
       const result = isNew ? await questionsApi.create(payload) : await questionsApi.update(q.id, payload);
       if (isNew) navigate(`/questions/${result.id}`, { replace: true });
@@ -88,6 +113,8 @@ export default function QuestionFormPage() {
 
   const fe = error?.fieldErrors || {};
   const typeInfo = QUESTION_TYPES[q.type];
+  // Đang tạo MỚI một bộ ghép nối (backend thật); câu matching đã có (một mục) soạn như trắc nghiệm.
+  const editorType = isSet ? 'matching_set' : q.type;
 
   return (
     <>
@@ -105,7 +132,7 @@ export default function QuestionFormPage() {
             <div className="form-grid">
               <Field label="Dạng câu hỏi" hint={!isNew ? 'Không đổi được sau khi tạo' : typeInfo.autoGraded ? 'Tự chấm' : 'Giáo viên chấm tay'}>
                 <select value={q.type} disabled={!isNew} onChange={(e) => changeType(e.target.value)}>
-                  {Object.entries(QUESTION_TYPES).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}
+                  {typeOptions(REAL_BACKEND).map(([k, v]) => <option key={k} value={k}>{k === 'matching' && REAL_BACKEND ? 'Ghép nối (bộ nhiều mục)' : v.name}</option>)}
                 </select>
               </Field>
               <Field label="Kỹ năng" error={fe.skill}>
@@ -124,7 +151,7 @@ export default function QuestionFormPage() {
                   {DIFFICULTIES.map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}
                 </select>
               </Field>
-              <Field label="Điểm" error={fe.points}>
+              <Field label={isSet ? 'Điểm mỗi mục' : 'Điểm'} error={fe.points} hint={q.type === 'multiple_select' ? 'Mặc định = số đáp án phải chọn' : undefined}>
                 <input type="number" min={0} step={0.5} value={q.points} onChange={(e) => set({ points: e.target.value })} />
               </Field>
             </div>
@@ -132,8 +159,8 @@ export default function QuestionFormPage() {
 
           <Card title={`Nội dung & đáp án — ${typeInfo.name}`}>
             <div className="stack">
-              <QuestionEditor type={q.type} content={q.content} answerKey={q.answerKey} rubric={q.rubric} fe={fe}
-                onContent={(content) => set({ content })} onAnswerKey={(answerKey) => set({ answerKey })} onRubric={(rubric) => set({ rubric })} />
+              <QuestionEditor type={editorType} content={q.content} answerKey={q.answerKey} rubric={q.rubric} fe={fe}
+                onContent={(content) => set({ content, ...(q.type === 'multiple_select' && content.selectCount !== q.content.selectCount && Number(q.points) === q.content.selectCount ? { points: content.selectCount } : {}) })} onAnswerKey={(answerKey) => set({ answerKey })} onRubric={(rubric) => set({ rubric })} />
               <Field label="Giải thích (hiện cho học viên sau khi công bố kết quả)">
                 <textarea rows={2} value={q.explanation} onChange={(e) => set({ explanation: e.target.value })} />
               </Field>
@@ -151,7 +178,7 @@ export default function QuestionFormPage() {
         <aside>
           <Card title="Học viên sẽ thấy">
             <div className="preview">
-              <QuestionPreview type={q.type} content={q.content} />
+              <QuestionPreview type={editorType} content={q.content} />
             </div>
             <p className="muted small">Đáp án và rubric không bao giờ hiện ở đây — backend cũng không gửi chúng cho học viên.</p>
           </Card>

@@ -376,3 +376,99 @@ test('Lượt tự chốt khi hết giờ vẫn vào hàng đợi và chấm đ�
   // Lượt đang làm dở: không vào hàng đợi và không có answerId để chấm
   const doing = (await w.start(t.id)).body.data; assert.equal(doing.status, 'in_progress');
 });
+
+test('Hàng đợi: mỗi dòng kèm tiến độ chấm của CẢ LƯỢT (đã chấm x/y câu, trạng thái lượt) và cập nhật khi chấm', async () => {
+  const w = await world();
+  const t = await writingTest(w);
+  const att = await sit(w, t, { e1: words(150), e2: words(250) });
+  const rows = async (status = 'pending') => (await queue(w, 'teacherA', `?status=${status}`)).body.data;
+
+  const first = await rows();
+  assert.equal(first.length, 2);
+  for (const r of first) assert.deepEqual(r.attempt, { gradingStatus: 'pending', manualCount: 2, gradedCount: 0 });
+
+  const ids = await answerIds(w);
+  const e1Id = ids[`${att.id}:${t.aq[1]}`];
+  await w.ok(grade(w, e1Id, 'teacherA', { rubricScores: sc(7, 7, 7, 7) }), 200);
+
+  const pending = await rows();
+  assert.equal(pending.length, 1, 'câu đã chấm rời khỏi tab chờ chấm');
+  assert.deepEqual(pending[0].attempt, { gradingStatus: 'partial', manualCount: 2, gradedCount: 1 });
+  const graded = await rows('graded');
+  assert.deepEqual(graded[0].attempt, { gradingStatus: 'partial', manualCount: 2, gradedCount: 1 }, 'tiến độ là của cả lượt, giống nhau ở hai tab');
+
+  await w.ok(grade(w, pending[0].answerId, 'teacherA', { rubricScores: sc(6, 6, 6, 6) }), 200);
+  const done = await rows('graded');
+  assert.equal(done.length, 2);
+  for (const r of done) assert.deepEqual(r.attempt, { gradingStatus: 'completed', manualCount: 2, gradedCount: 2 });
+});
+
+test('Kết quả theo đề với essay: chờ chấm -> có pendingAttemptId và chưa có điểm; chấm xong -> graded, điểm tổng và gradingStatus completed', async () => {
+  const w = await world();
+  const t = await writingTest(w);
+  const att = await sit(w, t, { e1: words(150), e2: words(250) });
+  const res = async () => (await w.call('get', `/assessments/${t.id}/results`, w.tokens.teacherA)).body.data.students.find((s) => s.id === w.users.student1.userId);
+
+  const pending = await res();
+  assert.deepEqual([pending.state, pending.pendingGradingCount, pending.pendingAttemptId, pending.best], ['pending_grading', 1, att.id, null]);
+
+  const ids = await answerIds(w);
+  await w.ok(grade(w, ids[`${att.id}:${t.aq[1]}`], 'teacherA', { rubricScores: sc(7, 7, 7, 7) }), 200);
+  assert.equal((await res()).state, 'pending_grading', 'còn một câu chưa chấm');
+  await w.ok(grade(w, ids[`${att.id}:${t.aq[2]}`], 'teacherA', { rubricScores: sc(9, 9, 9, 9) }), 200);
+
+  const done = await res();
+  assert.deepEqual([done.state, done.pendingAttemptId, done.best.attemptId, done.best.gradingStatus], ['graded', null, att.id, 'completed']);
+  assert.equal(done.best.maxScore, 28, 'mc 1 + essay 9 + essay 18');
+});
+
+test('Nhận xét chung cho cả lượt: quyền, đặt/sửa/xóa, không đụng điểm; học viên chỉ thấy khi kết quả đã công bố', async () => {
+  const w = await world();
+  const t = await writingTest(w);
+  const draft = await sit(w, t, { e1: words(150), e2: undefined, submit: false });
+  const url = (id) => `/grading/attempts/${id}/overall-feedback`;
+  const put = (id, who, body) => w.call('put', url(id), w.tokens[who], body);
+
+  assert.equal((await put(draft.id, 'teacherA', { overallFeedback: 'x' })).status, 409, 'lượt chưa nộp');
+  assert.equal((await put(draft.id, 'teacherA', { overallFeedback: 'x' })).body.error.code, 'ATTEMPT_NOT_SUBMITTED');
+  await w.ok(w.submit(draft.id, 'student1'), 200);
+
+  // Quyền và dữ liệu sai.
+  assert.equal((await put(draft.id, 'manager', { overallFeedback: 'x' })).status, 403, 'Manager chỉ xem');
+  assert.equal((await put(draft.id, 'teacherB', { overallFeedback: 'x' })).status, 403, 'giáo viên lớp khác');
+  assert.equal((await put(draft.id, 'student1', { overallFeedback: 'x' })).status, 403);
+  assert.equal((await w.call('put', url(draft.id), null, { overallFeedback: 'x' })).status, 401);
+  assert.equal((await put(999999, 'admin', { overallFeedback: 'x' })).status, 404);
+  assert.equal((await put(draft.id, 'teacherA', { overallFeedback: 'a'.repeat(2001) })).status, 422);
+  assert.equal((await put(draft.id, 'teacherA', {})).status, 422, 'thiếu trường');
+  assert.equal((await put(draft.id, 'teacherA', { overallFeedback: 'x', extra: 1 })).status, 422);
+
+  // Giáo viên đặt nhận xét: được trim, không đổi điểm/trạng thái chấm.
+  const before = (await queue(w, 'teacherA')).body.data[0];
+  const set = await put(draft.id, 'teacherA', { overallFeedback: '  Bài viết mạch lạc, cần mở rộng từ vựng.  ' });
+  assert.equal(set.status, 200, JSON.stringify(set.body));
+  assert.deepEqual(set.body.data, { attemptId: draft.id, overallFeedback: 'Bài viết mạch lạc, cần mở rộng từ vựng.' });
+  const after = (await queue(w, 'teacherA')).body.data[0];
+  assert.deepEqual([after.attempt, after.gradingStatus], [before.attempt, before.gradingStatus], 'không đụng tiến độ chấm');
+
+  // Staff thấy ở màn chấm; học viên CHƯA thấy (kết quả chưa công bố).
+  const ids = await answerIds(w);
+  const detail = (await w.call('get', `/answers/${ids[`${draft.id}:${t.aq[1]}`]}`, w.tokens.manager)).body.data;
+  assert.equal(detail.attemptOverallFeedback, 'Bài viết mạch lạc, cần mở rộng từ vựng.');
+  const hidden = (await result(w, draft.id)).body.data;
+  assert.equal(hidden.released, false);
+  assert.equal(JSON.stringify(hidden).includes('mạch lạc'), false, 'chưa công bố thì không lộ nhận xét');
+
+  // Chấm xong => công bố => học viên thấy nhận xét chung.
+  await w.ok(grade(w, ids[`${draft.id}:${t.aq[1]}`], 'teacherA', { rubricScores: sc(7, 7, 7, 7) }), 200);
+  const shown = (await result(w, draft.id)).body.data;
+  assert.equal(shown.released, true);
+  assert.equal(shown.overallFeedback, 'Bài viết mạch lạc, cần mở rộng từ vựng.');
+
+  // Chấm lại không làm mất nhận xét chung; rỗng/null = xóa.
+  await w.ok(grade(w, ids[`${draft.id}:${t.aq[1]}`], 'teacherA', { rubricScores: sc(8, 8, 8, 8) }), 200);
+  assert.equal((await result(w, draft.id)).body.data.overallFeedback, 'Bài viết mạch lạc, cần mở rộng từ vựng.');
+  assert.deepEqual((await put(draft.id, 'admin', { overallFeedback: '   ' })).body.data, { attemptId: draft.id, overallFeedback: null });
+  assert.equal((await result(w, draft.id)).body.data.overallFeedback, null);
+  assert.equal((await put(draft.id, 'teacherA', { overallFeedback: null })).status, 200);
+});

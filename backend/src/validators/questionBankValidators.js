@@ -18,11 +18,20 @@ const skillsAndTopics = {
   topicCreate: { body: z.object({ name: text(120).min(1), slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Chỉ gồm chữ thường, số và "-"').max(120).optional(), description: text(500).optional() }).strict() },
 };
 
+// Câu con khi tạo nhóm trọn bộ: giống tạo câu thường nhưng KHÔNG có skillCode (lấy theo nhóm), groupId (là nhóm đang tạo)
+// và groupPosition (theo thứ tự mảng, từ 1). `status` mặc định theo nhóm.
+const groupChildQuestion = z.object({
+  type: questionType, difficulty: difficulty.default('medium'), topicId: z.number().int().positive().optional(),
+  content: jsonObject, answerKey: jsonObject.nullable().optional(), explanation: text(5000).optional(),
+  points: z.number().positive().max(100).optional(), status: status.optional(),
+}).strict();
 const groupCreate = {
   body: z.object({
     skillCode, title: text(200).min(1), instructions: text(5000).optional(), passageText: text(100000).optional(),
     topicId: z.number().int().positive().optional(), audioFileId: z.number().int().positive().optional(),
     status: status.default('draft'),
+    // Tùy chọn: tạo luôn các câu con trong MỘT transaction (một lỗi thì không tạo gì).
+    questions: z.array(groupChildQuestion).max(60).optional(),
   }).strict(),
 };
 const groupList = {

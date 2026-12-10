@@ -11,6 +11,7 @@ import CoursesPage from './pages/courses/CoursesPage';
 import CourseDetailPage from './pages/courses/CourseDetailPage';
 import ClassesPage from './pages/classes/ClassesPage';
 import ClassDetailPage from './pages/classes/ClassDetailPage';
+import ClassAnalyticsPage from './pages/classes/ClassAnalyticsPage';
 import LessonPage from './pages/lessons/LessonPage';
 import MyProgressPage from './pages/student/MyProgressPage';
 import QuestionsPage from './pages/questions/QuestionsPage';
@@ -83,6 +84,9 @@ export default function App() {
           </Route>
           <Route element={<RequireAuth roles={['admin', 'manager']} />}>
             <Route path="analytics" element={<AnalyticsPage />} />
+          </Route>
+          <Route element={<RequireAuth roles={['admin', 'manager', 'teacher']} />}>
+            <Route path="classes/:classId/analytics" element={<ClassAnalyticsPage />} />
           </Route>
         </Route>
       </Route>

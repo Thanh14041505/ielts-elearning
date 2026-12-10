@@ -75,18 +75,85 @@ function createAssessmentRepository(pool) {
     } finally { conn.release(); }
   }
 
+  // Chèn dòng đề nháp bằng `executor` (pool hoặc một connection đang trong transaction).
+  async function insertAssessment(executor, a) {
+    const [r] = await executor.execute(
+      `INSERT INTO assessments (class_id, title, description, assessment_type, instructions, time_limit_minutes, opens_at, closes_at, max_attempts,
+         release_policy, randomize_questions, shuffle_options, is_public_practice, status, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
+      [a.classId ?? null, a.title, a.description ?? null, a.type, a.instructions ?? null, a.timeLimitMinutes ?? null, a.opensAt ?? null, a.closesAt ?? null,
+        a.maxAttempts, a.releasePolicy, a.randomizeQuestions ? 1 : 0, a.shuffleOptions ? 1 : 0, a.isPublicPractice ? 1 : 0, a.createdBy]);
+    return Number(r.insertId);
+  }
+
+  /**
+   * Chèn cả cây phần/câu hỏi (dùng chung cho "tạo đề trọn gói" và "thay cấu trúc đề nháp").
+   * sections: [{ skillId, title, instructions, timeLimitMinutes, items: [{ questionId, type, points }] }]; vị trí đánh số từ 1 theo thứ tự mảng.
+   */
+  async function insertStructure(conn, assessmentId, sections) {
+    let sectionPos = 1;
+    for (const s of sections) {
+      const [r] = await conn.execute(
+        'INSERT INTO assessment_sections (assessment_id, skill_id, title, instructions, position, time_limit_minutes) VALUES (?, ?, ?, ?, ?, ?)',
+        [assessmentId, s.skillId, s.title, s.instructions ?? null, sectionPos, s.timeLimitMinutes ?? null]);
+      sectionPos += 1;
+      let pos = 1;
+      for (const it of s.items) {
+        await conn.execute(
+          'INSERT INTO assessment_questions (assessment_id, section_id, question_id, position, question_type, points) VALUES (?, ?, ?, ?, ?, ?)',
+          [assessmentId, Number(r.insertId), it.questionId, pos, it.type, it.points]);
+        pos += 1;
+      }
+    }
+  }
+
   return {
     // ----------------------------- Đề -----------------------------
     async create(a) {
+      try { return this.findById(await insertAssessment(pool, a)); } catch (err) { return rethrowDbError(err); }
+    },
+
+    /** Tạo đề NHÁP cùng toàn bộ phần/câu hỏi trong MỘT transaction: lỗi giữa chừng thì không để lại đề dở. */
+    async createWithStructure(a, sections) {
+      const conn = await pool.getConnection();
       try {
-        const [r] = await pool.execute(
-          `INSERT INTO assessments (class_id, title, description, assessment_type, instructions, time_limit_minutes, opens_at, closes_at, max_attempts,
-             release_policy, randomize_questions, shuffle_options, is_public_practice, status, created_by)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
-          [a.classId ?? null, a.title, a.description ?? null, a.type, a.instructions ?? null, a.timeLimitMinutes ?? null, a.opensAt ?? null, a.closesAt ?? null,
-            a.maxAttempts, a.releasePolicy, a.randomizeQuestions ? 1 : 0, a.shuffleOptions ? 1 : 0, a.isPublicPractice ? 1 : 0, a.createdBy]);
-        return this.findById(r.insertId);
-      } catch (err) { return rethrowDbError(err); }
+        await conn.beginTransaction();
+        const id = await insertAssessment(conn, a);
+        await insertStructure(conn, id, sections);
+        await conn.commit();
+        return await this.findById(id);
+      } catch (err) {
+        await conn.rollback();
+        return rethrowDbError(err);
+      } finally { conn.release(); }
+    },
+
+    /** Thay TOÀN BỘ cấu trúc của đề nháp (xóa phần/câu cũ rồi chèn cây mới) trong một transaction. Trả { notDraft } nếu đã publish. */
+    async replaceStructure(assessmentId, sections) {
+      return inDraftTx(assessmentId, async (conn) => {
+        await conn.execute('DELETE FROM assessment_sections WHERE assessment_id = ?', [assessmentId]);
+        await insertStructure(conn, assessmentId, sections);
+        return true;
+      });
+    },
+
+    /**
+     * Số phần / số câu / tổng điểm của nhiều đề bằng 2 truy vấn (cho danh sách đề, tránh N+1 ở client).
+     * Điểm: đề nháp lấy điểm hiện tại của câu hỏi (đúng như sẽ được snapshot khi publish), đề đã publish lấy điểm đã đóng băng.
+     */
+    async summaries(ids) {
+      const out = new Map(ids.map((id) => [id, { sectionCount: 0, questionCount: 0, totalPoints: 0 }]));
+      if (!ids.length) return out;
+      const [secs] = await pool.query('SELECT assessment_id, COUNT(*) AS n FROM assessment_sections WHERE assessment_id IN (?) GROUP BY assessment_id', [ids]);
+      for (const r of secs) out.get(Number(r.assessment_id)).sectionCount = Number(r.n);
+      const [qs] = await pool.query(
+        `SELECT aq.assessment_id, COUNT(*) AS n, SUM(CASE WHEN a.status = 'draft' THEN COALESCE(q.points, aq.points) ELSE aq.points END) AS pts
+           FROM assessment_questions aq
+           JOIN assessments a ON a.assessment_id = aq.assessment_id
+           LEFT JOIN questions q ON q.question_id = aq.question_id
+          WHERE aq.assessment_id IN (?) GROUP BY aq.assessment_id`, [ids]);
+      for (const r of qs) Object.assign(out.get(Number(r.assessment_id)), { questionCount: Number(r.n), totalPoints: Number(r.pts) });
+      return out;
     },
     async findById(assessmentId) {
       const [rows] = await pool.execute(`${A_SELECT} WHERE a.assessment_id = ?`, [assessmentId]);

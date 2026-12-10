@@ -275,3 +275,52 @@ test('aggregate: lượt tính được, lượt tốt nhất (hòa thì lấy l
   assert.equal(agg.submissionState([{ status: 'in_progress' }, { status: 'auto_submitted' }], asg, at0), 'submitted');
   assert.equal(agg.percentOf(1, 0), null);
 });
+
+test('Tổng quan: chuỗi lượt nộp 14 ngày UTC (điền 0 cho ngày trống), trượt theo đồng hồ server', async () => {
+  const w = await world();
+  const t = await publish(w, { maxAttempts: 3 });
+  await sit(w, t, ['B', 'B', 'TRUE', SECRET_FILL]); // 2026-12-01 09:00Z
+  await sit(w, t, ['B']);
+  w.setNow(at(T0, 2 * DAY));
+  await sit(w, t, ['B']); // 2026-12-03
+
+  const series = (await w.call('get', '/analytics/overview', w.tokens.admin)).body.data.dailySubmissions;
+  assert.equal(series.days, 14);
+  assert.equal(series.series.length, 14);
+  assert.equal(series.series.at(-1).date, '2026-12-03', 'ngày cuối là hôm nay (theo đồng hồ server)');
+  assert.equal(series.series[0].date, '2026-11-20');
+  const byDate = Object.fromEntries(series.series.map((d) => [d.date, d.count]));
+  assert.deepEqual([byDate['2026-12-01'], byDate['2026-12-02'], byDate['2026-12-03']], [2, 0, 1]);
+  assert.equal(series.series.reduce((n, d) => n + d.count, 0), 3);
+
+  // Qua 20 ngày: các lượt cũ rơi khỏi cửa sổ 14 ngày, chuỗi vẫn đủ 14 phần tử toàn số 0.
+  w.setNow(at(T0, 20 * DAY));
+  const later = (await w.call('get', '/analytics/overview', w.tokens.manager)).body.data.dailySubmissions;
+  assert.equal(later.series.length, 14);
+  assert.equal(later.series.reduce((n, d) => n + d.count, 0), 0);
+});
+
+test('Thống kê lớp: số lượt đã nộp (theo lớp và theo đề) và phân bố % của các lượt tốt nhất', async () => {
+  const w = await world();
+  await w.ok(w.call('post', `/classes/${w.classA.id}/enrollments`, w.tokens.admin, { studentId: w.users.student2.userId }));
+  const t = await publish(w, { maxAttempts: 2 });
+  await sit(w, t, ['B']); // 1/7 = 14.3% (lượt 1 của student1)
+  await sit(w, t, ['B', 'B', 'TRUE', SECRET_FILL]); // 100% => lượt tốt nhất của student1
+  await sit(w, t, ['B', 'B'], 'student2'); // 3/7 = 42.9%
+
+  const d = (await classStats(w)).body.data;
+  assert.equal(d.submittedAttempts, 3, 'đếm LƯỢT, không phải học viên');
+  const row = d.assessments.find((a) => a.id === t.id);
+  assert.deepEqual([row.submittedAttempts, row.attemptedStudents, row.gradedStudents], [3, 2, 2]);
+  assert.deepEqual(d.scoreDistribution.map((b) => [b.label, b.count]), [['<50%', 1], ['50-64%', 0], ['65-79%', 0], ['80-100%', 1]]);
+  assert.equal(d.scoreDistribution.reduce((n, b) => n + b.count, 0), d.gradedAssessmentCount, 'phân bố cùng tập với trung bình lượt tốt nhất');
+  // Lớp chưa có dữ liệu: vẫn đủ 4 khoảng toàn 0.
+  const empty = (await classStats(w, 'teacherB', w.classB.id)).body.data;
+  assert.deepEqual(empty.scoreDistribution.map((b) => b.count), [0, 0, 0, 0]);
+  assert.equal(empty.submittedAttempts, 0);
+});
+
+test('aggregate.scoreBands: biên khoảng đúng (50 vào khoảng 50-64, 100 vào khoảng cuối), bỏ qua null', () => {
+  const bands = agg.scoreBands([0, 49.9, 50, 64.9, 65, 79.9, 80, 100, null]);
+  assert.deepEqual(bands.map((b) => b.count), [2, 2, 2, 2]);
+});

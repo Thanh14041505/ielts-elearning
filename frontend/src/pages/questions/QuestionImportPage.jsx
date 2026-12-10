@@ -6,6 +6,7 @@ import { useAsync } from '../../components/useAsync';
 import { Alert, Button, Card, Field, PageHeader, Spinner } from '../../components/ui';
 import { SKILLS, difficultyName } from './questionTypes';
 import { TEMPLATE_CSV, buildRows } from './importCsv';
+import ExcelImportCard from '../imports/ExcelImportCard';
 import { MAX_FILE_BYTES, downloadTemplateXlsx, readQuestionTable } from './questionExcel';
 
 const STATUS_LABEL = { ok: 'Hợp lệ', warning: 'Cảnh báo', error: 'Lỗi' };
@@ -115,6 +116,7 @@ export default function QuestionImportPage() {
 
   return (
     <>
+      {!USE_MOCK_QUESTIONS && <ExcelImportCard kind="questions" />}
       <PageHeader title="Nhập câu hỏi từ file" subtitle={<><Link to="/questions">← Ngân hàng câu hỏi</Link> · hiện hỗ trợ câu trắc nghiệm (A–D)</>} />
       {USE_MOCK_QUESTIONS && <Alert kind="info">Đang dùng <strong>dữ liệu giả</strong>: câu nhập vào chỉ lưu trong trình duyệt này.</Alert>}
 

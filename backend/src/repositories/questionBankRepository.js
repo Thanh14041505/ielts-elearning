@@ -39,6 +39,24 @@ function scopeClause(alias, scope) {
 const escapeLike = (q) => `%${q.replace(/[\\%_]/g, '\\$&')}%`; // thoát \ % _ để người dùng gõ ký tự này không thành ký tự đại diện của LIKE
 
 function createQuestionBankRepository(pool) {
+  // INSERT dùng chung cho thao tác đơn lẻ (pool) và thao tác trong transaction (connection): chỉ có MỘT bản câu SQL để không lệch nhau.
+  async function insertGroup(executor, g) {
+    const [r] = await executor.execute(
+      `INSERT INTO question_groups (skill_id, topic_id, title, instructions, passage_text, audio_file_id, status, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [g.skillId, g.topicId ?? null, g.title, g.instructions ?? null, g.passageText ?? null, g.audioFileId ?? null, g.status, g.createdBy]);
+    return Number(r.insertId);
+  }
+  async function insertQuestion(executor, q) {
+    const [r] = await executor.execute(
+      `INSERT INTO questions (skill_id, topic_id, group_id, group_position, question_type, difficulty, content_json, answer_key_json, rubric_json, explanation, points, status, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      // Câu chấm tay (essay) không có đáp án chuẩn: ghi SQL NULL (không phải JSON null) đúng như ghi chú trong schema.
+      [q.skillId, q.topicId ?? null, q.groupId ?? null, q.groupPosition ?? null, q.type, q.difficulty, JSON.stringify(q.content),
+        q.answerKey == null ? null : JSON.stringify(q.answerKey), q.rubric == null ? null : JSON.stringify(q.rubric),
+        q.explanation ?? null, q.points, q.status, q.createdBy]);
+    return Number(r.insertId);
+  }
+
   return {
     async findSkillIdByCode(code) {
       const [rows] = await pool.execute('SELECT skill_id FROM skills WHERE code = ?', [code]);
@@ -79,10 +97,24 @@ function createQuestionBankRepository(pool) {
 
     // ----------------------------- Nhóm câu hỏi -----------------------------
     async createGroup(g) {
-      const [r] = await pool.execute(
-        `INSERT INTO question_groups (skill_id, topic_id, title, instructions, passage_text, audio_file_id, status, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [g.skillId, g.topicId ?? null, g.title, g.instructions ?? null, g.passageText ?? null, g.audioFileId ?? null, g.status, g.createdBy]);
-      return this.findGroupDetail(r.insertId);
+      return this.findGroupDetail(await insertGroup(pool, g));
+    },
+    /**
+     * Tạo nhóm KÈM các câu con trong MỘT transaction (soạn một bài ghép nối/đoạn đọc trọn gói): lỗi ở câu nào thì không có gì được ghi.
+     * `questions` đã được service kiểm tra và gán sẵn groupPosition.
+     */
+    async createGroupWithQuestions(g, questions) {
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        const groupId = await insertGroup(conn, g);
+        for (const q of questions) await insertQuestion(conn, { ...q, groupId });
+        await conn.commit();
+        return await this.findGroupDetail(groupId);
+      } catch (err) {
+        await conn.rollback();
+        return rethrowDbError(err);
+      } finally { conn.release(); }
     },
     async findGroupDetail(groupId) {
       const [rows] = await pool.execute(`${G_SELECT} WHERE g.group_id = ?`, [groupId]);
@@ -113,14 +145,7 @@ function createQuestionBankRepository(pool) {
 
     // ----------------------------- Câu hỏi -----------------------------
     async createQuestion(q) {
-      const [r] = await pool.execute(
-        `INSERT INTO questions (skill_id, topic_id, group_id, group_position, question_type, difficulty, content_json, answer_key_json, rubric_json, explanation, points, status, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        // Câu chấm tay (essay) không có đáp án chuẩn: ghi SQL NULL (không phải JSON null) đúng như ghi chú trong schema.
-        [q.skillId, q.topicId ?? null, q.groupId ?? null, q.groupPosition ?? null, q.type, q.difficulty, JSON.stringify(q.content),
-          q.answerKey == null ? null : JSON.stringify(q.answerKey), q.rubric == null ? null : JSON.stringify(q.rubric),
-          q.explanation ?? null, q.points, q.status, q.createdBy]);
-      return this.findQuestionDetail(r.insertId);
+      return this.findQuestionDetail(await insertQuestion(pool, q));
     },
     async findQuestionDetail(questionId) {
       const [rows] = await pool.execute(`${Q_SELECT} WHERE q.question_id = ?`, [questionId]);

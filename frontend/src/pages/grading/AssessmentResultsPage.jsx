@@ -20,9 +20,10 @@ export default function AssessmentResultsPage() {
         <dl className="info">
           <dt>Đã nộp</dt><dd>{stats.submitted} học viên</dd>
           <dt>Chờ chấm</dt><dd>{stats.pendingGrading}</dd>
-          <dt>Điểm trung bình</dt><dd>{stats.average != null ? `${stats.average} / ${a.maxScore}` : '—'}</dd>
+          <dt>Điểm trung bình</dt><dd>{stats.average != null ? `${stats.average} / ${a.maxScore}` : stats.averagePercentage != null ? `${stats.averagePercentage}% (lượt tốt nhất)` : '—'}</dd>
         </dl>
       </Card>
+      {r.data.note && <Alert kind="info">{r.data.note}</Alert>}
       <Card>
         {!rows.length ? <EmptyState>Chưa có học viên nào làm đề này.</EmptyState> : (
           <div className="table-wrap">
@@ -33,7 +34,7 @@ export default function AssessmentResultsPage() {
                   <tr key={x.student.id}>
                     <td>{x.student.fullName}</td>
                     <td>{x.attempts}</td>
-                    <td>{STATUS[x.status] || x.status}{(x.gradingStatus === 'pending' || x.gradingStatus === 'partial') && <small className="block muted">chờ chấm {x.manualCount - x.gradedCount} câu</small>}</td>
+                    <td>{STATUS[x.status] || x.status}{(x.gradingStatus === 'pending' || x.gradingStatus === 'partial') && <small className="block muted">chờ chấm {x.pendingCount != null ? `${x.pendingCount} lượt` : `${x.manualCount - x.gradedCount} câu`}</small>}</td>
                     <td>{x.submittedAt ? formatDate(x.submittedAt) : '—'}</td>
                     <td>
                       {x.totalScore != null ? (

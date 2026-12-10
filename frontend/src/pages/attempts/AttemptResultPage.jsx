@@ -4,6 +4,7 @@ import { useAsync } from '../../components/useAsync';
 import { formatDate } from '../../components/format';
 import { Alert, Card, PageHeader, ProgressBar, Spinner } from '../../components/ui';
 import { skillName, typeName } from '../questions/questionTypes';
+import { SubmissionFiles } from './SubmissionFiles';
 
 const STATUS_TEXT = { submitted: 'Đã nộp', auto_submitted: 'Tự nộp khi hết giờ', graded: 'Đã chấm', in_progress: 'Đang làm' };
 const WAIT_TEXT = {
@@ -69,6 +70,7 @@ export default function AttemptResultPage() {
                   </div>
                   <AnswerReview q={q} />
                   {q.feedback && <p className="prewrap small"><strong>Nhận xét:</strong> {q.feedback}</p>}
+                  {q.feedbackFiles?.length > 0 && <div className="small"><strong>Tệp nhận xét của giáo viên:</strong><SubmissionFiles files={q.feedbackFiles} /></div>}
                   {q.explanation && <p className="prewrap small muted"><strong>Giải thích:</strong> {q.explanation}</p>}
                 </div>
               ))}
@@ -111,6 +113,18 @@ function AnswerReview({ q }) {
           {q.isCorrect === false && <div className="right-answer">Chấp nhận: {(k.acceptedAnswers || []).join(' / ')}</div>}
         </div>
       );
+    case 'multiple_select': {
+      const picked = a.values || [];
+      const right = k.answers || [];
+      const label = (val) => `${val}. ${c.options?.find((x) => x.value === val)?.text ?? ''}`;
+      return (
+        <div className="small">
+          <p className="prewrap">{c.prompt}</p>
+          <div>Bạn chọn: {picked.length ? picked.map(label).join(' · ') : none}</div>
+          {q.isCorrect !== true && <div className="right-answer">Đáp án đúng: {right.map(label).join(' · ')}</div>}
+        </div>
+      );
+    }
     case 'matching':
       return (
         <div className="small">

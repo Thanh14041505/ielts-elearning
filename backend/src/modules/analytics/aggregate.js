@@ -83,6 +83,16 @@ function mergeSkillRows(rows) {
     .map((s) => ({ skillCode: s.skillCode, percentage: percentOf(s.score, s.max), rawScore: round2(s.score), maxScore: round2(s.max), attemptCount: s.attemptCount }));
 }
 
+// Các khoảng điểm (%) của biểu đồ phân bố. Khoảng cuối gồm cả 100%.
+const SCORE_BANDS = [
+  { label: '<50%', min: 0, max: 50 }, { label: '50-64%', min: 50, max: 65 },
+  { label: '65-79%', min: 65, max: 80 }, { label: '80-100%', min: 80, max: 100.0001 },
+];
+/** Đếm số phần tử theo khoảng điểm; `percents` là các % (null bị bỏ qua). Luôn trả đủ mọi khoảng, kể cả khoảng 0. */
+const scoreBands = (percents) => SCORE_BANDS.map((b) => ({
+  label: b.label, min: b.min, max: Math.min(b.max, 100), count: percents.filter((p) => p !== null && p !== undefined && p >= b.min && p < b.max).length,
+}));
+
 /**
  * Trạng thái nộp của MỘT học viên với MỘT bài tập (LESSON-05). Hạn nộp = `closesAt` của đề `assignment`.
  *  submitted   : có ít nhất một lượt đã chốt;
@@ -102,5 +112,5 @@ function submissionState(attemptsOfStudent, assessment, at) {
 
 module.exports = {
   FINISHED, round1, round2, percentOf, average, isFinished, isCountable, isPendingGrading, isVisibleToStudent,
-  pickBestPerStudentAssessment, mergeSkillRows, submissionState,
+  pickBestPerStudentAssessment, mergeSkillRows, submissionState, scoreBands,
 };

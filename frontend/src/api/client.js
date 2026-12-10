@@ -75,7 +75,9 @@ function buildUrl(path, query) {
 
 async function rawRequest(method, path, { body, query, auth = true } = {}) {
   const headers = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // FormData (tải tệp lên): để trình duyệt tự đặt Content-Type kèm boundary, không stringify.
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   if (auth && accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
   let res;
@@ -84,7 +86,7 @@ async function rawRequest(method, path, { body, query, auth = true } = {}) {
       method,
       headers,
       credentials: 'include',
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body !== undefined ? (isForm ? body : JSON.stringify(body)) : undefined,
     });
   } catch {
     throw new ApiError({ status: 0, code: 'NETWORK_ERROR', message: FRIENDLY.NETWORK_ERROR });
@@ -103,6 +105,30 @@ async function rawRequest(method, path, { body, query, auth = true } = {}) {
     });
   }
   return json;
+}
+
+/**
+ * Tải một tệp nhị phân (Excel...) từ API có yêu cầu đăng nhập. Trình duyệt không gửi được header Authorization qua liên kết thường,
+ * nên phải fetch có token rồi tạo Blob. Cùng cơ chế làm mới token khi gặp 401 như các request khác.
+ * Lỗi (JSON theo envelope) được đổi thành ApiError như bình thường. Trả { blob, filename }.
+ */
+async function rawDownload(method, path, { query, body } = {}) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  let res;
+  try {
+    res = await fetch(buildUrl(path, query), { method, headers, credentials: 'include', body: body !== undefined ? JSON.stringify(body) : undefined });
+  } catch {
+    throw new ApiError({ status: 0, code: 'NETWORK_ERROR', message: FRIENDLY.NETWORK_ERROR });
+  }
+  if (!res.ok) {
+    const json = await res.json().catch(() => null);
+    const e = json?.error || {};
+    throw new ApiError({ status: res.status, code: e.code || (res.status === 401 ? 'UNAUTHENTICATED' : 'INTERNAL_ERROR'), message: e.message || res.statusText, details: e.details, requestId: json?.requestId });
+  }
+  const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(res.headers.get('Content-Disposition') || '');
+  return { blob: await res.blob(), filename: m ? decodeURIComponent(m[1]) : null };
 }
 
 /** Làm mới access token; nhiều lời gọi đồng thời dùng chung một request (tránh dùng lại refresh token cũ). */
@@ -137,10 +163,30 @@ async function request(method, path, options = {}) {
   }
 }
 
+async function download(method, path, options = {}) {
+  try {
+    return await rawDownload(method, path, options);
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 401 && !path.startsWith('/auth/'))) throw err;
+    try {
+      await refreshSession();
+    } catch (refreshErr) {
+      setAccessToken(null);
+      onSessionExpired();
+      throw refreshErr instanceof ApiError ? err : refreshErr;
+    }
+    return rawDownload(method, path, options);
+  }
+}
+
 export const api = {
   get: (path, query) => request('GET', path, { query }),
   post: (path, body, opts) => request('POST', path, { body, ...opts }),
   put: (path, body) => request('PUT', path, { body }),
   patch: (path, body) => request('PATCH', path, { body }),
   del: (path) => request('DELETE', path),
+  upload: (path, formData) => request('POST', path, { body: formData }),
+  /** GET tệp nhị phân (có thể POST kèm body cho trường hợp đặc biệt) -> { blob, filename }. */
+  download: (path, query) => download('GET', path, { query }),
+  downloadPost: (path, body) => download('POST', path, { body }),
 };

@@ -92,14 +92,36 @@ function createQuestionBankService({ qbRepo, fileRepo, auditRepo }) {
     },
 
     // ---------------------------------- Nhóm câu hỏi ----------------------------------
+    /**
+     * Tạo nhóm; nếu có `questions` thì tạo luôn các câu con TRONG MỘT TRANSACTION (vị trí = thứ tự mảng, từ 1; kỹ năng theo nhóm).
+     * Mọi câu được kiểm tra trước khi ghi, lỗi báo theo đường dẫn `questions[i].…` để form chỉ đúng chỗ sai.
+     */
     async createGroup(actor, input, requestId) {
-      const skillId = await skillIdOf(input.skillCode);
-      await assertTopic(input.topicId);
-      const file = input.audioFileId ? await checkAudio(actor, input.audioFileId, input.skillCode) : null;
-      const group = await qbRepo.createGroup({ ...input, skillId, createdBy: actor.userId });
+      const { questions = [], ...groupInput } = input;
+      const skillId = await skillIdOf(groupInput.skillCode);
+      await assertTopic(groupInput.topicId);
+      const file = groupInput.audioFileId ? await checkAudio(actor, groupInput.audioFileId, groupInput.skillCode) : null;
+      const children = [];
+      for (const [i, q] of questions.entries()) {
+        try {
+          const payload = assertPayload(groupInput.skillCode, q.type, q.content, q.answerKey);
+          await assertTopic(q.topicId);
+          children.push({
+            skillId, topicId: q.topicId ?? groupInput.topicId, groupPosition: i + 1, type: q.type, difficulty: q.difficulty,
+            content: payload.content, answerKey: payload.answerKey, rubric: payload.rubric, explanation: q.explanation,
+            points: q.points ?? (isManualType(q.type) ? 9 : isMultiSelectType(q.type) ? payload.content.selectCount : 1),
+            status: q.status ?? groupInput.status, createdBy: actor.userId,
+          });
+        } catch (err) {
+          if (Array.isArray(err.details) && err.details.length) err.details = err.details.map((d) => ({ ...d, field: `questions[${i}]${d.field ? `.${d.field}` : ''}` }));
+          throw err;
+        }
+      }
+      const base = { ...groupInput, skillId, createdBy: actor.userId };
+      const group = children.length ? await qbRepo.createGroupWithQuestions(base, children) : await qbRepo.createGroup(base);
       await promoteFile(file);
-      await audit(actor, 'question_group.create', 'question_group', group.groupId, { skill: input.skillCode, status: input.status }, requestId);
-      return toStaffGroup(group);
+      await audit(actor, 'question_group.create', 'question_group', group.groupId, { skill: groupInput.skillCode, status: groupInput.status, ...(children.length ? { questions: children.length } : {}) }, requestId);
+      return toStaffGroup(group, children.length ? await qbRepo.listGroupQuestions(group.groupId) : undefined);
     },
     async listGroups(actor, query) {
       const { rows, total } = await qbRepo.listGroups({ ...query, scope: scopeFor(actor) });

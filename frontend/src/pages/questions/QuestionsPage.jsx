@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { questionsApi, USE_MOCK_QUESTIONS } from '../../api/services';
+import { excelApi, questionsApi, USE_MOCK_QUESTIONS } from '../../api/services';
+import { saveBlob } from '../../components/download';
 import { useAsync } from '../../components/useAsync';
 import { useAuth } from '../../auth/AuthContext';
 import { Alert, Button, Card, EmptyState, PageHeader, Pagination, Spinner, StatusBadge } from '../../components/ui';
-import { DIFFICULTIES, QUESTION_TYPES, SKILLS, difficultyName, questionSummary, skillName, typeName } from './questionTypes';
+import { DIFFICULTIES, SKILLS, difficultyName, questionSummary, skillName, typeName, typeOptions } from './questionTypes';
 import { downloadQuestionsXlsx } from './questionExcel';
 
 const EMPTY_FILTER = { page: 1, pageSize: 20, q: '', skill: '', topicId: '', difficulty: '', type: '', status: '' };
@@ -26,6 +27,14 @@ export default function QuestionsPage() {
     setExporting(true);
     setExportError(null);
     try {
+      if (!USE_MOCK_QUESTIONS) {
+        // Backend thật: xuất đúng định dạng import lại được (kèm nhóm, multiple_select, đáp án); chỉ xuất câu nhìn thấy được theo quyền.
+        const { blob, filename } = await excelApi.exportQuestions({
+          skillCode: filter.skill, type: filter.type, difficulty: filter.difficulty, topicId: filter.topicId, status: filter.status,
+        });
+        saveBlob(blob, filename || 'ngan-hang-cau-hoi.xlsx');
+        return;
+      }
       const all = [];
       for (let page = 1; ; page += 1) {
         const res = await questionsApi.list({ ...filter, page, pageSize: 100 });
@@ -69,7 +78,7 @@ export default function QuestionsPage() {
           </select>
           <select value={filter.type} onChange={set('type')}>
             <option value="">Mọi dạng</option>
-            {Object.entries(QUESTION_TYPES).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}
+            {typeOptions(!USE_MOCK_QUESTIONS).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}
           </select>
           <select value={filter.topicId} onChange={set('topicId')}>
             <option value="">Mọi chủ đề</option>

@@ -570,6 +570,8 @@ JSON mẫu đầy đủ (lấy từ response thật): `docs/HUONG_DAN_SU_DUNG_AP
 
 ## 17. Nối API thật cho các module FE đang mock: những chỗ FE đang gọi KHÁC backend
 
+> **Cập nhật (bản gộp FE+BE 12/2026):** phần lớn bảng dưới đã được xử lý bằng lớp adapter `frontend/src/api/real/`. Xem `docs/FE_BE_INTEGRATION.md` để biết đã nối gì và còn thiếu gì.
+
 Các adapter "thật" trong `frontend/src/api/services.js` của 6 module (câu hỏi, đề thi, làm bài, chấm bài, thống kê, thảo luận) được viết theo hợp đồng **đề xuất** lúc backend chưa xong; backend chọn đường dẫn/body hơi khác. Bảng dưới là kết quả **đọc code** (chưa chạy FE nối BE thật), nên hãy xác nhận lại bằng Network tab khi sửa. Quy ước của dự án: **chỉ sửa trong `services.js`**, sau đó tắt từng cờ `VITE_USE_MOCK_*`.
 
 | FE đang gọi (chế độ thật) | Backend thật | Việc cần sửa ở FE |

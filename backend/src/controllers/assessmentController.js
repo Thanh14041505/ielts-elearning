@@ -7,6 +7,7 @@ function createAssessmentController({ assessmentService: s }) {
     get: h(async (req, res) => res.json({ data: await s.get(req.auth, req.params.assessmentId) })),
     create: h(async (req, res) => res.status(201).json({ data: await s.create(req.auth, req.body, req.id) })),
     update: h(async (req, res) => res.json({ data: await s.update(req.auth, req.params.assessmentId, req.body, req.id) })),
+    replaceStructure: h(async (req, res) => res.json({ data: await s.replaceStructure(req.auth, req.params.assessmentId, req.body, req.id) })),
 
     addSection: h(async (req, res) => res.status(201).json({ data: await s.addSection(req.auth, req.params.assessmentId, req.body, req.id) })),
     updateSection: h(async (req, res) => res.json({ data: await s.updateSection(req.auth, req.params.assessmentId, req.params.sectionId, req.body, req.id) })),

@@ -43,12 +43,18 @@ function createGradingRepository(pool) {
         `SELECT aa.answer_id, aa.attempt_id, aa.answer_json, aa.grading_status, aa.final_score, aa.graded_at,
                 att.submitted_at, att.attempt_no, a.assessment_id, a.title AS a_title, a.class_id, cl.name AS class_name,
                 stu.user_id AS student_id, stu.full_name AS student_name, aq.assessment_question_id, aq.question_type, aq.content_snapshot_json, aq.points,
-                (SELECT COUNT(*) FROM attempt_files af WHERE af.answer_id = aa.answer_id AND af.kind = 'submission') AS file_count
-         ${from} ORDER BY att.submitted_at ASC, aa.answer_id ASC LIMIT ? OFFSET ?`, [...params, pageSize, (page - 1) * pageSize]);
+                (SELECT COUNT(*) FROM attempt_files af WHERE af.answer_id = aa.answer_id AND af.kind = 'submission') AS file_count,
+                att.grading_status AS att_grading,
+                (SELECT COUNT(*) FROM attempt_answers x JOIN assessment_questions xq ON xq.assessment_question_id = x.assessment_question_id
+                  WHERE x.attempt_id = aa.attempt_id AND xq.question_type IN ${MANUAL_IN_SQL}) AS manual_count,
+                (SELECT COUNT(*) FROM attempt_answers x JOIN assessment_questions xq ON xq.assessment_question_id = x.assessment_question_id
+                  WHERE x.attempt_id = aa.attempt_id AND x.grading_status = 'graded' AND xq.question_type IN ${MANUAL_IN_SQL}) AS graded_count
+         ${from} ORDER BY att.submitted_at ASC, aa.answer_id ASC LIMIT ? OFFSET ?`, [...MANUAL_GRADED_TYPES, ...MANUAL_GRADED_TYPES, ...params, pageSize, (page - 1) * pageSize]);
       return {
         total: Number(total),
         rows: rows.map((r) => ({
           answerId: Number(r.answer_id), attemptId: Number(r.attempt_id), attemptNo: r.attempt_no, submittedAt: r.submitted_at,
+          attemptProgress: { gradingStatus: r.att_grading, manualCount: Number(r.manual_count), gradedCount: Number(r.graded_count) },
           answer: parseJson(r.answer_json)?.value ?? null, fileCount: Number(r.file_count), gradingStatus: r.grading_status, finalScore: numOrNull(r.final_score), gradedAt: r.graded_at,
           assessment: { assessmentId: Number(r.assessment_id), title: r.a_title, classId: numOrNull(r.class_id) },
           cls: r.class_id === null ? null : { classId: Number(r.class_id), name: r.class_name },
@@ -59,11 +65,27 @@ function createGradingRepository(pool) {
     },
 
     /** Toàn bộ ngữ cảnh để chấm một câu (câu trả lời + lượt + đề + lớp + học viên + câu hỏi từ SNAPSHOT + người chấm trước nếu có). */
+    /** Lượt kèm lớp của đề (để kiểm tra quyền) cho API nhận xét chung. null nếu không có lượt. */
+    async findAttemptForFeedback(attemptId) {
+      const [rows] = await pool.execute(
+        `SELECT att.attempt_id, att.status, att.overall_feedback, a.assessment_id, a.class_id
+           FROM assessment_attempts att JOIN assessments a ON a.assessment_id = att.assessment_id WHERE att.attempt_id = ?`, [attemptId]);
+      const r = rows[0];
+      if (!r) return null;
+      return { attemptId: Number(r.attempt_id), status: r.status, overallFeedback: r.overall_feedback ?? null,
+        assessment: { assessmentId: Number(r.assessment_id), classId: numOrNull(r.class_id) } };
+    },
+
+    /** Ghi (hoặc xóa khi text=null) nhận xét chung của lượt. Chỉ động tới đúng một cột nên không ảnh hưởng điểm/trạng thái chấm. */
+    async setOverallFeedback(attemptId, text) {
+      await pool.execute('UPDATE assessment_attempts SET overall_feedback = ? WHERE attempt_id = ?', [text, attemptId]);
+    },
+
     async findAnswerContext(answerId) {
       const [rows] = await pool.execute(
         `SELECT aa.answer_id, aa.attempt_id, aa.assessment_question_id, aa.answer_json, aa.saved_at, aa.grading_status AS ans_status, aa.manual_score, aa.final_score,
                 aa.rubric_scores_json, aa.feedback, aa.graded_by, aa.graded_at AS ans_graded_at,
-                att.status AS att_status, att.attempt_no, att.student_id, att.submitted_at, att.grading_status AS att_grading, att.assessment_id,
+                att.status AS att_status, att.attempt_no, att.student_id, att.submitted_at, att.grading_status AS att_grading, att.overall_feedback AS att_overall, att.assessment_id,
                 a.title AS a_title, a.class_id, cl.name AS class_name, stu.full_name AS student_name, gr.full_name AS grader_name,
                 aq.question_type, aq.points, aq.content_snapshot_json, aq.rubric_snapshot_json, aq.explanation_snapshot
            FROM attempt_answers aa
@@ -87,7 +109,7 @@ function createGradingRepository(pool) {
           savedAt: r.saved_at, gradingStatus: r.ans_status, manualScore: numOrNull(r.manual_score), finalScore: numOrNull(r.final_score),
           rubricScores: parseJson(r.rubric_scores_json), feedback: r.feedback, gradedBy: numOrNull(r.graded_by), gradedByName: r.grader_name ?? null, gradedAt: r.ans_graded_at,
         },
-        attempt: { attemptId: Number(r.attempt_id), status: r.att_status, attemptNo: r.attempt_no, studentId: Number(r.student_id), submittedAt: r.submitted_at, gradingStatus: r.att_grading, assessmentId: Number(r.assessment_id) },
+        attempt: { attemptId: Number(r.attempt_id), status: r.att_status, attemptNo: r.attempt_no, studentId: Number(r.student_id), submittedAt: r.submitted_at, gradingStatus: r.att_grading, overallFeedback: r.att_overall ?? null, assessmentId: Number(r.assessment_id) },
         assessment: { assessmentId: Number(r.assessment_id), title: r.a_title, classId: numOrNull(r.class_id) },
         cls: r.class_id === null ? null : { classId: Number(r.class_id), name: r.class_name },
         student: { userId: Number(r.student_id), fullName: r.student_name },

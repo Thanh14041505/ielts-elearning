@@ -65,6 +65,20 @@ export const QUESTION_TYPES = {
     }),
     newAnswerKey: () => ({ pairs: {} }),
   },
+  // Chỉ có khi chạy với backend thật (`realOnly`): bản mock không chấm được dạng này nên không hiện trong danh sách chọn dạng.
+  // Cấu trúc đúng như backend: content { prompt, responseType: 'multi_choice', selectCount (2-5), options 3-10 }, answerKey { answers: [đúng N giá trị], gradingMethod }.
+  multiple_select: {
+    name: 'Chọn nhiều đáp án',
+    autoGraded: true,
+    realOnly: true,
+    newContent: () => ({
+      prompt: '',
+      responseType: 'multi_choice',
+      selectCount: 2,
+      options: ['A', 'B', 'C', 'D', 'E'].map((value) => ({ value, text: '' })),
+    }),
+    newAnswerKey: () => ({ answers: [], gradingMethod: 'normalized_exact' }),
+  },
   short_answer: {
     name: 'Trả lời ngắn',
     autoGraded: true,
@@ -103,6 +117,9 @@ export const QUESTION_TYPES = {
 };
 
 export const typeName = (t) => QUESTION_TYPES[t]?.name || t;
+
+/** Danh sách dạng để chọn/lọc: bỏ các dạng chỉ có ở backend thật khi đang chạy mock. */
+export const typeOptions = (realBackend) => Object.entries(QUESTION_TYPES).filter(([, v]) => realBackend || !v.realOnly);
 export const skillName = (s) => SKILLS.find((x) => x.code === s)?.name || s;
 export const difficultyName = (d) => DIFFICULTIES.find((x) => x.code === d)?.name || d;
 
@@ -116,3 +133,18 @@ export const BLANK_RE = /_{3,}/;
 
 /** Đếm từ, giống countWords của backend. */
 export const countWords = (s) => String(s ?? '').trim().split(/\s+/).filter(Boolean).length;
+
+/**
+ * BỘ GHÉP NỐI (backend thật): một bài "Match headings" gồm danh sách TIÊU ĐỀ (i, ii, iii…) và N MỤC cần ghép (đoạn A, B, C…).
+ * Backend lưu mỗi mục là MỘT câu `matching` (lựa chọn = danh sách tiêu đề, đúng một đáp án) trong một nhóm; form này soạn cả bộ
+ * trong một lần lưu (POST /question-groups kèm `questions`, một transaction). Bản mock dùng mô hình `items/options/pairs` riêng.
+ */
+export const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii', 'xiii', 'xiv', 'xv', 'xvi', 'xvii', 'xviii', 'xix', 'xx'];
+export const MATCHING_MAX_HEADINGS = ROMAN.length; // backend cho tối đa 20 lựa chọn
+export const newMatchingSet = () => ({
+  title: '',
+  instructions: 'Match each paragraph with the correct heading.',
+  passageText: '',
+  headings: ROMAN.slice(0, 5).map((value) => ({ value, text: '' })),
+  items: [{ prompt: 'Paragraph A', answer: '' }, { prompt: 'Paragraph B', answer: '' }],
+});

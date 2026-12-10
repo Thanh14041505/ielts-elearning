@@ -62,6 +62,7 @@ export function isAnswered(type, answer) {
     case 'true_false_not_given': return !!a.value;
     case 'matching': return Object.values(a.pairs || {}).some(Boolean);
     case 'file_submission': return (a.files || []).length > 0;
+    case 'multiple_select': return (a.values || []).length > 0;
     default: return !!String(a.text || '').trim();
   }
 }

@@ -37,6 +37,7 @@ function createGradingService({ gradingRepo, classRepo, auditRepo, fileRepo, now
     minWords: item.content?.minWords ?? null, maxWords: item.content?.maxWords ?? null, maxScore: item.points,
   });
 
+  // Nhận xét chung của lượt hiện ở màn chấm (staff) để giáo viên sửa cùng lúc với chấm từng câu.
   function gradingView(answer, feedbackFiles = []) {
     return {
       feedbackFiles,
@@ -55,6 +56,7 @@ function createGradingService({ gradingRepo, classRepo, auditRepo, fileRepo, now
       // essay: văn bản + số từ. file_submission: `files` là các tệp ghi âm/video học viên nộp (text = null).
       answer: { text, wordCount: text ? countWords(text) : 0, savedAt: iso(ctx.answer.savedAt), files: ctx.files ?? [] },
       grading: gradingView(ctx.answer, ctx.feedbackFiles ?? []),
+      attemptOverallFeedback: ctx.attempt.overallFeedback ?? null,
       canGrade: await canGrade(actor, ctx),
     };
   }
@@ -68,6 +70,22 @@ function createGradingService({ gradingRepo, classRepo, auditRepo, fileRepo, now
   }
 
   return {
+    /**
+     * Nhận xét chung cho CẢ LƯỢT (tối đa 2000 ký tự; null hoặc rỗng = xóa). Chỉ ghi cho lượt ĐÃ NỘP. Cùng quyền với chấm điểm
+     * (Admin + giáo viên của lớp; Manager 403). Không đụng tới điểm hay trạng thái chấm. Học viên chỉ thấy khi kết quả đã công bố.
+     * Audit chỉ ghi "đã đổi/đã xóa", không ghi nội dung (cùng nguyên tắc với nhận xét từng câu).
+     */
+    async setOverallFeedback(actor, attemptId, { overallFeedback }, requestId) {
+      const ctx = await gradingRepo.findAttemptForFeedback(attemptId);
+      if (!ctx) throw errors.notFound('Attempt not found.');
+      if (!(await canGrade(actor, ctx))) throw forbidden();
+      if (!FINISHED.has(ctx.status)) throw errors.conflict('The attempt has not been submitted yet.', 'ATTEMPT_NOT_SUBMITTED');
+      const text = overallFeedback?.trim() ? overallFeedback.trim() : null;
+      await gradingRepo.setOverallFeedback(attemptId, text);
+      await auditRepo.record({ actorId: actor.userId, action: text === null ? 'grading.overall_feedback_clear' : 'grading.overall_feedback_set', entityType: 'attempt', entityId: attemptId, details: {}, requestId });
+      return { attemptId, overallFeedback: text };
+    },
+
     // Hàng đợi chấm: mặc định bài chờ chấm, cũ nhất trước. Teacher chỉ thấy lớp mình; Admin/Manager thấy tất cả.
     async queue(actor, query) {
       const { rows, total } = await gradingRepo.listQueue({ scope: { role: actor.role, userId: actor.userId }, ...query });
@@ -75,6 +93,8 @@ function createGradingService({ gradingRepo, classRepo, auditRepo, fileRepo, now
         answerId: r.answerId, attemptId: r.attemptId, attemptNo: r.attemptNo, submittedAt: iso(r.submittedAt), gradingStatus: r.gradingStatus, score: r.finalScore, gradedAt: iso(r.gradedAt),
         student: { id: r.student.userId, fullName: r.student.fullName }, assessment: { id: r.assessment.assessmentId, title: r.assessment.title },
         class: r.cls ? { id: r.cls.classId, name: r.cls.name } : null, question: questionView(r.item),
+        // Tiến độ chấm của CẢ LƯỢT chứa câu này (để màn hình hiển thị "đã chấm x/y câu" mà không phải gọi từng câu).
+        attempt: r.attemptProgress,
         // essay: số từ; file_submission: số tệp đã nộp (hàng đợi không chứa nội dung bài, chỉ số lượng).
         ...(isFileType(r.item.type) ? { fileCount: r.fileCount ?? 0 } : { wordCount: r.answer ? countWords(r.answer) : 0 }),
       }));

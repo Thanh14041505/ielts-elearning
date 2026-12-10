@@ -4,6 +4,7 @@ const { iso } = require('../utils/dto');
 const agg = require('../modules/analytics/aggregate');
 
 const DAY_MS = 86_400_000;
+const DAILY_DAYS = 14; // chuỗi "lượt nộp theo ngày" của tổng quan
 const RECENT_DAYS = 30; // "lượt nộp gần đây" = 30 ngày gần nhất (PRD 13.2 mục 3)
 const ROLES = ['admin', 'manager', 'teacher', 'student'];
 
@@ -13,7 +14,7 @@ const ROLES = ['admin', 'manager', 'teacher', 'student'];
  * Phân quyền (PRD mục 3): tổng quan Admin/Manager; thống kê lớp Admin/Manager + giáo viên CỦA LỚP đó; dashboard chỉ của chính học viên.
  * Route đã chặn thô theo vai trò; ở đây kiểm tra thêm theo tài nguyên (giáo viên lớp khác nhận 403) — đúng mô hình các service khác.
  */
-function createAnalyticsService({ analyticsRepo, classRepo, access, now = () => new Date() }) {
+function createAnalyticsService({ analyticsRepo, classRepo, assessmentRepo, access, now = () => new Date() }) {
   const group = (rows, keyFn) => { const m = new Map(); for (const r of rows) { const k = keyFn(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); } return m; };
 
   return {
@@ -21,7 +22,16 @@ function createAnalyticsService({ analyticsRepo, classRepo, access, now = () => 
     async overview() {
       const at = now();
       const since = new Date(at.getTime() - RECENT_DAYS * DAY_MS);
-      const [counts, skillRows] = await Promise.all([analyticsRepo.overviewCounts({ since }), analyticsRepo.skillRowsAll()]);
+      // Chuỗi theo ngày: DAILY_DAYS ngày UTC gần nhất, ngày cuối là hôm nay; ngày không có lượt vẫn có mặt với số 0.
+      const dayStart = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()) - (DAILY_DAYS - 1) * DAY_MS);
+      const [counts, skillRows, byDay] = await Promise.all([
+        analyticsRepo.overviewCounts({ since }), analyticsRepo.skillRowsAll(), analyticsRepo.submissionsByDay({ since: dayStart }),
+      ]);
+      const dayMap = new Map(byDay.map((d) => [d.day, d.count]));
+      const dailySeries = Array.from({ length: DAILY_DAYS }, (_, i) => {
+        const date = new Date(dayStart.getTime() + i * DAY_MS).toISOString().slice(0, 10);
+        return { date, count: dayMap.get(date) ?? 0 };
+      });
       const byRole = Object.fromEntries(ROLES.map((r) => [r, 0]));
       for (const u of counts.usersByRole) if (u.roleCode in byRole) byRole[u.roleCode] = u.count;
       return {
@@ -29,6 +39,7 @@ function createAnalyticsService({ analyticsRepo, classRepo, access, now = () => 
         users: { total: Object.values(byRole).reduce((s, n) => s + n, 0), byRole },
         activeClasses: counts.activeClasses,
         recentSubmissions: { days: RECENT_DAYS, count: counts.submissionsSince },
+        dailySubmissions: { days: DAILY_DAYS, series: dailySeries },
         pendingGradingCount: counts.pendingGradingCount,
         // Gộp trên MỌI lượt đã chấm xong (không chỉ lượt tốt nhất): tổng điểm / tổng điểm tối đa của kỹ năng đó.
         skills: agg.mergeSkillRows(skillRows),
@@ -63,6 +74,7 @@ function createAnalyticsService({ analyticsRepo, classRepo, access, now = () => 
           id: a.assessmentId, title: a.title, type: a.type, closesAt: iso(a.closesAt),
           studentCount: roster.length,
           attemptedStudents: new Set(mine.filter(agg.isFinished).map((x) => x.studentId)).size,
+          submittedAttempts: mine.filter(agg.isFinished).length, // số LƯỢT đã chốt (khác attemptedStudents là số học viên)
           gradedStudents: done.length,
           pendingGradingCount: mine.filter(agg.isPendingGrading).length,
           averageBestPercentage: agg.average(done.map(bestPct)),
@@ -101,12 +113,58 @@ function createAnalyticsService({ analyticsRepo, classRepo, access, now = () => 
         studentCount: roster.length,
         gradedAssessmentCount: bests.size,
         pendingGradingCount: attempts.filter(agg.isPendingGrading).length,
+        submittedAttempts: attempts.filter(agg.isFinished).length,
         averageBestPercentage: agg.average([...bests.values()].map(bestPct)),
+        // Phân bố % của các lượt TỐT NHẤT (mỗi học viên × đề một phần tử), cùng tập với averageBestPercentage.
+        scoreDistribution: agg.scoreBands([...bests.values()].map(bestPct)),
         skills: agg.mergeSkillRows(skillRows),
         assessments: byAssessment, students, assignments,
       };
       // internals: dùng lại các phép tính trung gian cho việc XUẤT Excel (classResultsExport) mà không truy vấn/tính lại lần hai.
       return internals ? { data, roster, assessments, attempts, bests } : data;
+    },
+
+    /**
+     * Bảng kết quả của MỘT đề (Admin/Manager/giáo viên của lớp): mỗi học viên còn ghi danh một dòng với lượt tốt nhất,
+     * số lượt và trạng thái. Dùng lại đúng phép tính của thống kê lớp (classAnalytics) nên hai nơi không bao giờ lệch số:
+     * lượt chờ chấm không có điểm, học viên đã rút khỏi lớp không xuất hiện, không quy đổi band.
+     * Chỉ đề đã publish của một LỚP (đề luyện tập công khai không có danh sách học viên để đối chiếu).
+     * `state`: graded | pending_grading | in_progress | not_started | no_score (cùng nghĩa với xuất Excel).
+     */
+    async assessmentResults(actor, assessmentId) {
+      const a = await assessmentRepo.findById(assessmentId);
+      if (!a || a.status === 'draft') throw errors.notFound('Assessment not found.');
+      if (a.classId == null) throw errors.notFound('Results by student are only available for class assessments.');
+      if (a.status !== 'published') throw errors.conflict('Results are only available for published assessments.', 'ASSESSMENT_NOT_PUBLISHED');
+      const { data, roster, attempts, bests } = await this.classAnalytics(actor, a.classId, { internals: true });
+      const mineAll = attempts.filter((x) => x.assessmentId === assessmentId);
+      const byStudent = group(mineAll, (x) => x.studentId);
+      const students = roster.map((s) => {
+        const mine = byStudent.get(s.studentId) ?? [];
+        const b = bests.get(`${s.studentId}:${assessmentId}`);
+        const finished = mine.filter(agg.isFinished);
+        const state = b ? 'graded' : mine.some(agg.isPendingGrading) ? 'pending_grading' : mine.some((x) => x.status === 'in_progress') ? 'in_progress' : finished.length ? 'no_score' : 'not_started';
+        const last = finished.map((x) => x.submittedAt).filter(Boolean).sort((x, y) => new Date(y) - new Date(x))[0] ?? null;
+        return {
+          id: s.studentId, fullName: s.fullName, email: s.email, state,
+          attemptCount: mine.length, finishedCount: finished.length, pendingGradingCount: mine.filter(agg.isPendingGrading).length,
+          // Lượt chờ chấm cũ nhất (để màn hình dẫn thẳng tới trang chấm); null nếu không có lượt nào chờ chấm.
+          pendingAttemptId: mine.filter(agg.isPendingGrading).sort((x, y) => x.attemptNo - y.attemptNo)[0]?.attemptId ?? null,
+          // gradingStatus của lượt tốt nhất: 'completed' = có câu giáo viên đã chấm, 'not_required' = chỉ có câu máy chấm.
+          best: b ? { attemptId: b.best.attemptId, attemptNo: b.best.attemptNo, rawScore: b.best.totalScore, maxScore: b.best.maxScore, percentage: agg.percentOf(b.best.totalScore, b.best.maxScore), gradingStatus: b.best.gradingStatus } : null,
+          lastSubmittedAt: iso(last),
+        };
+      });
+      const summary = data.assessments.find((x) => x.id === assessmentId);
+      return {
+        generatedAt: data.generatedAt,
+        assessment: { id: a.assessmentId, title: a.title, type: a.type, classId: a.classId, className: a.className, closesAt: iso(a.closesAt), releasePolicy: a.releasePolicy, resultsReleased: a.resultsReleased },
+        summary: {
+          studentCount: summary.studentCount, attemptedStudents: summary.attemptedStudents, gradedStudents: summary.gradedStudents,
+          pendingGradingCount: summary.pendingGradingCount, averageBestPercentage: summary.averageBestPercentage,
+        },
+        students,
+      };
     },
 
     /**

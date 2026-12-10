@@ -47,6 +47,17 @@ function createAnalyticsRepository(pool) {
     },
 
     /**
+     * Số lượt đã chốt theo NGÀY (UTC) kể từ `since`: dữ liệu cho biểu đồ "lượt nộp theo ngày". Chỉ những ngày có lượt được trả về;
+     * service điền số 0 cho ngày trống. Pool đặt timezone 'Z' nên DATE_FORMAT cho đúng ngày UTC.
+     */
+    async submissionsByDay({ since }) {
+      const [rows] = await pool.query(
+        `SELECT DATE_FORMAT(submitted_at, '%Y-%m-%d') AS day, COUNT(*) AS n FROM assessment_attempts
+          WHERE status IN ('submitted','auto_submitted','graded') AND submitted_at >= ? GROUP BY day`, [since]);
+      return rows.map((r) => ({ day: r.day, count: Number(r.n) }));
+    },
+
+    /**
      * % trung bình theo kỹ năng toàn hệ thống: TỔNG điểm / TỔNG điểm tối đa trên mọi lượt tính được.
      * Điểm tối đa lấy từ TẤT CẢ câu của đề (LEFT JOIN câu trả lời) nên câu bỏ trống vẫn tính 0 điểm chứ không bị bỏ khỏi mẫu số.
      */

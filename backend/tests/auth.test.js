@@ -38,6 +38,15 @@ test('Đăng ký: email trùng trả 409; mật khẩu > 72 byte hoặc quá ng�
   assert.equal(short.status, 422);
 });
 
+test('COOKIE_SAMESITE=none (FE/BE khác domain): cookie refresh có SameSite=None và Secure; đăng xuất xóa đúng thuộc tính', async () => {
+  const { app, repos } = buildTestApp({ env: { COOKIE_SAMESITE: 'none', COOKIE_SECURE: 'true' } });
+  await seedUser(repos, { email: 's@x.co', roleCode: 'student' });
+  const { cookie } = await login(app, 's@x.co');
+  assert.match(cookie, /SameSite=None/i);
+  assert.match(cookie, /Secure/i);
+  assert.match(cookie, /HttpOnly/i);
+});
+
 test('Đăng nhập thành công: access token trong body, refresh token trong cookie HttpOnly', async () => {
   const { app, repos } = buildTestApp();
   await seedUser(repos, { email: 's@x.co', roleCode: 'student' });

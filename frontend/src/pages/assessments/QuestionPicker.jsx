@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { questionsApi } from '../../api/services';
+import { USE_MOCK_QUESTIONS, questionsApi } from '../../api/services';
 import { useAsync } from '../../components/useAsync';
 import { Alert, Button, EmptyState, Field, Spinner } from '../../components/ui';
-import { DIFFICULTIES, QUESTION_TYPES, SKILLS, difficultyName, questionSummary, typeName } from '../questions/questionTypes';
+import { DIFFICULTIES, SKILLS, difficultyName, questionSummary, typeName, typeOptions } from '../questions/questionTypes';
 
 /**
  * Bảng chọn câu hỏi cho một phần của đề.
@@ -60,7 +60,7 @@ export function QuestionPicker({ skill, usedIds, onAdd, onClose }) {
         </select>
         <select value={filter.type} onChange={set('type')}>
           <option value="">Mọi dạng</option>
-          {Object.entries(QUESTION_TYPES).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}
+          {typeOptions(!USE_MOCK_QUESTIONS).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}
         </select>
         <select value={filter.difficulty} onChange={set('difficulty')}>
           <option value="">Mọi độ khó</option>

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { gradingApi } from '../../api/services';
+import { GRADING_HAS_COMPLETE, gradingApi } from '../../api/services';
 import { countWords } from '../../api/mock/grading';
 import { formatDate } from '../../components/format';
 import { Alert, Button, Card, Field, PageHeader, Spinner } from '../../components/ui';
 import { skillName, typeName } from '../questions/questionTypes';
+import { SubmissionFiles } from '../attempts/SubmissionFiles';
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -62,9 +63,9 @@ export default function GradingPage() {
 
       <Card>
         <dl className="info">
-          <dt>Phần tự chấm</dt><dd>{d.objectiveScore} điểm (Listening/Reading — máy chấm)</dd>
+          {d.objectiveScore != null && <><dt>Phần tự chấm</dt><dd>{d.objectiveScore} điểm (Listening/Reading — máy chấm)</dd></>}
           <dt>Tự luận</dt><dd>{manual.filter((q) => q.gradingStatus === 'graded').length}/{manual.length} câu đã chấm</dd>
-          <dt>Điểm tổng</dt><dd>{d.totalScore != null ? <strong>{d.totalScore} / {d.maxScore}</strong> : <span className="muted">có sau khi hoàn tất chấm</span>}</dd>
+          {GRADING_HAS_COMPLETE && <><dt>Điểm tổng</dt><dd>{d.totalScore != null ? <strong>{d.totalScore} / {d.maxScore}</strong> : <span className="muted">có sau khi hoàn tất chấm</span>}</dd></>}
         </dl>
       </Card>
 
@@ -73,20 +74,21 @@ export default function GradingPage() {
           onSaved={(g) => { setD((prev) => ({ ...prev, sections: prev.sections.map((s) => ({ ...s, questions: s.questions.map((x) => (x.id === q.id ? { ...x, ...g } : x)) })) })); if (done) load(); }} />
       ))}
 
-      <Card title="Nhận xét chung & hoàn tất">
+      <Card title={GRADING_HAS_COMPLETE ? 'Nhận xét chung & hoàn tất' : 'Nhận xét chung'}>
         <fieldset disabled={!d.canGrade} className="stack">
           <Field label="Nhận xét chung cho học viên">
-            <textarea rows={4} value={overall} onChange={(e) => setOverall(e.target.value)} placeholder="Điểm mạnh, điểm cần cải thiện, gợi ý luyện tập…" />
+            <textarea rows={4} maxLength={2000} value={overall} onChange={(e) => setOverall(e.target.value)} placeholder="Điểm mạnh, điểm cần cải thiện, gợi ý luyện tập…" />
           </Field>
           <Alert error={error} />
           {notice && <Alert kind="success">{notice}</Alert>}
           {d.canGrade && (
             <div className="row">
               <Button variant="ghost" loading={busy} onClick={() => finish(false)}>Lưu nhận xét</Button>
-              {!done && <Button loading={busy} disabled={!allGraded} onClick={() => finish(true)}>Hoàn tất chấm</Button>}
-              {!done && !allGraded && <small className="muted">Chấm và lưu hết các câu tự luận để hoàn tất.</small>}
+              {GRADING_HAS_COMPLETE && !done && <Button loading={busy} disabled={!allGraded} onClick={() => finish(true)}>Hoàn tất chấm</Button>}
+              {GRADING_HAS_COMPLETE && !done && !allGraded && <small className="muted">Chấm và lưu hết các câu tự luận để hoàn tất.</small>}
             </div>
           )}
+          {!GRADING_HAS_COMPLETE && <small className="muted">Điểm do hệ thống tính từ rubric từng câu. Khi mọi câu tự luận đã chấm, lượt tự chuyển sang "Đã chấm" và học viên thấy kết quả (kèm nhận xét chung) theo chính sách công bố của đề.</small>}
         </fieldset>
       </Card>
     </>
@@ -103,6 +105,26 @@ function ManualQuestion({ q, index, attemptId, canGrade, onSaved }) {
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Tệp nhận xét (chỉ có khi chạy backend thật; bản mock không có API tệp).
+  const [fbFiles, setFbFiles] = useState(q.feedbackFiles || []);
+  const [fbBusy, setFbBusy] = useState(false);
+  const [fbError, setFbError] = useState(null);
+  const fbRun = async (fn) => {
+    setFbBusy(true);
+    setFbError(null);
+    try {
+      setFbFiles(await fn());
+    } catch (err) {
+      setFbError(err);
+    } finally {
+      setFbBusy(false);
+    }
+  };
+  const pickFeedbackFile = (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (f) fbRun(() => gradingApi.attachFeedbackFile(attemptId, q.id, f));
+  };
 
   const suggestion = suggestedScore(rubricScores, criteria, q.points);
   const setCriterion = (i, v) => {
@@ -148,7 +170,7 @@ function ManualQuestion({ q, index, attemptId, canGrade, onSaved }) {
           ) : (
             <div className="essay-box">
               {q.answer?.files?.length
-                ? <>Tệp đã nộp: <strong>{q.answer.files[0].name}</strong> ({Math.round(q.answer.files[0].size / 1024)} KB)<br /><small className="muted">Nghe/tải tệp sẽ có khi backend xong API tệp.</small></>
+                ? <SubmissionFiles files={q.answer.files} />
                 : <em className="muted">(học viên không nộp tệp)</em>}
             </div>
           )}
@@ -173,6 +195,17 @@ function ManualQuestion({ q, index, attemptId, canGrade, onSaved }) {
           <Field label="Nhận xét cho câu này">
             <textarea rows={4} value={feedback} onChange={(e) => { setFeedback(e.target.value); setSaved(false); }} />
           </Field>
+          {gradingApi.attachFeedbackFile && (
+            <Field label="Tệp nhận xét (không bắt buộc, tối đa 3)" hint="PDF, Word, PowerPoint, âm thanh hoặc video; học viên xem được khi kết quả đã công bố">
+              <div className="stack tight">
+                <SubmissionFiles files={fbFiles} disabled={fbBusy}
+                  onRemove={canGrade ? (f) => fbRun(async () => { await gradingApi.removeFeedbackFile(attemptId, q.id, f.fileId); return fbFiles.filter((x) => x.fileId !== f.fileId); }) : undefined} />
+                {canGrade && fbFiles.length < 3 && <input type="file" disabled={fbBusy} onChange={pickFeedbackFile} />}
+                {fbBusy && <small className="muted">Đang xử lý…</small>}
+                <Alert error={fbError} />
+              </div>
+            </Field>
+          )}
           <Alert error={error} />
           {canGrade && (
             <div className="row">

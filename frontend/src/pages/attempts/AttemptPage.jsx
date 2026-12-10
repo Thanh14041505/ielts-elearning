@@ -6,6 +6,7 @@ import { isAnswered } from '../../api/mock/grading';
 import { Alert, Button, Spinner } from '../../components/ui';
 import { skillName } from '../questions/questionTypes';
 import { AnswerInput } from './AnswerInputs';
+import { GroupContext } from './GroupContext';
 
 const SAVE_DELAY_MS = 700; // gom các lần gõ phím liên tiếp thành một lần lưu
 const ENDED = ['ATTEMPT_EXPIRED', 'ATTEMPT_ALREADY_SUBMITTED'];
@@ -93,6 +94,24 @@ export default function AttemptPage() {
     clearTimeout(timersRef.current[qid]);
     timersRef.current[qid] = setTimeout(() => saveOne(qid), SAVE_DELAY_MS);
   };
+
+  // Speaking (backend thật): tải tệp lên rồi gắn vào câu; câu trả lời cục bộ cập nhật ngay, không qua autosave văn bản.
+  const setLocalAnswer = (qid, value) => {
+    answersRef.current = { ...answersRef.current, [qid]: value };
+    setAnswers(answersRef.current);
+  };
+  const attachFile = attemptsApi.attachFile && (async (qid, file) => {
+    try {
+      setLocalAnswer(qid, await attemptsApi.attachFile(attemptId, qid, file));
+    } catch (err) {
+      if (err instanceof ApiError && ENDED.includes(err.code)) { goResult(); return; }
+      throw new Error(friendlyMessage(err));
+    }
+  });
+  const removeFile = attemptsApi.removeFile && (async (qid, f) => {
+    await attemptsApi.removeFile(attemptId, qid, f.fileId);
+    setLocalAnswer(qid, { files: (answersRef.current[qid]?.files || []).filter((x) => x.fileId !== f.fileId) });
+  });
 
   const submit = useCallback(async () => {
     if (endedRef.current || submittingRef.current) return;
@@ -224,8 +243,11 @@ export default function AttemptPage() {
               <Button variant="ghost" onClick={() => toggleFlag(q.id)}>{flagged.has(q.id) ? '★ Bỏ đánh dấu' : '☆ Đánh dấu xem lại'}</Button>
             </div>
           </div>
+          <GroupContext section={q.section} groupId={q.groupId} />
           <AnswerInput qid={q.id} type={q.type} content={q.content} value={answers[q.id]}
-            onChange={(v) => change(q.id, v)} disabled={submitting} />
+            onChange={(v) => change(q.id, v)} disabled={submitting}
+            onFile={attachFile ? (file) => attachFile(q.id, file) : undefined}
+            onRemoveFile={removeFile ? (f) => removeFile(q.id, f) : undefined} />
           <div className="row-between top-gap">
             <Button variant="ghost" disabled={current === 0} onClick={() => setCurrent(current - 1)}>‹ Câu trước</Button>
             {current < flat.length - 1

@@ -34,7 +34,7 @@ Thứ tự là **đề xuất**; người dùng có thể đổi. Mỗi việc k
 
 ### 0.2 Bắt đầu phiên mới trong 6 bước
 1. Giải nén zip, `cd backend && npm install`.
-2. `npm run check && npm run lint && npm test` (không cần MySQL/`.env`): phải ra **284/284**.
+2. `npm run check && npm run lint && npm test` (không cần MySQL/`.env`): phải ra **300/300**.
 3. Cài MySQL 8 nếu cần test thật (`apt-get update && apt-get install -y mysql-server`), rồi `REBUILD=1 bash scripts/dev/with-mysql.sh npm run test:integration`: phải ra **286/286**.
 4. Đọc tài liệu theo bảng 0.3 (không cần đọc hết).
 5. Chốt các điểm ở mục 13 với người dùng **trước khi code** việc tương ứng (đã có đề xuất mặc định, chỉ cần xác nhận hoặc đổi).
@@ -87,7 +87,7 @@ Thứ tự là **đề xuất**; người dùng có thể đổi. Mỗi việc k
 | Hoàn thiện (M14) | 🟡 | **Đã có:** ESLint (`npm run lint`), `npm run db:setup`, `npm run files:cleanup`. **Còn lại:** kiểm chứng Windows/Postman Desktop, rà audit log, rate limit dùng chung, dữ liệu demo, kịch bản bảo vệ |
 | Postman + smoke test | ✅ | **Smoke: 139 kiểm tra** (M1-M12 + M9d + AUTH-06, chạy thật trên server + MySQL). **Postman: 280 request / 411 kiểm tra, 19 nhóm (0-18)** phủ M1-M12, M9d, đổi mật khẩu và import học viên; Newman chạy sạch và chạy lại được trên cùng DB. **Chưa có:** Speaking trong Postman (cần tệp ghi âm), kiểm chứng bằng Postman Desktop |
 
-**Số liệu (v2.6, đo ngày 06/12/2026):** 97 thao tác API / 72 đường dẫn (Swagger `/api/v1/docs`; M9d không thêm endpoint, chỉ thêm dạng câu) · 27 bảng (**đổi ENUM `question_type` ở `questions` và `assessment_questions`** để thêm `multiple_select`) · `npm run check` **164** file · `npm run lint` sạch · `npm test` **284/284** (bản giả lập) · `npm run test:integration` **286/286** (MySQL thật, DB dựng mới) · `npm run smoke` **139/139** (server + MySQL thật) · Postman/Newman **280 request / 411 kiểm tra, 0 lỗi** (chạy lần 2 trên cùng DB vẫn sạch) · `npm audit` 0 lỗ hổng · kiểm tra đột biến: M7 20/20, M8 20/20, M9a 9/9, M9b 19/21, M9c 20/20, M10 12/12 (+3/3 SQL), **M11 16/17 bị bắt trực tiếp (1 tương đương do chặn Manager ở cả route lẫn service) + 6/6 đột biến SQL; M12 phần 1: 37/37 đột biến bản giả lập + 10/10 SQL (+1 kép); AUTH-06: 11/11; **M9d: 15/15 đột biến bị bắt (lần đầu 3 cái sống sót và đã xử lý: thêm chặn "chọn quá N" ở bước chấm, thêm ca gửi mảng vào câu điền từ, thay một mutant vô nghĩa)**; M12 phần 2: 11/11 đột biến bản giả lập bị bắt; trên MySQL thật, đột biến "đếm sĩ số bằng đọc ảnh chụp cũ" (**chính lỗi thật đã gặp, xem mục 6**) bị bắt 2/2 lần chạy; đột biến "bỏ khóa dòng lớp" là *tương đương* (đếm có khóa tự gây deadlock rồi báo 409 nên lớp vẫn không vượt sĩ số: phòng thủ nhiều lớp)** (2 còn lại của M9b là đột biến *tương đương* do phòng thủ nhiều lớp).
+**Số liệu (v2.6, đo ngày 06/12/2026):** 100 thao tác API / 75 đường dẫn (cập nhật 08/12/2026: thêm `PUT /assessments/:id/structure`, `GET /assessments/:id/results`, `PUT /grading/attempts/:id/overall-feedback`; trước đó 97/72) (Swagger `/api/v1/docs`; M9d không thêm endpoint, chỉ thêm dạng câu) · 27 bảng (**đổi ENUM `question_type` ở `questions` và `assessment_questions`** để thêm `multiple_select`) · `npm run check` **164** file · `npm run lint` sạch · `npm test` **284/284** (bản giả lập) · `npm run test:integration` **286/286** (MySQL thật, DB dựng mới) · `npm run smoke` **139/139** (server + MySQL thật) · Postman/Newman **280 request / 411 kiểm tra, 0 lỗi** (chạy lần 2 trên cùng DB vẫn sạch) · `npm audit` 0 lỗ hổng · kiểm tra đột biến: M7 20/20, M8 20/20, M9a 9/9, M9b 19/21, M9c 20/20, M10 12/12 (+3/3 SQL), **M11 16/17 bị bắt trực tiếp (1 tương đương do chặn Manager ở cả route lẫn service) + 6/6 đột biến SQL; M12 phần 1: 37/37 đột biến bản giả lập + 10/10 SQL (+1 kép); AUTH-06: 11/11; **M9d: 15/15 đột biến bị bắt (lần đầu 3 cái sống sót và đã xử lý: thêm chặn "chọn quá N" ở bước chấm, thêm ca gửi mảng vào câu điền từ, thay một mutant vô nghĩa)**; M12 phần 2: 11/11 đột biến bản giả lập bị bắt; trên MySQL thật, đột biến "đếm sĩ số bằng đọc ảnh chụp cũ" (**chính lỗi thật đã gặp, xem mục 6**) bị bắt 2/2 lần chạy; đột biến "bỏ khóa dòng lớp" là *tương đương* (đếm có khóa tự gây deadlock rồi báo 409 nên lớp vẫn không vượt sĩ số: phòng thủ nhiều lớp)** (2 còn lại của M9b là đột biến *tương đương* do phòng thủ nhiều lớp).
 
 **Ghi chú đo:** số thao tác/đường dẫn lấy từ `require('./src/docs/openapi')` (đếm get/post/put/patch/delete); các số test là kết quả chạy thật trong phiên làm v2.5, không phải số chép lại từ tài liệu cũ.
 
@@ -180,7 +180,7 @@ Phân quyền ở server · đăng ký công khai chỉ tạo Student · **đáp
 
 **Thêm ở v2.5:** `POST /auth/change-password`, `POST /users/:id/reset-password`, `GET /users/:id/login-events`, `POST /users/import`, `GET /users/import/template`.
 
-**Chưa có:** API sắp xếp lại section/câu (P2), nhận xét tổng cho cả lượt (`overall_feedback`, cần đổi schema), cờ "bắt đổi mật khẩu lần đầu" (cần đổi schema).
+**Chưa có:** API sắp xếp lại section/câu (P2), cờ "bắt đổi mật khẩu lần đầu" (cần đổi schema).
 
 ---
 
@@ -196,8 +196,8 @@ Bảo mật (bcrypt cost 12, SQL tham số hóa, Zod ở server, Helmet, CORS al
 |---|---|---|
 | `npm run check` | không | 164 file, 0 lỗi |
 | `npm run lint` | không | sạch (ESLint 9, chỉ lỗi thật) |
-| `npm test` | không | **284/284** |
-| `REBUILD=1 bash scripts/dev/with-mysql.sh npm run test:integration` | có (script tự bật MySQL, dựng DB) | **286/286** |
+| `npm test` | không | **300/300** |
+| `REBUILD=1 bash scripts/dev/with-mysql.sh npm run test:integration` | có (script tự bật MySQL, dựng DB) | **300/300** |
 | `npm run smoke` | có + server chạy | **139/139** (phủ M1-M12 + M9d + mật khẩu) |
 | Postman (Newman) | có + server chạy | **280 request / 411 kiểm tra** (nhóm 0-18), 0 lỗi, chạy lại được |
 | `python3 scripts/dev/mutate.py "M9c:"` | tùy nhóm (`MODE=mem|db`) | kiểm tra đột biến |
@@ -261,7 +261,7 @@ Import câu hỏi và danh sách học viên (`.xlsx`): validate **toàn bộ tr
 
 ### R7. M14 Hoàn thiện: 🟡 MỘT PHẦN
 **Đã làm (v2.5):** ESLint 9 (`npm run lint`, `eslint.config.js`: chỉ lỗi thật, sạch), `npm run db:setup` (dựng DB không cần CLI `mysql`; từ chối ghi đè DB đã có bảng; `--with-test`; `--drop` chỉ cho DB có chữ `test` trừ khi `ALLOW_DROP=1`), `npm run files:cleanup` (tệp mồ côi cũ hơn 7 ngày, dry-run mặc định, `--apply`), API xem `login_events`. Có `tests/maintenance.test.js` (4, hai tầng); `db:setup` đã thử trên MySQL thật (từ chối ghi đè, `--drop`, `--with-test`).
-**Còn lại:** kiểm chứng trên Windows + Postman Desktop; rà audit log phủ thao tác nhạy cảm; store rate limit dùng chung nếu chạy nhiều instance; đọc `registration.enabled` ở backend (cần thêm API/cách đổi); dữ liệu demo bổ sung; kịch bản bảo vệ. **P2 chưa làm:** API sắp xếp lại section/câu trong đề nháp, nhận xét tổng cho cả lượt (`overall_feedback`, cần đổi schema), điểm mở rộng AI (chỉ tài liệu hóa).
+**Còn lại:** kiểm chứng trên Windows + Postman Desktop; rà audit log phủ thao tác nhạy cảm; store rate limit dùng chung nếu chạy nhiều instance; đọc `registration.enabled` ở backend (cần thêm API/cách đổi); dữ liệu demo bổ sung; kịch bản bảo vệ. **P2 chưa làm:** API sắp xếp lại section/câu trong đề nháp, điểm mở rộng AI (chỉ tài liệu hóa).
 
 ### R8. M9d Trắc nghiệm chọn nhiều đáp án: ✅ ĐÃ XONG
 **Đã làm (v2.6):** dạng `multiple_select` (`questionTypes.js` họ `MULTI_SELECT_TYPES`; `questionSchemas.js`: `content.selectCount` N 2-5 < số lựa chọn, `answerKey.answers` đúng N giá trị khác nhau; `autoGrade.js`: điểm một phần points/N, không trừ điểm sai, chọn quá N = 0; `attemptService.normalizeAnswer`: câu trả lời là mảng, chuẩn hóa theo thứ tự lựa chọn, chặn quá N/trùng/lạ/sai kiểu, và mảng gửi vào dạng khác nay là 422 thay vì lỗi 500; `attemptView`/`resultView`: `number`+`numberEnd` chiếm N số, `correctAnswers`, `selectedCorrectCount`; serializer `selectCount`; Excel import/export `answer = B|D`, điểm mặc định = N; điểm mặc định khi tạo câu = N; schema SQL ENUM + `sql/04_migration_m9d_multiple_select.sql`; OpenAPI; `tests/multipleSelect.test.js` (10, hai tầng); đột biến 15/15; smoke mục 15; Postman nhóm 18 (20 request); `API_CONTRACT.md` khối M9d; `QUESTION_BANK_DESIGN.md`; `HUONG_DAN` Bước 23 + bảng 6.20; `FE_HANDOFF_ATTEMPT.md` mục 18.

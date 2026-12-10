@@ -2,10 +2,13 @@
  * Ô trả lời của học viên theo từng dạng câu hỏi. Chỉ dùng `content` (không bao giờ có đáp án).
  * value/onChange theo định dạng `answer` mô tả trong src/api/mock/grading.js.
  */
+import { useState } from 'react';
 import { countWords } from '../questions/questionTypes';
+import { SubmissionFiles } from './SubmissionFiles';
+import { VoiceRecorder, pickRecordingFormat } from './VoiceRecorder';
 import { FillBlankText } from '../questions/QuestionEditors';
 
-export function AnswerInput({ qid, type, content, value, onChange, disabled }) {
+export function AnswerInput({ qid, type, content, value, onChange, disabled, onFile, onRemoveFile }) {
   const c = content || {};
   const v = value || {};
   const name = `q-${qid}`;
@@ -93,7 +96,28 @@ export function AnswerInput({ qid, type, content, value, onChange, disabled }) {
       );
     }
 
+    // Chọn nhiều đáp án (IELTS "Choose TWO letters"): answer = { values: ['A', 'C'] }. Chọn ít hơn N vẫn được (điểm một phần).
+    case 'multiple_select': {
+      const chosen = v.values || [];
+      const n = c.selectCount || 2;
+      const toggle = (val) => onChange({ values: chosen.includes(val) ? chosen.filter((x) => x !== val) : [...chosen, val] });
+      return (
+        <div className="stack tight">
+          <p className="prewrap q-prompt">{c.prompt}</p>
+          <small className="muted">Chọn {n} đáp án</small>
+          {c.options?.map((o) => (
+            <label key={o.value} className={`choice ${chosen.includes(o.value) ? 'on' : ''}`}>
+              <input type="checkbox" disabled={disabled || (!chosen.includes(o.value) && chosen.length >= n)}
+                checked={chosen.includes(o.value)} onChange={() => toggle(o.value)} />
+              <strong>{o.value}.</strong> {o.text}
+            </label>
+          ))}
+        </div>
+      );
+    }
+
     case 'file_submission':
+      if (onFile) return <FileUpload c={c} files={v.files || []} disabled={disabled} onFile={onFile} onRemoveFile={onRemoveFile} />;
       return (
         <div className="stack tight">
           <p className="prewrap q-prompt">{c.prompt}</p>
@@ -112,4 +136,40 @@ export function AnswerInput({ qid, type, content, value, onChange, disabled }) {
     default:
       return null;
   }
+}
+
+/** Nộp bài Speaking với backend thật: tải tệp lên máy chủ ngay khi chọn (không chờ bấm nộp). */
+function FileUpload({ c, files, disabled, onFile, onRemoveFile }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const exts = c.allowedExtensions || c.allowedTypes || [];
+  const full = files.length >= (c.maxFiles || 1);
+  const send = async (f) => {
+    setBusy(true);
+    setError('');
+    try {
+      await onFile(f);
+    } catch (err) {
+      setError(err.message || 'Không tải được tệp.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pick = (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (f) send(f);
+  };
+  const recFormat = pickRecordingFormat(exts); // null nếu trình duyệt không ghi âm được hoặc định dạng không được phép
+  return (
+    <div className="stack tight">
+      <p className="prewrap q-prompt">{c.prompt}</p>
+      <small className="muted">Định dạng: {exts.join(', ')} · tối đa {c.maxFiles || 1} tệp{c.maxDurationSeconds ? ` · gợi ý ≤ ${c.maxDurationSeconds} giây` : ''}</small>
+      <SubmissionFiles files={files} disabled={disabled || busy} onRemove={onRemoveFile} />
+      {!full && recFormat && <VoiceRecorder format={recFormat} maxSeconds={c.maxDurationSeconds} disabled={disabled || busy} onRecorded={async (f) => { await onFile(f); }} />}
+      {!full && <input type="file" disabled={disabled || busy} accept={exts.map((t) => `.${t}`).join(',')} onChange={pick} />}
+      {busy && <small className="muted">Đang tải lên…</small>}
+      {error && <small className="field-error">{error}</small>}
+    </div>
+  );
 }

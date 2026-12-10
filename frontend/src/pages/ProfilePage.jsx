@@ -1,10 +1,59 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { ROLE_LABELS } from '../auth/roles';
-import { usersApi } from '../api/services';
+import { authApi, usersApi } from '../api/services';
+import { setAccessToken } from '../api/client';
 import { Alert, Button, Card, Field, PageHeader } from '../components/ui';
 
 // Chính chủ chỉ được sửa fullName, phone (email/role do Admin đổi).
+/**
+ * Đổi mật khẩu. BE thu hồi mọi phiên cũ (kể cả các thiết bị khác) và trả phiên MỚI cho thiết bị này, nên phải dùng accessToken mới
+ * ngay, nếu không request kế tiếp sẽ bị 401 và người dùng bị đưa về trang đăng nhập.
+ */
+function ChangePasswordCard() {
+  const [form, setForm] = useState({ current: '', next: '', confirm: '' });
+  const [error, setError] = useState(null);
+  const [done, setDone] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const set = (k) => (e) => { setDone(false); setForm({ ...form, [k]: e.target.value }); };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError(null);
+    setDone(false);
+    if (form.next !== form.confirm) return setError(new Error('Mật khẩu mới nhập lại không khớp.'));
+    if (form.next === form.current) return setError(new Error('Mật khẩu mới phải khác mật khẩu hiện tại.'));
+    setLoading(true);
+    try {
+      const session = await authApi.changePassword(form.current, form.next);
+      setAccessToken(session.accessToken);
+      setForm({ current: '', next: '', confirm: '' });
+      setDone(true);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Card title="Đổi mật khẩu">
+      <form onSubmit={submit} className="stack narrow">
+        <Alert error={error} />
+        {done && <Alert kind="success">Đã đổi mật khẩu. Các thiết bị khác sẽ phải đăng nhập lại.</Alert>}
+        <Field label="Mật khẩu hiện tại" error={error?.fieldErrors?.currentPassword}>
+          <input type="password" required autoComplete="current-password" value={form.current} onChange={set('current')} />
+        </Field>
+        <Field label="Mật khẩu mới" hint="Tối thiểu 8 ký tự" error={error?.fieldErrors?.newPassword}>
+          <input type="password" required minLength={8} autoComplete="new-password" value={form.next} onChange={set('next')} />
+        </Field>
+        <Field label="Nhập lại mật khẩu mới"><input type="password" required autoComplete="new-password" value={form.confirm} onChange={set('confirm')} /></Field>
+        <Button type="submit" loading={loading}>Đổi mật khẩu</Button>
+      </form>
+    </Card>
+  );
+}
+
 export default function ProfilePage() {
   const { user, reloadUser } = useAuth();
   const [form, setForm] = useState({ fullName: user.fullName, phone: user.phone || '' });
@@ -46,6 +95,7 @@ export default function ProfilePage() {
           <Button type="submit" loading={loading}>Lưu</Button>
         </form>
       </Card>
+      <ChangePasswordCard />
     </>
   );
 }

@@ -9,13 +9,14 @@ function createAuthController({ authService, config }) {
   const clientMeta = (req) => ({ ipAddress: req.ip, userAgent: (req.get('user-agent') || '').slice(0, 255) });
 
   // Refresh token đặt trong cookie HttpOnly: JavaScript phía trình duyệt (kể cả XSS) không đọc được.
-  // SameSite=Lax + CORS allowlist + body JSON (buộc preflight) là các lớp chống CSRF cho endpoint refresh.
+  // SameSite (mặc định Lax) + CORS allowlist + body JSON (buộc preflight) là các lớp chống CSRF cho endpoint refresh.
+  // Với COOKIE_SAMESITE=none (FE/BE khác domain) hai lớp còn lại vẫn chặn được request giả mạo từ trang lạ.
   const setRefreshCookie = (res, token, expiresAt) =>
     res.cookie(COOKIE_NAME, token, {
-      httpOnly: true, secure: config.auth.cookieSecure, sameSite: 'lax', path: COOKIE_PATH, expires: expiresAt,
+      httpOnly: true, secure: config.auth.cookieSecure, sameSite: config.auth.cookieSameSite, path: COOKIE_PATH, expires: expiresAt,
     });
   const clearRefreshCookie = (res) =>
-    res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: config.auth.cookieSecure, sameSite: 'lax', path: COOKIE_PATH });
+    res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: config.auth.cookieSecure, sameSite: config.auth.cookieSameSite, path: COOKIE_PATH });
 
   const sessionBody = ({ session, user }) => ({
     data: { tokenType: 'Bearer', accessToken: session.accessToken, expiresIn: session.expiresIn, user },

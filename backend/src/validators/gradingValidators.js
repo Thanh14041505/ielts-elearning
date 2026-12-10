@@ -17,6 +17,12 @@ const grade = {
   body: z.object({ rubricScores: z.record(z.string(), z.unknown()), feedback: z.string().max(5000).optional() }).strict(),
 };
 
+// Nhận xét chung cho cả lượt. null hoặc chuỗi rỗng = xóa nhận xét.
+const overallFeedback = {
+  params: idParam('attemptId'),
+  body: z.object({ overallFeedback: z.string().max(2000).nullable() }).strict(),
+};
+
 const feedbackFile = { params: z.object({ answerId: z.coerce.number().int().positive(), fileId: z.coerce.number().int().positive() }) };
 
-module.exports = { queue, getAnswer, grade, feedbackFile };
+module.exports = { queue, getAnswer, grade, feedbackFile, overallFeedback };

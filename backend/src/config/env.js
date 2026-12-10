@@ -37,6 +37,9 @@ const schema = z.object({
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(14),
   COOKIE_SECURE: boolString(false),
+  // SameSite của cookie refresh. Mặc định 'lax' (FE và BE cùng site: localhost, hoặc app.x.com + api.x.com).
+  // FE và BE ở HAI DOMAIN KHÁC HẲN (ví dụ vercel.app + onrender.com) thì cookie lax không được gửi => phải đặt 'none' (kèm COOKIE_SECURE=true).
+  COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
 
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(20),
@@ -68,6 +71,9 @@ function loadConfig(env = process.env) {
     throw new Error(`ALLOWED_FILE_TYPES chứa loại chưa được hỗ trợ kiểm chứng nội dung: ${unknown.join(', ')}. Hỗ trợ: ${KNOWN_EXTENSIONS.join(', ')}`);
   }
 
+  // Trình duyệt từ chối cookie SameSite=None không có Secure: báo lỗi sớm thay vì để đăng nhập hỏng âm thầm.
+  if (e.COOKIE_SAMESITE === 'none' && !e.COOKIE_SECURE) throw new Error('COOKIE_SAMESITE=none yêu cầu COOKIE_SECURE=true (cần HTTPS)');
+
   // Ràng buộc riêng cho production: chặn các sai sót bảo mật phổ biến.
   if (e.NODE_ENV === 'production') {
     const problems = [];
@@ -95,6 +101,7 @@ function loadConfig(env = process.env) {
       accessTtlSeconds: e.ACCESS_TOKEN_TTL_SECONDS,
       refreshTtlDays: e.REFRESH_TOKEN_TTL_DAYS,
       cookieSecure: e.COOKIE_SECURE,
+      cookieSameSite: e.COOKIE_SAMESITE,
       bcryptRounds: e.BCRYPT_ROUNDS,
       rateLimitMax: e.AUTH_RATE_LIMIT_MAX,
       rateLimitWindowMinutes: e.AUTH_RATE_LIMIT_WINDOW_MINUTES,

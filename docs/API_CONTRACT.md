@@ -23,7 +23,7 @@
 | Import/Export Excel (M12 phần 1): `POST /questions/import`, `GET /questions/import/template`, `GET /questions/export`, `GET /imports`, `GET /imports/:jobId`, `GET /classes/:classId/results/export` — mục 7b | ✅ Đã triển khai. **Việc cho FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 15** |
 | Import học viên từ Excel (M12 phần 2): `POST /users/import`, `GET /users/import/template` | ✅ Đã triển khai (Admin). **Việc cho FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 16** |
 | Trắc nghiệm nhiều đáp án (M9d): dạng câu `multiple_select` | ✅ Đã triển khai. **Việc cho FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 18. Đổi schema: ENUM `question_type` (xem `sql/04_migration_m9d_multiple_select.sql`)** |
-| Thống kê (M10): `GET /analytics/overview`, `GET /classes/:classId/analytics`, `GET /me/dashboard` — mục 8 | ✅ Đã triển khai (M10). **Việc cho FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 13** |
+| Thống kê (M10): `GET /analytics/overview` (có `dailySubmissions`: lượt nộp 14 ngày UTC, toàn hệ thống), `GET /classes/:classId/analytics` (có `submittedAttempts`, `scoreDistribution`, và `submittedAttempts` theo đề), `GET /me/dashboard` — mục 8 | ✅ Đã triển khai (M10). **Việc cho FE: `docs/FE_HANDOFF_ATTEMPT.md` mục 13** |
 
 Nguồn sự thật cho endpoint đã chạy: Swagger UI `/api/v1/docs` hoặc `/api/v1/openapi.json`.
 
@@ -93,7 +93,7 @@ Nguồn sự thật cho endpoint đã chạy: Swagger UI `/api/v1/docs` hoặc `
   Cấu trúc `content`/`answerKey` theo `docs/QUESTION_BANK_DESIGN.md` (JSON bên trong dùng **camelCase**); field lạ bị từ chối.
 - **Response (mặt nhìn staff):** `{ id, skill, topicId, groupId, groupPosition, position, type, difficulty, status, points, content, answerKey, explanation, externalId, createdBy, createdAt, updatedAt }`.
   `position` và `groupPosition` cùng giá trị. `skill` là mã (`"reading"`), khác `skillCode` khi gửi lên.
-- **Nhóm:** `POST /question-groups { skillCode, title, passageText?, instructions?, topicId?, audioFileId?, status? }`. `GET /question-groups/:groupId` trả nhóm **kèm các câu theo thứ tự**.
+- **Nhóm:** `POST /question-groups { skillCode, title, passageText?, instructions?, topicId?, audioFileId?, status?, questions? }`. **`questions` (≤ 60, tùy chọn) tạo luôn các câu con trong MỘT transaction** (không có `skillCode`/`groupId`/`groupPosition`, vị trí theo thứ tự mảng; một câu sai => 422 `questions[i].…` và không tạo gì). `GET /question-groups/:groupId` trả nhóm **kèm các câu theo thứ tự**.
   Thêm câu vào nhóm: cùng kỹ năng, nhóm chưa lưu trữ, bạn phải là chủ nhóm (hoặc Admin). Không gửi `groupPosition` thì tự đánh số; trùng vị trí: 409 `POSITION_TAKEN`.
 - **Audio:** `audioFileId` chỉ cho nhóm `listening`; tệp phải do chính mình tải lên (Admin: bất kỳ) với `purpose = listening_audio`; gắn xong tệp chuyển `accessLevel` sang `class`.
 - **`PATCH /questions/:id`:** không đổi `skillCode`/`type`. Gửi `content` và/hoặc `answerKey`: bản gộp với dữ liệu cũ được kiểm tra lại. `groupId: null` để rời nhóm.
@@ -386,7 +386,10 @@ Các error code khuyến nghị: `VALIDATION_ERROR`, `UNAUTHENTICATED`, `FORBIDD
 | GET | `/imports`, `/imports/:jobId` | ✅ M12. Lịch sử import và báo cáo lỗi |
 | GET | `/classes/:classId/results/export` | ✅ M12. Xuất kết quả lớp |
 | GET | `/questions/export` | Export dữ liệu mà user được phép xuất |
-| GET/POST | `/assessments` | Liệt kê/tạo hoạt động đánh giá |
+| GET/POST | `/assessments` | Liệt kê/tạo hoạt động đánh giá. **Danh sách có sẵn `sectionCount`/`questionCount`/`totalPoints`** (không kèm `sections`). **POST nhận thêm `sections: [{ skillCode, title, instructions?, timeLimitMinutes?, questionIds[] }]` để tạo đề kèm cấu trúc trong MỘT transaction** (lỗi 422 thì không tạo đề nào) |
+| PUT | `/grading/attempts/:attemptId/overall-feedback` | ✅ Đặt/xóa nhận xét chung cho cả lượt (≤ 2000 ký tự; `null`/rỗng = xóa). Admin + giáo viên của lớp; lượt đã nộp. Học viên thấy ở `GET /attempts/:id/result` (`overallFeedback`) khi kết quả đã công bố |
+| PUT | `/assessments/:id/structure` | ✅ Thay TOÀN BỘ cấu trúc (phần + câu) của đề **nháp** trong một transaction (`sections: []` = xóa sạch; đã publish => 409 `ASSESSMENT_NOT_DRAFT`). id phần/câu được tạo lại |
+| GET | `/assessments/:id/results` | ✅ Bảng kết quả từng học viên của một đề đã publish của lớp: lượt tốt nhất, số lượt, trạng thái (`graded`/`pending_grading`/`in_progress`/`not_started`/`no_score`), `pendingAttemptId`. Admin/Manager/giáo viên của lớp; cùng phép tính với thống kê lớp |
 | GET/PATCH | `/assessments/:id` | Chi tiết/cập nhật hoạt động |
 | POST | `/assessments/:id/publish` | Validate và snapshot đề trước khi công bố |
 
@@ -402,7 +405,7 @@ Student-facing assessment payload must include question content and safe display
 | POST | `/attempts/:attemptId/submit` | ✅ M7. Submit idempotently; server kiểm tra deadline |
 | GET | `/attempts/:attemptId/result` | ✅ M8. Kết quả theo chính sách release (chưa công bố: chỉ trạng thái) |
 | GET | `/me/attempts` | ✅ M8. Lịch sử attempt của bản thân (điểm chỉ ở lượt đã công bố) |
-| GET | `/grading/queue` | ✅ M9b. Hàng đợi chấm (teacher: lớp mình phụ trách; Admin/Manager: tất cả; mặc định chờ chấm, cũ nhất trước) |
+| GET | `/grading/queue` | ✅ M9b. Hàng đợi chấm (teacher: lớp mình phụ trách; Admin/Manager: tất cả; mặc định chờ chấm, cũ nhất trước). Mỗi dòng có `attempt: { gradingStatus, manualCount, gradedCount }` = tiến độ chấm của cả lượt |
 | GET | `/answers/:answerId` | ✅ M9b. Xem một bài để chấm (văn bản, số từ, rubric, kết quả chấm hiện tại) |
 | PATCH | `/answers/:answerId/grade` | ✅ M9b. Chấm/chấm lại theo rubric + nhận xét (Admin, teacher của lớp; Manager 403) |
 

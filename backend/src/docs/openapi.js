@@ -361,8 +361,9 @@ Object.assign(spec.paths, {
   '/question-groups': {
     get: { tags: QB, summary: 'Danh sách nhóm câu hỏi', description: qbAccess, security: authed, parameters: [...pageParams, ...qbQuery], responses: { 200: many('QuestionGroup'), ...E } },
     post: { tags: QB, summary: 'Tạo nhóm câu hỏi (Admin/Teacher)', security: authed,
-      description: '`audioFileId` chỉ cho nhóm **listening**; tệp phải do chính mình tải lên (Admin: bất kỳ) với purpose `listening_audio`. Gắn xong tệp chuyển sang accessLevel `class`.',
-      requestBody: body({ skillCode: skillEnum, title: T, instructions: T, passageText: T, topicId: I, audioFileId: I, status: { type: 'string', enum: ['draft', 'published', 'archived'] } }, ['skillCode', 'title']), responses: { 201: one('QuestionGroup', 'Created'), ...E } },
+      description: '`audioFileId` chỉ cho nhóm **listening**; tệp phải do chính mình tải lên (Admin: bất kỳ) với purpose `listening_audio`. Gắn xong tệp chuyển sang accessLevel `class`. **`questions` (tùy chọn, tối đa 60): tạo luôn các câu con trong MỘT transaction** (vị trí theo thứ tự mảng từ 1; kỹ năng theo nhóm; `status` mặc định theo nhóm; không có `skillCode`/`groupId`/`groupPosition`). Một câu sai => 422 với `details[].field` dạng `questions[i].content...` và KHÔNG tạo gì. Response kèm `questions`.',
+      requestBody: body({ skillCode: skillEnum, title: T, instructions: T, passageText: T, topicId: I, audioFileId: I, status: { type: 'string', enum: ['draft', 'published', 'archived'] },
+        questions: { type: 'array', maxItems: 60, items: { type: 'object', required: ['type', 'content'], properties: { type: T, difficulty: T, topicId: I, content: { type: 'object' }, answerKey: { type: 'object', nullable: true }, explanation: T, points: { type: 'number' }, status: T } } } }, ['skillCode', 'title']), responses: { 201: one('QuestionGroup', 'Created'), ...E } },
   },
   '/question-groups/{groupId}': {
     parameters: [groupId],
@@ -428,15 +429,26 @@ Object.assign(spec.components.schemas, {
       instructions: { ...T, nullable: true }, timeLimitMinutes: { ...I, nullable: true }, opensAt: { ...T, nullable: true }, closesAt: { ...T, nullable: true }, maxAttempts: I,
       releasePolicy: T, resultsReleased: { type: 'boolean' }, status: T, availability: { type: 'string', enum: ['not_open_yet', 'open', 'closed'] },
       sections: { type: 'array', items: { type: 'object', properties: { id: I, skill: T, title: T, instructions: { ...T, nullable: true }, position: I, timeLimitMinutes: { ...I, nullable: true }, questionCount: I } } },
-      questionCount: I, totalPoints: Num,
+      questionCount: { ...I, description: 'Có cả ở DANH SÁCH (không kèm `sections`) lẫn chi tiết.' }, totalPoints: { ...Num, description: 'Đề nháp: theo điểm hiện tại của câu; đã publish: điểm đóng băng. Có cả ở danh sách.' },
+      sectionCount: { ...I, description: 'Chỉ ở DANH SÁCH (chi tiết đã có `sections`).' },
     },
   },
+  SectionInput: { type: 'object', required: ['skillCode', 'title'], description: 'Một phần của đề kèm danh sách câu (dùng khi tạo đề trọn gói hoặc thay cấu trúc).',
+    properties: { skillCode: { type: 'string', enum: ['listening', 'reading', 'writing', 'speaking'] }, title: T, instructions: T, timeLimitMinutes: I, questionIds: { type: 'array', maxItems: 100, items: I, description: 'Cùng kỹ năng với phần, không trùng trong toàn đề.' } } },
+  AssessmentResults: { type: 'object', description: 'Bảng kết quả từng học viên của MỘT đề (cùng phép tính với thống kê lớp: lượt tốt nhất, lượt chờ chấm không có điểm).', properties: {
+    generatedAt: T, assessment: { type: 'object', properties: { id: I, title: T, type: T, classId: I, className: T, closesAt: { ...T, nullable: true }, releasePolicy: T, resultsReleased: { type: 'boolean' } } },
+    summary: { type: 'object', properties: { studentCount: I, attemptedStudents: I, gradedStudents: I, pendingGradingCount: I, averageBestPercentage: { type: 'number', nullable: true } } },
+    students: { type: 'array', items: { type: 'object', properties: { id: I, fullName: T, email: T,
+      state: { type: 'string', enum: ['graded', 'pending_grading', 'in_progress', 'not_started', 'no_score'] }, attemptCount: I, finishedCount: I, pendingGradingCount: I,
+      pendingAttemptId: { ...I, nullable: true, description: 'Lượt chờ chấm cũ nhất (dẫn tới trang chấm); null nếu không có.' },
+      best: { type: 'object', nullable: true, properties: { attemptId: I, attemptNo: I, rawScore: Num, maxScore: Num, percentage: { type: 'number', nullable: true }, gradingStatus: { type: 'string', enum: ['not_required', 'completed'] } } },
+      lastSubmittedAt: { ...T, nullable: true } } } } } },
 });
 spec.tags.push({ name: 'Assessments' });
 const aid = idPath('assessmentId'); const sid = idPath('sectionId');
 const AS = ['Assessments'];
 const accessNote = 'Quyền: Admin; giáo viên CHỈ với lớp mình được phân công dạy; Manager chỉ đọc; học viên không có quyền ghi.';
-const draftNote = 'Chỉ đề **nháp**. Đề đã publish/lưu trữ trả 409 `ASSESSMENT_NOT_DRAFT` (muốn sửa cấu trúc: dùng `POST /assessments/{assessmentId}/duplicate`).';
+const draftNote = 'Chỉ đề **nháp**. Đề đã publish/lưu trữ trả 409 `ASSESSMENT_NOT_DRAFT` (muốn sửa cấu trúc: dùng `POST /assessments/{assessmentId}/duplicate`). Muốn thay cả cây phần/câu một lần: `PUT /assessments/{assessmentId}/structure`.';
 Object.assign(spec.paths, {
   '/assessments': {
     get: { tags: AS, summary: 'Danh sách đề theo phạm vi quyền', security: authed,
@@ -445,7 +457,7 @@ Object.assign(spec.paths, {
       responses: { 200: many('Assessment'), ...E } },
     post: { tags: AS, summary: 'Tạo đề (nháp)', security: authed,
       description: `${accessNote} Gửi \`classId\`, hoặc \`isPublicPractice: true\` (chỉ Admin, loại phải là \`practice\`, không kèm classId). Thời điểm theo ISO 8601 có múi giờ, server lưu UTC.`,
-      requestBody: body({ classId: I, isPublicPractice: { type: 'boolean' }, title: T, description: T, type: { type: 'string', enum: ['practice', 'assignment', 'mock_test'] }, instructions: T, timeLimitMinutes: I, opensAt: { ...T, example: '2026-12-01T09:00:00+07:00' }, closesAt: T, maxAttempts: { ...I, default: 1 }, releasePolicy: { type: 'string', enum: ['after_submit', 'after_grading', 'after_close', 'manual'] }, randomizeQuestions: { type: 'boolean' }, shuffleOptions: { type: 'boolean' } }, ['title', 'type']),
+      requestBody: body({ sections: { type: 'array', maxItems: 10, items: ref('SectionInput'), description: 'Tùy chọn: tạo luôn cấu trúc trong MỘT transaction (câu sai kỹ năng/trùng/không thấy được => 422 và KHÔNG tạo đề).' }, classId: I, isPublicPractice: { type: 'boolean' }, title: T, description: T, type: { type: 'string', enum: ['practice', 'assignment', 'mock_test'] }, instructions: T, timeLimitMinutes: I, opensAt: { ...T, example: '2026-12-01T09:00:00+07:00' }, closesAt: T, maxAttempts: { ...I, default: 1 }, releasePolicy: { type: 'string', enum: ['after_submit', 'after_grading', 'after_close', 'manual'] }, randomizeQuestions: { type: 'boolean' }, shuffleOptions: { type: 'boolean' } }, ['title', 'type']),
       responses: { 201: one('Assessment', 'Created'), ...E } },
   },
   '/assessments/{assessmentId}': {
@@ -457,6 +469,18 @@ Object.assign(spec.paths, {
       description: `${accessNote} **Nháp:** sửa mọi trường. **Đã publish:** chỉ sửa tiêu đề, mô tả, hướng dẫn, \`opensAt\`/\`closesAt\`, \`releasePolicy\`, \`resultsReleased\`, \`maxAttempts\` (chỉ tăng) và \`status: "archived"\`; đổi \`type\`, \`timeLimitMinutes\`, \`randomizeQuestions\`, \`shuffleOptions\` trả 409 \`ASSESSMENT_PUBLISHED\`. **Đã lưu trữ:** 409 \`ASSESSMENT_ARCHIVED\`. \`status\` chỉ nhận \`archived\` (publish đi qua \`/publish\`).`,
       requestBody: body({ title: T, description: T, type: T, instructions: T, timeLimitMinutes: I, opensAt: T, closesAt: T, maxAttempts: I, releasePolicy: T, resultsReleased: { type: 'boolean' }, randomizeQuestions: { type: 'boolean' }, shuffleOptions: { type: 'boolean' }, status: { type: 'string', enum: ['archived'] } }),
       responses: { 200: one('Assessment'), 409: errResp('ASSESSMENT_PUBLISHED / ASSESSMENT_ARCHIVED'), ...E } },
+  },
+  '/assessments/{assessmentId}/structure': {
+    parameters: [aid],
+    put: { tags: AS, summary: 'Thay TOÀN BỘ cấu trúc (phần + câu) của đề nháp trong một transaction', security: authed, description: `${accessNote} ${draftNote} Hoặc được cây mới, hoặc giữ nguyên cây cũ (lỗi => 422). \`sections: []\` xóa sạch cấu trúc. id phần/câu của đề được tạo lại.`,
+      requestBody: body({ sections: { type: 'array', maxItems: 10, items: ref('SectionInput') } }, ['sections']),
+      responses: { 200: one('Assessment'), 409: errResp('ASSESSMENT_NOT_DRAFT'), ...E } },
+  },
+  '/assessments/{assessmentId}/results': {
+    parameters: [aid],
+    get: { tags: AS, summary: 'Bảng kết quả từng học viên của một đề', security: authed,
+      description: 'Admin, Manager và **giáo viên của lớp** (học viên 403). Chỉ đề **đã publish của một lớp**: nháp/không tồn tại/đề công khai => 404, đề lưu trữ => 409 `ASSESSMENT_NOT_PUBLISHED`. Mỗi học viên còn ghi danh một dòng (kể cả `not_started`). Cùng phép tính với `GET /classes/{classId}/analytics`.',
+      responses: { 200: one('AssessmentResults'), 409: errResp('ASSESSMENT_NOT_PUBLISHED'), ...E } },
   },
   '/assessments/{assessmentId}/sections': {
     parameters: [aid],
@@ -593,7 +617,7 @@ Object.assign(spec.components.schemas, {
     description: 'Kết quả của một lượt. **`released: false`** (chưa đến thời điểm công bố): CHỈ có các field trạng thái (`id, assessmentId, attemptNo, status, startedAt, submittedAt, timeSpentSeconds, released, releasePolicy, releaseReason, releasesAt`), không có điểm/đáp án/giải thích. **`released: true`**: có thêm `score`, `assessment`, `sections`.',
     properties: {
       id: I, assessmentId: I, attemptNo: I, status: { type: 'string', enum: ['in_progress', 'submitted', 'auto_submitted', 'graded'] }, startedAt: T, submittedAt: { ...T, nullable: true }, timeSpentSeconds: { ...I, nullable: true },
-      released: { type: 'boolean' }, releasePolicy: { type: 'string', enum: ['after_submit', 'after_grading', 'after_close', 'manual'] },
+      released: { type: 'boolean' }, overallFeedback: { ...T, nullable: true, description: 'Chỉ khi `released: true`: nhận xét chung của giáo viên cho cả lượt.' }, releasePolicy: { type: 'string', enum: ['after_submit', 'after_grading', 'after_close', 'manual'] },
       releaseReason: { type: 'string', description: 'Chưa công bố: not_submitted | not_graded | waiting_for_grading | waiting_for_close | no_close_time | waiting_for_teacher | unknown_policy. Đã công bố: after_submit | after_grading | after_close | released_by_teacher' },
       releasesAt: { ...T, nullable: true, description: 'Chỉ có khi `after_close` và chưa tới giờ: bằng `closesAt` của đề' },
       score: ref('AttemptScore'), assessment: { type: 'object', properties: { id: I, title: T, type: T } },
@@ -639,7 +663,7 @@ Object.assign(spec.components.schemas, {
     type: 'object', description: 'Một bài chờ chấm (hoặc đã chấm). Không chứa toàn văn bài viết (xem GET /answers/{answerId}).',
     properties: { answerId: I, attemptId: I, attemptNo: I, submittedAt: T, gradingStatus: { type: 'string', enum: ['pending', 'graded'] }, score: { ...Num, nullable: true }, gradedAt: { ...T, nullable: true },
       student: { type: 'object', properties: { id: I, fullName: T } }, assessment: { type: 'object', properties: { id: I, title: T } }, class: { type: 'object', nullable: true, description: 'null với đề luyện tập công khai', properties: { id: I, name: T } },
-      question: ref('GradingQuestion'), wordCount: { ...I, description: 'Chỉ essay' }, fileCount: { ...I, description: 'Chỉ file_submission: số tệp đã nộp' } },
+      question: ref('GradingQuestion'), attempt: { type: 'object', description: 'Tiến độ chấm của CẢ LƯỢT chứa câu này.', properties: { gradingStatus: { type: 'string', enum: ['pending', 'partial', 'completed'] }, manualCount: I, gradedCount: I } }, wordCount: { ...I, description: 'Chỉ essay' }, fileCount: { ...I, description: 'Chỉ file_submission: số tệp đã nộp' } },
   },
   GradingAnswer: {
     type: 'object', description: 'Bài để chấm: văn bản học viên viết, số từ, rubric và kết quả chấm hiện tại.',
@@ -647,6 +671,7 @@ Object.assign(spec.components.schemas, {
       question: { allOf: [ref('GradingQuestion'), { type: 'object', properties: { explanation: { ...T, nullable: true }, rubric: ref('Rubric') } }] },
       answer: { type: 'object', properties: { text: { ...T, nullable: true, description: 'essay: văn bản; file_submission: null' }, wordCount: I, savedAt: T, files: { type: 'array', items: ref('AttachedFile'), description: 'file_submission: các tệp ghi âm/video học viên nộp' } } },
       grading: { type: 'object', properties: { feedbackFiles: { type: 'array', items: ref('AttachedFile'), description: 'Tệp nhận xét giáo viên đã đính kèm' }, status: { type: 'string', enum: ['not_required', 'pending', 'graded'] }, rubricScores: { type: 'object', nullable: true, additionalProperties: Num }, score: { ...Num, nullable: true }, feedback: { ...T, nullable: true }, gradedBy: { type: 'object', nullable: true, properties: { id: I, fullName: T } }, gradedAt: { ...T, nullable: true } } },
+      attemptOverallFeedback: { ...T, nullable: true, description: 'Nhận xét chung của giáo viên cho CẢ LƯỢT (sửa bằng PUT /grading/attempts/{attemptId}/overall-feedback).' },
       canGrade: { type: 'boolean', description: 'false với Manager (chỉ được xem)' } },
   },
   GradeRequest: { type: 'object', required: ['rubricScores'], additionalProperties: false, properties: {
@@ -669,6 +694,13 @@ Object.assign(spec.paths, {
     get: { tags: GR, summary: 'Xem một bài để chấm', security: authed,
       description: 'Admin, Manager (chỉ xem, `canGrade=false`), giáo viên của lớp. Giáo viên lớp khác: 403. Câu không phải dạng chấm tay: 404.',
       responses: { 200: one('GradingAnswer'), ...gradingErrors } },
+  },
+  '/grading/attempts/{attemptId}/overall-feedback': {
+    parameters: [idPath('attemptId')],
+    put: { tags: GR, summary: 'Đặt/xóa nhận xét chung cho cả lượt', security: authed,
+      description: 'Admin và **giáo viên của lớp** (Manager/học viên 403). Chỉ lượt **đã nộp** (409 `ATTEMPT_NOT_SUBMITTED`). Tối đa 2000 ký tự; `null` hoặc rỗng = xóa. Không đổi điểm hay trạng thái chấm. Học viên chỉ thấy khi kết quả đã công bố (`overallFeedback` trong `GET /attempts/{id}/result`).',
+      requestBody: body({ overallFeedback: { ...T, nullable: true, maxLength: 2000 } }, ['overallFeedback']),
+      responses: { 200: { description: 'OK', content: json({ type: 'object', properties: { data: { type: 'object', properties: { attemptId: I, overallFeedback: { ...T, nullable: true } } } } }) }, 409: errResp('ATTEMPT_NOT_SUBMITTED'), ...gradingErrors } },
   },
   '/answers/{answerId}/grade': {
     parameters: [answerId],
@@ -717,11 +749,14 @@ Object.assign(spec.components.schemas, {
   SkillStat: { type: 'object', description: 'Gộp theo ĐIỂM: tổng điểm / tổng điểm tối đa của kỹ năng (không phải trung bình cộng các %).', properties: { skillCode: { type: 'string', enum: ['listening', 'reading', 'writing', 'speaking'] }, percentage: Pct, rawScore: Num, maxScore: Num, attemptCount: I } },
   AnalyticsOverview: { type: 'object', properties: {
     generatedAt: T, users: { type: 'object', properties: { total: I, byRole: { type: 'object', properties: { admin: I, manager: I, teacher: I, student: I } } } },
-    activeClasses: I, recentSubmissions: { type: 'object', properties: { days: I, count: I } }, pendingGradingCount: I, skills: { type: 'array', items: ref('SkillStat') } } },
+    activeClasses: I, recentSubmissions: { type: 'object', properties: { days: I, count: I } },
+    dailySubmissions: { type: 'object', description: 'Lượt đã chốt theo ngày UTC, đủ `days` ngày gần nhất (ngày cuối = hôm nay), ngày trống = 0. TOÀN HỆ THỐNG.', properties: { days: I, series: { type: 'array', items: { type: 'object', properties: { date: { ...T, example: '2026-12-08' }, count: I } } } } },
+    pendingGradingCount: I, skills: { type: 'array', items: ref('SkillStat') } } },
   ClassAnalytics: { type: 'object', properties: {
     generatedAt: T, class: { type: 'object', properties: { id: I, code: T, name: T, status: T } }, studentCount: I,
-    gradedAssessmentCount: { ...I, description: 'Số cặp (học viên, đề) đã có lượt tính được.' }, pendingGradingCount: I, averageBestPercentage: Pct, skills: { type: 'array', items: ref('SkillStat') },
-    assessments: { type: 'array', items: { type: 'object', properties: { id: I, title: T, type: T, closesAt: T, studentCount: I, attemptedStudents: I, gradedStudents: I, pendingGradingCount: I, averageBestPercentage: Pct } } },
+    gradedAssessmentCount: { ...I, description: 'Số cặp (học viên, đề) đã có lượt tính được.' }, pendingGradingCount: I, submittedAttempts: { ...I, description: 'Số LƯỢT đã chốt của các đề đã publish thuộc lớp (khác attemptedStudents là số học viên).' }, averageBestPercentage: Pct, skills: { type: 'array', items: ref('SkillStat') },
+    scoreDistribution: { type: 'array', description: 'Phân bố % của các lượt TỐT NHẤT (mỗi học viên × đề một phần tử); luôn đủ 4 khoảng.', items: { type: 'object', properties: { label: { ...T, example: '50-64%' }, min: Num, max: Num, count: I } } },
+    assessments: { type: 'array', items: { type: 'object', properties: { id: I, title: T, type: T, closesAt: T, studentCount: I, attemptedStudents: I, submittedAttempts: I, gradedStudents: I, pendingGradingCount: I, averageBestPercentage: Pct } } },
     students: { type: 'array', items: { type: 'object', properties: { id: I, fullName: T, email: T, gradedAssessments: I, averageBestPercentage: Pct, pendingGradingCount: I, lastSubmittedAt: T } } },
     assignments: { type: 'array', items: { type: 'object', properties: { id: I, title: T, closesAt: T, counts: { type: 'object', properties: { submitted: I, inProgress: I, notStarted: I, overdue: I } },
       students: { type: 'array', items: { type: 'object', properties: { id: I, fullName: T, state: { type: 'string', enum: ['submitted', 'in_progress', 'not_started', 'overdue'] } } } } } } } } },

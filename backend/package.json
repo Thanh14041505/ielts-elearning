@@ -16,6 +16,7 @@
     "smoke": "node scripts/smoke-api.js",
     "seed:admin": "node scripts/seedAdmin.js",
     "seed:demo-questions": "node scripts/seedDemoQuestionBank.js",
+    "seed:demo-classroom": "node scripts/seedDemoClassroom.js",
     "attempts:finalize": "node scripts/finalizeExpiredAttempts.js",
     "lint": "eslint .",
     "files:cleanup": "node scripts/cleanupOrphanFiles.js",

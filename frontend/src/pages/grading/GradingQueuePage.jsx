@@ -39,7 +39,7 @@ export default function GradingQueuePage() {
                     <td>{r.className || <span className="badge">Công khai</span>}</td>
                     <td>{formatDate(r.submittedAt)}</td>
                     <td>{r.gradedCount}/{r.manualCount} câu tự luận</td>
-                    <td>{r.totalScore != null ? `${r.totalScore} / ${r.maxScore}` : <span className="muted">Tự chấm: {r.objectiveScore}</span>}</td>
+                    <td>{r.totalScore != null ? `${r.totalScore} / ${r.maxScore}` : <span className="muted">Tự chấm: {r.objectiveScore ?? '—'}</span>}</td>
                     <td className="right"><Link to={`/grading/${r.attemptId}`}>{canGrade && status === 'pending' ? 'Chấm bài' : 'Xem'}</Link></td>
                   </tr>
                 ))}

@@ -142,7 +142,7 @@ function validate(q) {
   const k = q.answerKey || {};
   const blank = (s) => !s || !String(s).trim();
 
-  if (!QUESTION_TYPES[q.type]) add('type', 'Dạng câu hỏi không hợp lệ');
+  if (!QUESTION_TYPES[q.type] || QUESTION_TYPES[q.type].realOnly) add('type', 'Dạng câu hỏi không hợp lệ');
   if (!['listening', 'reading', 'writing', 'speaking'].includes(q.skill)) add('skill', 'Chọn kỹ năng');
   if (!(q.points >= 0)) add('points', 'Điểm phải ≥ 0');
 
