@@ -64,7 +64,8 @@ function createAssessmentRepository(pool) {
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
-      const [rows] = await conn.execute('SELECT status FROM assessments WHERE assessment_id = ? FOR SHARE', [assessmentId]);
+      // `LOCK IN SHARE MODE` (không phải `FOR SHARE`): chạy được trên cả MySQL 8 lẫn MariaDB; `FOR SHARE` làm MariaDB báo lỗi cú pháp.
+      const [rows] = await conn.execute('SELECT status FROM assessments WHERE assessment_id = ? LOCK IN SHARE MODE', [assessmentId]);
       if (!rows[0] || rows[0].status !== 'draft') { await conn.rollback(); return { notDraft: true }; }
       const result = await fn(conn);
       await conn.commit();
@@ -295,7 +296,7 @@ function createAssessmentRepository(pool) {
              FROM assessment_questions aq
              JOIN assessment_sections s ON s.section_id = aq.section_id
              LEFT JOIN questions q ON q.question_id = aq.question_id
-            WHERE aq.assessment_id = ? FOR SHARE OF q`, [assessmentId]);
+            WHERE aq.assessment_id = ? LOCK IN SHARE MODE`, [assessmentId]); // khóa chia sẻ các dòng đã đọc; bỏ `FOR SHARE OF q` vì MariaDB không có
         const problems = [];
         for (const r of rows) {
           if (r.q_status === null) problems.push({ questionId: numOrNull(r.question_id), reason: 'question_missing' });

@@ -19,7 +19,7 @@ cách chạy test tự động, và xử lý lỗi thường gặp.
 | Cần có | Phiên bản | Kiểm tra |
 |---|---|---|
 | Node.js | **20.11 trở lên** (đã thử 22) | `node -v` |
-| MySQL | **8.0 trở lên** (MariaDB chưa được kiểm chứng) | `mysql --version` |
+| MySQL | **8.0 trở lên** (MariaDB 10.11 đã chạy thử đạt 300/300 test) | `mysql --version` |
 | Postman (tùy chọn) | bản mới | để chạy bộ test tự động có sẵn |
 
 ## 2. Cài đặt và chạy server (làm một lần)

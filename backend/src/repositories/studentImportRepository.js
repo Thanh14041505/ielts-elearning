@@ -27,8 +27,9 @@ function createStudentImportRepository(pool) {
         const existingUsers = new Map();
         if (emails.length) {
           const [found] = await conn.query(
-            `SELECT u.user_id, u.email, u.status, r.code AS role_code FROM users u JOIN roles r ON r.role_id = u.role_id
-              WHERE u.email IN (?) ORDER BY u.email FOR UPDATE OF u`, [emails]);
+            // Mã vai trò bằng truy vấn con (không JOIN): `FOR UPDATE` chỉ khóa dòng users, và tránh `FOR UPDATE OF u` (chỉ MySQL 8 hiểu).
+            `SELECT u.user_id, u.email, u.status, (SELECT r.code FROM roles r WHERE r.role_id = u.role_id) AS role_code FROM users u
+              WHERE u.email IN (?) ORDER BY u.email FOR UPDATE`, [emails]);
           for (const u of found) existingUsers.set(u.email, { userId: Number(u.user_id), roleCode: u.role_code, status: u.status });
         }
         const classes = new Map();

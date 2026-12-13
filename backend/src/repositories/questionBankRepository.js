@@ -256,15 +256,16 @@ function createQuestionBankRepository(pool) {
         const existingGroups = new Map();
         if (gKeys.length) {
           const [rows] = await conn.query(
-            `SELECT g.group_id, g.external_id, g.created_by, g.status, s.code AS skill_code FROM question_groups g JOIN skills s ON s.skill_id = g.skill_id
-              WHERE g.external_id IN (?) ORDER BY g.external_id FOR UPDATE OF g`, [gKeys]);
+            // Mã kỹ năng lấy bằng truy vấn con (không JOIN) để `FOR UPDATE` chỉ khóa các dòng nhóm; `FOR UPDATE OF g` là cú pháp riêng của MySQL 8, MariaDB báo lỗi.
+            `SELECT g.group_id, g.external_id, g.created_by, g.status, (SELECT s.code FROM skills s WHERE s.skill_id = g.skill_id) AS skill_code FROM question_groups g
+              WHERE g.external_id IN (?) ORDER BY g.external_id FOR UPDATE`, [gKeys]);
           for (const r of rows) existingGroups.set(r.external_id, { groupId: Number(r.group_id), createdBy: Number(r.created_by), status: r.status, skillCode: r.skill_code });
         }
         const existingQuestions = new Map();
         if (qKeys.length) {
           const [rows] = await conn.query(
-            `SELECT q.question_id, q.external_id, q.created_by, q.group_id, q.group_position, q.question_type, s.code AS skill_code FROM questions q JOIN skills s ON s.skill_id = q.skill_id
-              WHERE q.external_id IN (?) ORDER BY q.external_id FOR UPDATE OF q`, [qKeys]);
+            `SELECT q.question_id, q.external_id, q.created_by, q.group_id, q.group_position, q.question_type, (SELECT s.code FROM skills s WHERE s.skill_id = q.skill_id) AS skill_code FROM questions q
+              WHERE q.external_id IN (?) ORDER BY q.external_id FOR UPDATE`, [qKeys]);
           for (const r of rows) existingQuestions.set(r.external_id, { questionId: Number(r.question_id), createdBy: Number(r.created_by), groupId: r.group_id === null ? null : Number(r.group_id), groupPosition: r.group_position, skillCode: r.skill_code, type: r.question_type });
         }
         const maxPositions = new Map();

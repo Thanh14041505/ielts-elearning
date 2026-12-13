@@ -34,11 +34,12 @@ INSERT INTO topics (slug, name, description) VALUES
   ('media-communication', 'Media and Communication', 'Chủ đề truyền thông')
 ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description);
 
+-- Giá trị JSON ghi dạng chuỗi JSON thường ('100', 'true'): cột JSON của MySQL tự phân tích, còn MariaDB không có CAST(... AS JSON).
 -- Cấu hình mặc định. KHÔNG seed bảng quy đổi band IELTS vì chưa có nguồn đã xác minh (PRD v1.1, mục 5, quy tắc 11).
 INSERT INTO system_settings (setting_key, value_json, description) VALUES
   ('app.timezone',                     JSON_QUOTE('UTC'),       'Múi giờ chuẩn của dữ liệu backend'),
-  ('upload.max_size_mb',               CAST('100' AS JSON),     'Gợi ý dung lượng tối đa; giới hạn thực tế đọc từ .env và vẫn được backend kiểm tra'),
+  ('upload.max_size_mb',               '100',     'Gợi ý dung lượng tối đa; giới hạn thực tế đọc từ .env và vẫn được backend kiểm tra'),
   ('assessment.default_release_policy', JSON_QUOTE('after_grading'), 'Mặc định chỉ công bố đáp án sau khi chấm xong'),
-  ('attempt.autosave_grace_seconds',   CAST('5' AS JSON),       'Độ trễ mạng cho phép khi nhận autosave sát deadline'),
-  ('registration.enabled',             CAST('true' AS JSON),    'Cho phép học viên tự đăng ký')
+  ('attempt.autosave_grace_seconds',   '5',       'Độ trễ mạng cho phép khi nhận autosave sát deadline'),
+  ('registration.enabled',             'true',    'Cho phép học viên tự đăng ký')
 ON DUPLICATE KEY UPDATE description = VALUES(description);

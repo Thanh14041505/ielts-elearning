@@ -38,7 +38,7 @@ Không dùng microservices ở phiên bản đầu. Ưu tiên chạy được lu
 
 ## 4. Tạo database bằng MySQL
 
-Dùng **MySQL 8.0+** (đã chạy thử trên 8.0.46). MariaDB không tương thích vì thiếu collation `utf8mb4_0900_ai_ci`. Chạy các script theo đúng thứ tự, từ thư mục gốc repository:
+Dùng **MySQL 8.0+** (khuyến nghị; đã chạy thử trên 8.0.46). MariaDB 10.11 cũng đã chạy thử đạt 300/300 test (xem `backend/README.md`). Chạy các script theo đúng thứ tự, từ thư mục gốc repository:
 
 Chạy ở thư mục gốc repository (mỗi lệnh hỏi mật khẩu root MySQL). Dùng `source` để chính `mysql` đọc file; cách này chạy được cả trên Windows PowerShell và giữ đúng ký tự tiếng Việt:
 

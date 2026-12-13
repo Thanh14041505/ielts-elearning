@@ -39,12 +39,12 @@ function createProgressRepository(pool) {
       const completedAt = status === 'completed' ? now : null;
       await pool.execute(
         `INSERT INTO lesson_progress (enrollment_id, lesson_id, status, last_position_seconds, started_at, completed_at)
-         VALUES (?, ?, ?, COALESCE(?, 0), ?, ?) AS new
+         VALUES (?, ?, ?, COALESCE(?, 0), ?, ?)
          ON DUPLICATE KEY UPDATE
-           completed_at = IF(new.status = 'completed' AND lesson_progress.completed_at IS NULL, new.completed_at, lesson_progress.completed_at),
-           started_at = COALESCE(lesson_progress.started_at, new.started_at),
+           completed_at = IF(VALUES(status) = 'completed' AND lesson_progress.completed_at IS NULL, VALUES(completed_at), lesson_progress.completed_at),
+           started_at = COALESCE(lesson_progress.started_at, VALUES(started_at)),
            last_position_seconds = COALESCE(?, lesson_progress.last_position_seconds),
-           status = IF(lesson_progress.status = 'completed', 'completed', new.status)`,
+           status = IF(lesson_progress.status = 'completed', 'completed', VALUES(status))`,
         [enrollmentId, lessonId, status, lastPositionSeconds ?? null, now, completedAt, lastPositionSeconds ?? null],
       );
       return this.findOne(enrollmentId, lessonId);

@@ -8,7 +8,7 @@ Node.js + Express + MySQL, JavaScript thuần (CommonJS), kiến trúc modular m
 | Thành phần | Phiên bản | Ghi chú |
 |---|---|---|
 | Node.js | **20.11+ (LTS)**; đã chạy thử trên 22 | `engines` trong `package.json` |
-| MySQL | **8.0+** | Dùng JSON, CHECK constraint, collation `utf8mb4_0900_ai_ci`. Đã chạy thử trên 8.0.46. **MariaDB không tương thích** (thiếu collation này) |
+| MySQL | **8.0+** (khuyến nghị) | Dùng JSON, CHECK constraint. Đã chạy thử trên 8.0.46 (300/300 test). **MariaDB 10.11 cũng đã chạy thử 300/300 test** (mã SQL được viết dùng chung được cả hai: `LOCK IN SHARE MODE`, `VALUES(col)`, không dùng `FOR UPDATE OF`/`CAST(... AS JSON)`); khi thêm câu SQL mới hãy giữ tính tương thích này. Script thử: `scripts/dev/with-mariadb.sh` |
 
 ## Thử API nhanh
 

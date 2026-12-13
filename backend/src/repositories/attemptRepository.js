@@ -91,8 +91,8 @@ function createAttemptRepository(pool) {
         const reason = guard(attempt);
         if (reason) return { ok: false, reason, attempt };
         await conn.execute(
-          `INSERT INTO attempt_answers (attempt_id, assessment_question_id, answer_json, saved_at) VALUES (?, ?, ?, ?) AS new
-             ON DUPLICATE KEY UPDATE answer_json = new.answer_json, saved_at = new.saved_at`,
+          `INSERT INTO attempt_answers (attempt_id, assessment_question_id, answer_json, saved_at) VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE answer_json = VALUES(answer_json), saved_at = VALUES(saved_at)`, // VALUES(col): chạy được trên MySQL 8 và MariaDB (alias `AS new` thì MariaDB không hiểu)
           [attemptId, assessmentQuestionId, JSON.stringify({ value: answer }), savedAt]);
         return { ok: true, attempt };
       });
@@ -155,7 +155,7 @@ function createAttemptRepository(pool) {
         const attempt = mapAttempt(rows[0]);
         const reason = guard(attempt);
         if (reason) return { ok: false, reason, attempt };
-        await conn.execute('INSERT INTO attempt_answers (attempt_id, assessment_question_id, saved_at) VALUES (?, ?, ?) AS new ON DUPLICATE KEY UPDATE saved_at = new.saved_at', [attemptId, assessmentQuestionId, savedAt]);
+        await conn.execute('INSERT INTO attempt_answers (attempt_id, assessment_question_id, saved_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE saved_at = VALUES(saved_at)', [attemptId, assessmentQuestionId, savedAt]);
         const [[ans]] = await conn.execute('SELECT answer_id FROM attempt_answers WHERE attempt_id = ? AND assessment_question_id = ? FOR UPDATE', [attemptId, assessmentQuestionId]);
         const answerId = Number(ans.answer_id);
         const [used] = await conn.execute("SELECT answer_id FROM attempt_files WHERE file_id = ? AND kind = 'submission' FOR UPDATE", [fileId]);
