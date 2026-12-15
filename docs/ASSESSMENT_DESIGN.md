@@ -29,7 +29,7 @@ Chọn ngẫu nhiên trong câu **đã publish** đúng kỹ năng của section
 - Test tuần tự (bản giả lập + MySQL thật): quyền theo lớp, mặt nhìn của học viên không có câu hỏi/đáp án, publish, snapshot, khóa cấu trúc, nhân bản, tạo tự động.
 - Test **đồng thời** trên MySQL thật: publish song song với thêm câu (cả hai thứ tự xuất hiện), hai publish cùng lúc (đúng một thắng), publish song song với sửa câu gốc (snapshot nhất quán).
 - Kiểm tra đột biến: bỏ khóa dòng đề làm test đồng thời fail; bỏ từng bước sao chép snapshot (nội dung, đáp án, điểm, đoạn đọc) đều bị bắt.
-- **Chưa có test:** khóa chia sẻ trên câu nguồn lúc kiểm tra (`FOR SHARE OF q`) khi câu bị lưu trữ đúng lúc publish. Nội dung snapshot vẫn nhất quán nhờ sao chép bằng một câu lệnh, khóa này chỉ chặn trường hợp publish một câu vừa bị lưu trữ.
+- **Chưa có test:** khóa chia sẻ trên câu nguồn lúc kiểm tra (`LOCK IN SHARE MODE`) khi câu bị lưu trữ đúng lúc publish. Nội dung snapshot vẫn nhất quán nhờ sao chép bằng một câu lệnh, khóa này chỉ chặn trường hợp publish một câu vừa bị lưu trữ.
 
 ## Làm bài (attempt): các quyết định đã chốt và cài đặt ở M7
 

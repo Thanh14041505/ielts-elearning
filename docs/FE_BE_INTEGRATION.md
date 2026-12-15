@@ -49,7 +49,7 @@ Màn hình/thành phần MỚI trong bản này (chỉ có khi chạy BE thật)
 
 - BE: `npm run check` (168 file), `npm run lint` sạch, `npm test` **300/300** (repository giả lập) và `npm run test:integration` **300/300 trên MySQL 8 thật**.
 - FE: `vite build` thành công.
-- Tích hợp FE↔BE: 6 script gọi **đúng các hàm `services.js` của page** (đủ 4 vai trò) vào BE, **99/99** kiểm tra qua, cả trên repository giả lập lẫn **MySQL 8 thật**:
+- Tích hợp FE↔BE: 6 script trong **`tools/e2e-fe-be/`** (chạy lại: `bash run-all.sh`, xem README ở đó) gọi **đúng các hàm `services.js` của page** (đủ 4 vai trò) vào BE, **99/99** kiểm tra qua, cả trên repository giả lập lẫn **MySQL 8 thật**:
   luồng chính (tạo câu → đề → publish → làm bài → nộp → chấm → kết quả → thống kê → hỏi đáp), `multiple_select` và Speaking, bộ ghép nối, dashboard/thống kê lớp/đổi mật khẩu,
   import/export Excel (kể cả đường báo lỗi), tệp nhận xét.
 - Seed demo (`seed:demo-classroom`) chạy hai lần trên server + MySQL thật, lần hai không tạo trùng.

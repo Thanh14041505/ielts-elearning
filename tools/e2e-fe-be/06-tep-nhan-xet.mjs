@@ -1,0 +1,45 @@
+// Kiểm thử tích hợp FE↔BE: gọi ĐÚNG các hàm trong frontend/src/api/services.js (chế độ API thật) vào backend đang chạy.
+// Chạy qua `bash run.sh 06-tep-nhan-xet.mjs` (xem README.md cùng thư mục). Mỗi dòng PASS/FAIL là một kiểm tra.
+import fs from 'node:fs';
+import * as S from '../../frontend/src/api/services.js';
+import { api, setAccessToken } from '../../frontend/src/api/client.js';
+let fails = 0;
+const ok = (n, c, x = '') => { if (!c) fails++; console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${c ? '' : '  -> ' + x}`); };
+const step = async (n, fn) => { try { return await fn(); } catch (e) { fails++; console.log(`FAIL  ${n} -> ${e.status || ''} ${e.code || ''} ${e.message} ${JSON.stringify(e.details || '').slice(0, 300)}`); return null; } };
+const as = async (email) => { const s = await S.authApi.login(email, 'Sup3r-secret-pass'); setAccessToken(s.accessToken); };
+await as('admin@x.co');
+const users = (await S.usersApi.list({ pageSize: 50 })).data; const id = (e) => users.find((u) => u.email === e).id;
+const course = await S.coursesApi.create({ code: 'c6', title: 'C6', status: 'published' });
+const cls = await S.classesApi.create({ courseId: course.id, code: 'k6', name: 'K6', status: 'active' });
+await S.classesApi.assignTeacher(cls.id, id('teacher@x.co')); await S.classesApi.enroll(cls.id, id('student@x.co'));
+await as('teacher@x.co');
+const sp = await S.questionsApi.create({ skill: 'speaking', type: 'file_submission', points: 9, status: 'published', content: { prompt: 'Describe.', allowedTypes: ['mp3', 'wav', 'webm'], maxFiles: 1 }, answerKey: null, rubric: null });
+const a = await S.assessmentsApi.create({ title: 'Sp', assessmentType: 'practice', classId: cls.id, maxAttempts: 1, releasePolicy: 'after_grading', sections: [{ skill: 'speaking', title: 'S', questions: [{ questionId: sp.id }] }] });
+await S.assessmentsApi.publish(a.id);
+await as('student@x.co');
+const att = await S.attemptsApi.start(a.id); const qid = att.sections[0].questions[0].id;
+const buf = fs.readFileSync(new URL('../../backend/tests/fixtures/sample.mp3', import.meta.url));
+// mô phỏng bản ghi âm từ micro: File webm hợp lệ về phần mở rộng; BE kiểm tra nội dung theo magic bytes nên dùng mp3 thật với tên .mp3
+await S.attemptsApi.attachFile(att.id, qid, new File([buf], 'speaking-170000.mp3', { type: 'audio/mpeg' }));
+await S.attemptsApi.submit(att.id);
+await as('teacher@x.co');
+const g = await S.gradingApi.get(att.id); const mq = g.sections[0].questions[0];
+ok('trang chấm có API tệp nhận xét', typeof S.gradingApi.attachFeedbackFile === 'function' && Array.isArray(mq.feedbackFiles) && mq.feedbackFiles.length === 0);
+const f1 = await step('đính kèm tệp nhận xét', () => S.gradingApi.attachFeedbackFile(att.id, mq.id, new File([buf], 'nhan-xet.mp3', { type: 'audio/mpeg' })));
+ok('trả danh sách {name,size,fileId}', f1?.length === 1 && f1[0].name === 'nhan-xet.mp3' && f1[0].fileId && f1[0].size > 0, JSON.stringify(f1));
+const bad = await (async () => { try { await S.gradingApi.attachFeedbackFile(att.id, mq.id, new File([new Uint8Array([1, 2, 3])], 'x.exe', { type: 'application/octet-stream' })); return null; } catch (e) { return e; } })();
+ok('định dạng không cho phép (.exe) bị từ chối', bad?.status >= 400 && bad.status < 500, `${bad?.status} ${bad?.code}`);
+const regraded = await S.gradingApi.get(att.id);
+ok('tải lại trang chấm: tệp còn', regraded.sections[0].questions[0].feedbackFiles.length === 1);
+await step('chấm', () => S.gradingApi.gradeAnswer(att.id, mq.id, { rubricScores: mq.rubric.criteria.map((c, i) => ({ name: c.name, score: [7, 7, 7, 7][i] })), score: 7, feedback: '' }));
+await as('student@x.co');
+const r = await S.attemptsApi.result(att.id);
+const rq = r.sections[0].questions[0];
+ok('học viên thấy tệp nhận xét sau khi công bố', r.released && rq.feedbackFiles.length === 1 && rq.feedbackFiles[0].name === 'nhan-xet.mp3', JSON.stringify(rq.feedbackFiles));
+const url = await step('học viên xin URL nghe tệp nhận xét', () => api.post(`/files/${rq.feedbackFiles[0].fileId}/access-url`));
+ok('có URL ký', !!url?.data?.url);
+await as('teacher@x.co');
+await S.gradingApi.get(att.id);
+const left = await step('gỡ tệp nhận xét', () => S.gradingApi.removeFeedbackFile(att.id, mq.id, f1[0].fileId));
+ok('gỡ xong danh sách rỗng', left?.length === 0);
+console.log(fails ? `\n❌ ${fails} lỗi` : '\n✅ Tất cả đều qua'); process.exit(fails ? 1 : 0);

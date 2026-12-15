@@ -1,0 +1,7 @@
+{
+  "name": "e2e-fe-be",
+  "private": true,
+  "description": "Kiểm thử tích hợp FE↔BE (chạy services.js của FE vào backend thật). Xem README.md",
+  "scripts": { "e2e": "bash run-all.sh" },
+  "devDependencies": { "vite": "^5.4.0", "vite-node": "^2.1.0" }
+}
