@@ -56,6 +56,14 @@ const questionCreate = {
     points: z.number().positive().max(100).optional(), status: status.default('draft'),
   }).strict(),
 };
+// Thay cả bộ câu con của nhóm (PUT = thay thế): mỗi phần tử là một câu con đầy đủ như lúc tạo nhóm; có `questionId` = giữ và cập nhật
+// câu đã có (không đổi `type`), không có = thêm câu mới; câu đang có mà không được liệt kê = bị lưu trữ. Thứ tự mảng = vị trí 1..n.
+const groupStructure = {
+  params: idParam('groupId'),
+  body: z.object({
+    questions: z.array(groupChildQuestion.extend({ questionId: z.number().int().positive().optional() }).strict()).min(1).max(60),
+  }).strict(),
+};
 const questionList = {
   query: z.object({
     ...paginationQuery, skillCode: skillCode.optional(), type: questionType.optional(), difficulty: difficulty.optional(),
@@ -75,4 +83,4 @@ const questionUpdate = {
   }).strict().refine(atLeastOne, 'Cần ít nhất một field để cập nhật'),
 };
 
-module.exports = { ...skillsAndTopics, groupCreate, groupList, groupGet, groupUpdate, questionCreate, questionList, questionGet, questionUpdate };
+module.exports = { ...skillsAndTopics, groupCreate, groupList, groupGet, groupUpdate, groupStructure, questionCreate, questionList, questionGet, questionUpdate };

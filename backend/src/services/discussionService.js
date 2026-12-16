@@ -67,7 +67,9 @@ function createDiscussionService({ discussionRepo, classRepo, access, auditRepo,
       const cls = await loadClass(classId);
       await access.assertCanViewClass(actor, cls);
       const seesHidden = (await isModerator(actor, cls)) || actor.role === 'manager';
-      const { rows, total } = await discussionRepo.listThreads({ classId, includeHidden: seesHidden, status: query.status, page: query.page, pageSize: query.pageSize });
+      const { rows, total } = await discussionRepo.listThreads({
+        classId, includeHidden: seesHidden, status: query.status, keyword: query.q, authorId: query.mine ? actor.userId : undefined, page: query.page, pageSize: query.pageSize,
+      });
       return { items: rows.map(toThreadItem), pagination: buildPagination(query, total) };
     },
 

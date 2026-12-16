@@ -213,6 +213,8 @@ test('Xem bài để chấm: văn bản, số từ, rubric, trạng thái chấm
   assert.deepEqual([d.question.type, d.question.minWords, d.question.maxScore, d.question.explanation], ['essay', 150, 9, SECRET_EXPLANATION]);
   assert.equal(d.question.rubric.criteria.length, 4);
   assert.deepEqual(d.grading, { feedbackFiles: [], status: 'pending', rubricScores: null, score: null, feedback: null, gradedBy: null, gradedAt: null });
+  // Điểm cả lượt cho trang chấm: phần tự chấm (1 câu trắc nghiệm trượt/đúng) + tối đa 28 = 1 + 9 + 18.
+  assert.deepEqual([d.attemptScores.objectiveScore, d.attemptScores.maxScore], [1, 28]);
   assert.equal(d.class.id, w.classA.id); assert.equal(d.assessment.id, t.id);
   assert.equal((await w.call('get', `/answers/${id}`, w.tokens.manager)).body.data.canGrade, false);
   assert.equal((await w.call('get', `/answers/${id}`, w.tokens.admin)).status, 200);
@@ -238,6 +240,8 @@ test('Chấm theo rubric: điểm câu quy theo points; lượt đi pending -> p
   assert.equal(g1.status, 200, JSON.stringify(g1.body));
   assert.deepEqual([g1.body.data.grading.status, g1.body.data.grading.score, g1.body.data.grading.feedback], ['graded', 6.75, 'Good structure. Watch the tenses.']);
   assert.deepEqual(g1.body.data.grading.rubricScores, sc(7, 6.5, 6.5, 7));
+  // Điểm cả lượt cộng dồn theo từng câu đã chấm: 1 (tự chấm) + 6.75; tối đa 28.
+  assert.deepEqual(g1.body.data.attemptScores, { objectiveScore: 1, teacherScore: 6.75, totalScore: 7.75, maxScore: 28 });
   assert.equal(g1.body.data.grading.gradedBy.fullName.length > 0, true);
   r = (await result(w, att.id)).body.data;
   assert.equal(r.released, false, 'còn Task 2 chưa chấm: vẫn chưa mở (partial)');
@@ -248,6 +252,9 @@ test('Chấm theo rubric: điểm câu quy theo points; lượt đi pending -> p
   // Chấm Task 2 (18 điểm): trung bình 6.75 -> 13.5 điểm
   const g2 = await grade(w, id2, 'teacherA', { rubricScores: sc(7, 6.5, 6.5, 7) });
   assert.equal(g2.status, 200); assert.equal(g2.body.data.grading.score, 13.5);
+  assert.deepEqual(g2.body.data.attemptScores, { objectiveScore: 1, teacherScore: 20.25, totalScore: 21.25, maxScore: 28 }, 'chấm đủ: tổng khớp điểm học viên thấy');
+  // GET chi tiết cho cùng số liệu (không chỉ phản hồi của lệnh chấm).
+  assert.deepEqual((await w.call('get', `/answers/${id1}`, w.tokens.teacherA)).body.data.attemptScores, g2.body.data.attemptScores);
   r = (await result(w, att.id)).body.data;
   assert.deepEqual([r.released, r.releaseReason, r.status], [true, 'after_grading', 'graded']);
   // 1 (trắc nghiệm) + 6.75 + 13.5 = 21.25 / (1 + 9 + 18 = 28) = 75.9%

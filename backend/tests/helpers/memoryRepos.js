@@ -326,6 +326,28 @@ function createMemoryRepos() {
       for (const q of questions) await this.createQuestion({ ...q, groupId: group.groupId });
       return this.findGroupDetail(group.groupId);
     },
+    // Giả lập cùng hợp đồng với bản MySQL: { ok, archivedIds } hoặc { blocked: 'stale' | 'published' | 'draft', assessmentIds }.
+    async replaceGroupQuestions({ groupId, expectedIds, items }) {
+      const cur = state.questions2.filter((q) => q.groupId === groupId && q.status !== 'archived');
+      const curIds = cur.map((q) => q.questionId);
+      if (curIds.length !== expectedIds.length || !curIds.every((id) => expectedIds.includes(id))) return { blocked: 'stale' };
+      const keepIds = items.filter((i) => i.questionId).map((i) => i.questionId);
+      const removedIds = curIds.filter((id) => !keepIds.includes(id));
+      const uses = state.aitems.filter((x) => curIds.includes(x.questionId)).map((x) => ({ qid: x.questionId, aid: x.assessmentId, status: state.assessments.find((a) => a.assessmentId === x.assessmentId).status }));
+      const nonDraft = uses.filter((u) => u.status !== 'draft');
+      if (nonDraft.length) return { blocked: 'published', assessmentIds: [...new Set(nonDraft.map((u) => u.aid))] };
+      const draftHit = uses.filter((u) => removedIds.includes(u.qid));
+      if (draftHit.length) return { blocked: 'draft', assessmentIds: [...new Set(draftHit.map((u) => u.aid))] };
+      for (const q of items) {
+        if (q.questionId) {
+          Object.assign(state.questions2.find((x) => x.questionId === q.questionId), {
+            topicId: q.topicId ?? null, groupPosition: q.groupPosition, difficulty: q.difficulty, content: deepClone(q.content), answerKey: deepClone(q.answerKey),
+            rubric: deepClone(q.rubric ?? null), explanation: q.explanation ?? null, points: q.points, status: q.status, updatedAt: new Date() });
+        } else await this.createQuestion({ ...q, groupId });
+      }
+      for (const id of removedIds) state.questions2.find((x) => x.questionId === id).status = 'archived';
+      return { ok: true, archivedIds: removedIds };
+    },
     async findGroupDetail(id) { return decGroup(state.qgroups.find((g) => g.groupId === id)); },
     async listGroups({ scope, skillCode: sc, topicId, status, q, page: p, pageSize }) {
       let rows = state.qgroups.filter((g) => sharedOk(scope, g) && (!sc || skillCode(g.skillId) === sc) && (!topicId || g.topicId === topicId)
@@ -531,6 +553,21 @@ function createMemoryRepos() {
       if (i < 0) return { result: false };
       state.asections.splice(i, 1); state.aitems = state.aitems.filter((x) => x.sectionId !== sectionId); return { result: true };
     },
+    // Giả lập: cùng hợp đồng 'ok' | 'mismatch' như bản MySQL (hoán vị đúng của tập id hiện có).
+    async reorderSections(assessmentId, orderedIds) {
+      if (state.assessments.find((a) => a.assessmentId === assessmentId).status !== 'draft') return { notDraft: true };
+      const rows = state.asections.filter((s) => s.assessmentId === assessmentId);
+      if (rows.length !== orderedIds.length || new Set(orderedIds).size !== orderedIds.length || !rows.every((s) => orderedIds.includes(s.sectionId))) return { result: 'mismatch' };
+      orderedIds.forEach((id, i) => { rows.find((s) => s.sectionId === id).position = i + 1; });
+      return { result: 'ok' };
+    },
+    async reorderItems(assessmentId, sectionId, orderedIds) {
+      if (state.assessments.find((a) => a.assessmentId === assessmentId).status !== 'draft') return { notDraft: true };
+      const rows = state.aitems.filter((i) => i.assessmentId === assessmentId && i.sectionId === sectionId);
+      if (rows.length !== orderedIds.length || new Set(orderedIds).size !== orderedIds.length || !rows.every((i) => orderedIds.includes(i.assessmentQuestionId))) return { result: 'mismatch' };
+      orderedIds.forEach((id, i) => { rows.find((x) => x.assessmentQuestionId === id).position = i + 1; });
+      return { result: 'ok' };
+    },
     async listItems(assessmentId) {
       return state.aitems.filter((i) => i.assessmentId === assessmentId).sort((a, b) => a.sectionId - b.sectionId || a.position - b.position).map((i) => {
         const q = i.questionId ? state.questions2.find((x) => x.questionId === i.questionId) : null;
@@ -733,7 +770,8 @@ function createMemoryRepos() {
       feedbackFiles: state.attemptFiles.filter((f) => f.answerId === ans.answerId && f.kind === 'feedback').map((f) => fileDesc(f.fileId)),
       answer: { answerId: ans.answerId, attemptId: ans.attemptId, assessmentQuestionId: ans.assessmentQuestionId, answer: ans.answer, savedAt: ans.savedAt, gradingStatus: ans.gradingStatus,
         manualScore: ans.manualScore, finalScore: ans.finalScore, rubricScores: deepClone(ans.rubricScores), feedback: ans.feedback, gradedBy: ans.gradedBy, gradedByName: grader?.fullName ?? null, gradedAt: ans.gradedAt },
-      attempt: { attemptId: att.attemptId, status: att.status, attemptNo: att.attemptNo, studentId: att.studentId, submittedAt: att.submittedAt, gradingStatus: att.gradingStatus, overallFeedback: att.overallFeedback ?? null, assessmentId: att.assessmentId },
+      attempt: { attemptId: att.attemptId, status: att.status, attemptNo: att.attemptNo, studentId: att.studentId, submittedAt: att.submittedAt, gradingStatus: att.gradingStatus, overallFeedback: att.overallFeedback ?? null, assessmentId: att.assessmentId,
+        objectiveScore: att.objectiveScore ?? null, teacherScore: att.teacherScore ?? null, totalScore: att.totalScore ?? null, maxScore: att.maxScore ?? null },
       assessment: { assessmentId: a.assessmentId, title: a.title, classId: a.classId ?? null },
       cls: cls ? { classId: cls.classId, name: cls.name } : null,
       student: { userId: stu.userId, fullName: stu.fullName },
@@ -905,8 +943,11 @@ function createMemoryRepos() {
   const replyRow = (r) => ({ ...r, ...authorOf(r.authorId) });
   const discussionRepo = {
     async findThread(threadId) { const t = state.threads.find((x) => x.threadId === threadId); return t ? threadRow(t) : null; },
-    async listThreads({ classId, includeHidden, status, page, pageSize }) {
-      const rows = state.threads.filter((t) => t.classId === classId && (includeHidden || t.status !== 'hidden') && (!status || t.status === status))
+    async listThreads({ classId, includeHidden, status, keyword, authorId, page, pageSize }) {
+      // Giả lập LIKE '%kw%' không phân biệt hoa/thường (collation mặc định của MySQL/MariaDB là _ci).
+      const kw = keyword ? keyword.toLowerCase() : null;
+      const rows = state.threads.filter((t) => t.classId === classId && (includeHidden || t.status !== 'hidden') && (!status || t.status === status)
+        && (!authorId || t.authorId === authorId) && (!kw || t.title.toLowerCase().includes(kw) || t.body.toLowerCase().includes(kw)))
         .map(threadRow).sort((a, b) => (b.lastActivityAt - a.lastActivityAt) || (b.threadId - a.threadId));
       return { rows: rows.slice((page - 1) * pageSize, page * pageSize), total: rows.length };
     },

@@ -60,6 +60,11 @@ function createAssessmentRepository(pool) {
    * Publish giữ khóa độc quyền cùng dòng đó, nên một thao tác sửa không thể chen vào giữa lúc publish đang tạo snapshot.
    * Trả { notDraft: true } nếu đề không còn ở trạng thái nháp.
    */
+  // Vùng vị trí tạm khi hoán đổi thứ tự câu (cột position là INT UNSIGNED, vị trí thật chỉ cỡ vài chục).
+  const REORDER_OFFSET = 1000000;
+  // `current` (tập id hiện có) và `wanted` (danh sách FE gửi) có cùng phần tử, không trùng không? (đúng một hoán vị)
+  const samePermutation = (current, wanted) => current.length === wanted.length && new Set(wanted).size === wanted.length && current.every((id) => wanted.includes(id));
+
   async function inDraftTx(assessmentId, fn) {
     const conn = await pool.getConnection();
     try {
@@ -223,6 +228,37 @@ function createAssessmentRepository(pool) {
       return inDraftTx(assessmentId, async (conn) => {
         const [r] = await conn.execute('DELETE FROM assessment_sections WHERE section_id = ? AND assessment_id = ?', [sectionId, assessmentId]);
         return r.affectedRows > 0;
+      });
+    },
+
+    /**
+     * Sắp xếp lại thứ tự section của đề nháp. `orderedIds` phải là HOÁN VỊ ĐÚNG của tập section hiện có (đủ, không thừa, không trùng):
+     * thiếu/thừa nghĩa là FE đang cầm danh sách cũ (có người vừa thêm/xóa), nên từ chối thay vì đoán. Khóa hàng bằng FOR UPDATE để
+     * thêm/xóa section chạy song song không chen vào giữa lúc đọc tập id và lúc ghi vị trí. `position` của section không có UNIQUE.
+     */
+    async reorderSections(assessmentId, orderedIds) {
+      return inDraftTx(assessmentId, async (conn) => {
+        const [rows] = await conn.execute('SELECT section_id FROM assessment_sections WHERE assessment_id = ? FOR UPDATE', [assessmentId]);
+        if (!samePermutation(rows.map((r) => Number(r.section_id)), orderedIds)) return 'mismatch';
+        for (let i = 0; i < orderedIds.length; i += 1) {
+          await conn.execute('UPDATE assessment_sections SET position = ? WHERE section_id = ? AND assessment_id = ?', [i + 1, orderedIds[i], assessmentId]);
+        }
+        return 'ok';
+      });
+    },
+    /**
+     * Sắp xếp lại câu trong MỘT section của đề nháp (cùng quy tắc hoán vị như trên). Bảng có UNIQUE (section_id, position) nên không thể
+     * ghi thẳng vị trí mới (đổi chỗ hai câu sẽ trùng khóa giữa chừng): bước 1 dời cả section lên vùng vị trí lớn, bước 2 gán 1..n.
+     */
+    async reorderItems(assessmentId, sectionId, orderedIds) {
+      return inDraftTx(assessmentId, async (conn) => {
+        const [rows] = await conn.execute('SELECT assessment_question_id FROM assessment_questions WHERE section_id = ? AND assessment_id = ? FOR UPDATE', [sectionId, assessmentId]);
+        if (!samePermutation(rows.map((r) => Number(r.assessment_question_id)), orderedIds)) return 'mismatch';
+        await conn.execute('UPDATE assessment_questions SET position = position + ? WHERE section_id = ? AND assessment_id = ?', [REORDER_OFFSET, sectionId, assessmentId]);
+        for (let i = 0; i < orderedIds.length; i += 1) {
+          await conn.execute('UPDATE assessment_questions SET position = ? WHERE assessment_question_id = ? AND section_id = ?', [i + 1, orderedIds[i], sectionId]);
+        }
+        return 'ok';
       });
     },
 

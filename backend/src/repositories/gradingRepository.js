@@ -86,6 +86,7 @@ function createGradingRepository(pool) {
         `SELECT aa.answer_id, aa.attempt_id, aa.assessment_question_id, aa.answer_json, aa.saved_at, aa.grading_status AS ans_status, aa.manual_score, aa.final_score,
                 aa.rubric_scores_json, aa.feedback, aa.graded_by, aa.graded_at AS ans_graded_at,
                 att.status AS att_status, att.attempt_no, att.student_id, att.submitted_at, att.grading_status AS att_grading, att.overall_feedback AS att_overall, att.assessment_id,
+                att.objective_score AS att_objective, att.teacher_score AS att_teacher, att.total_score AS att_total, att.max_score AS att_max,
                 a.title AS a_title, a.class_id, cl.name AS class_name, stu.full_name AS student_name, gr.full_name AS grader_name,
                 aq.question_type, aq.points, aq.content_snapshot_json, aq.rubric_snapshot_json, aq.explanation_snapshot
            FROM attempt_answers aa
@@ -109,7 +110,9 @@ function createGradingRepository(pool) {
           savedAt: r.saved_at, gradingStatus: r.ans_status, manualScore: numOrNull(r.manual_score), finalScore: numOrNull(r.final_score),
           rubricScores: parseJson(r.rubric_scores_json), feedback: r.feedback, gradedBy: numOrNull(r.graded_by), gradedByName: r.grader_name ?? null, gradedAt: r.ans_graded_at,
         },
-        attempt: { attemptId: Number(r.attempt_id), status: r.att_status, attemptNo: r.attempt_no, studentId: Number(r.student_id), submittedAt: r.submitted_at, gradingStatus: r.att_grading, overallFeedback: r.att_overall ?? null, assessmentId: Number(r.assessment_id) },
+        attempt: { attemptId: Number(r.attempt_id), status: r.att_status, attemptNo: r.attempt_no, studentId: Number(r.student_id), submittedAt: r.submitted_at, gradingStatus: r.att_grading, overallFeedback: r.att_overall ?? null, assessmentId: Number(r.assessment_id),
+          // Điểm của CẢ LƯỢT (phần tự chấm / phần giáo viên / tổng / tối đa) để trang chấm hiện điểm tự chấm riêng. Chỉ đọc, không nhập tay.
+          objectiveScore: numOrNull(r.att_objective), teacherScore: numOrNull(r.att_teacher), totalScore: numOrNull(r.att_total), maxScore: numOrNull(r.att_max) },
         assessment: { assessmentId: Number(r.assessment_id), title: r.a_title, classId: numOrNull(r.class_id) },
         cls: r.class_id === null ? null : { classId: Number(r.class_id), name: r.class_name },
         student: { userId: Number(r.student_id), fullName: r.student_name },

@@ -218,6 +218,32 @@ function createAssessmentService({ assessmentRepo, qbRepo, classRepo, enrollment
       await audit(actor, 'assessment.delete_section', assessmentId, { sectionId }, requestId);
     },
 
+    // Sắp xếp lại section của đề nháp. Chỉ đề `draft` (đề đã publish đã có snapshot và lượt làm bài, đổi thứ tự sẽ lệch với bài đã làm).
+    async reorderSections(actor, assessmentId, { sectionIds }, requestId) {
+      const a = await load(assessmentId);
+      await assertCanManage(actor, a);
+      if (a.status !== 'draft') throw notDraft();
+      const res = await assessmentRepo.reorderSections(assessmentId, sectionIds);
+      if (res.notDraft) throw notDraft();
+      if (res.result === 'mismatch') throw invalid('sectionIds', 'sectionIds phải liệt kê đúng và đủ mọi section hiện có của đề, mỗi section một lần (danh sách có thể đã cũ: hãy tải lại đề).');
+      await audit(actor, 'assessment.reorder_sections', assessmentId, { sectionIds }, requestId);
+      return staffView(await load(assessmentId));
+    },
+    // Sắp xếp lại câu trong một section của đề nháp. Không ép câu cùng nhóm đứng liền nhau (FE nên kéo cả nhóm); lúc làm bài nếu đề bật
+    // trộn thì BE vẫn tự gom câu cùng nhóm lại gần nhau.
+    async reorderQuestions(actor, assessmentId, sectionId, { assessmentQuestionIds }, requestId) {
+      const a = await load(assessmentId);
+      await assertCanManage(actor, a);
+      const section = await assessmentRepo.findSection(sectionId);
+      if (!section || section.assessmentId !== assessmentId) throw errors.notFound('Section not found.');
+      if (a.status !== 'draft') throw notDraft();
+      const res = await assessmentRepo.reorderItems(assessmentId, sectionId, assessmentQuestionIds);
+      if (res.notDraft) throw notDraft();
+      if (res.result === 'mismatch') throw invalid('assessmentQuestionIds', 'assessmentQuestionIds phải liệt kê đúng và đủ mọi câu hiện có của section này, mỗi câu một lần (danh sách có thể đã cũ: hãy tải lại đề).');
+      await audit(actor, 'assessment.reorder_questions', assessmentId, { sectionId, assessmentQuestionIds }, requestId);
+      return staffView(await load(assessmentId));
+    },
+
     // ----------------------------- Chọn câu thủ công -----------------------------
     async addQuestions(actor, assessmentId, sectionId, { questionIds }, requestId) {
       const a = await load(assessmentId);

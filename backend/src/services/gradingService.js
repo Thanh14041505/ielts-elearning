@@ -57,6 +57,13 @@ function createGradingService({ gradingRepo, classRepo, auditRepo, fileRepo, now
       answer: { text, wordCount: text ? countWords(text) : 0, savedAt: iso(ctx.answer.savedAt), files: ctx.files ?? [] },
       grading: gradingView(ctx.answer, ctx.feedbackFiles ?? []),
       attemptOverallFeedback: ctx.attempt.overallFeedback ?? null,
+      // [FE] Điểm của cả lượt: objectiveScore = phần tự chấm (trắc nghiệm...), teacherScore = phần giáo viên ĐÃ chấm tới lúc này,
+      // totalScore = hai phần cộng dồn (chỉ là điểm cuối khi lượt đã `graded`), maxScore = tổng điểm tối đa. Chỉ để HIỂN THỊ:
+      // BE tự tính, không có ô nhập tay (PRD 13.6 mục 1). Giá trị chưa có thì null.
+      attemptScores: {
+        objectiveScore: ctx.attempt.objectiveScore ?? null, teacherScore: ctx.attempt.teacherScore ?? null,
+        totalScore: ctx.attempt.totalScore ?? null, maxScore: ctx.attempt.maxScore ?? null,
+      },
       canGrade: await canGrade(actor, ctx),
     };
   }

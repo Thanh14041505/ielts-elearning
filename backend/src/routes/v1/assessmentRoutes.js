@@ -23,6 +23,8 @@ module.exports = ({ assessmentController: c, attemptController: ac, analyticsCon
   r.post('/:assessmentId/sections', write, validate(v.sectionCreate), c.addSection);
   r.patch('/:assessmentId/sections/:sectionId', write, validate(v.sectionUpdate), c.updateSection);
   r.delete('/:assessmentId/sections/:sectionId', write, validate(v.sectionDelete), c.deleteSection);
+  r.put('/:assessmentId/sections/order', write, validate(v.sectionsOrder), c.reorderSections);
+  r.put('/:assessmentId/sections/:sectionId/questions/order', write, validate(v.questionsOrder), c.reorderQuestions);
   r.post('/:assessmentId/sections/:sectionId/questions', write, validate(v.addQuestions), c.addQuestions);
   r.delete('/:assessmentId/questions/:assessmentQuestionId', write, validate(v.removeQuestion), c.removeQuestion);
 

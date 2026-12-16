@@ -23,6 +23,7 @@ module.exports = ({ questionBankController: c, authenticate }) => {
   r.post('/question-groups', ...write, validate(v.groupCreate), c.createGroup);
   r.get('/question-groups/:groupId', ...read, validate(v.groupGet), c.getGroup);
   r.patch('/question-groups/:groupId', ...write, validate(v.groupUpdate), c.updateGroup);
+  r.put('/question-groups/:groupId/structure', ...write, validate(v.groupStructure), c.replaceGroupQuestions);
 
   r.get('/questions', ...read, validate(v.questionList), c.listQuestions);
   r.post('/questions', ...write, validate(v.questionCreate), c.createQuestion);

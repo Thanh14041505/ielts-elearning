@@ -370,6 +370,55 @@ async function main() {
   check('điểm một phần: 1/2 cho câu chọn nhiều + 1/1 câu thường = 2/3, isCorrect=false, có correctAnswers',
     msRes.status === 200 && msRes.body.data.score.rawScore === 2 && msRes.body.data.score.maxScore === 3 && msq.isCorrect === false && msq.score === 1 && JSON.stringify(msq.correctAnswers) === '["B","D"]' && msq.selectedCorrectCount === 1, JSON.stringify(msRes.body.data?.score));
 
+  // ---- 16. v2.8: các API hỗ trợ FE (sắp xếp đề nháp, sửa cả bộ ghép nối, lọc hỏi đáp) ----
+  console.log('\n16. Sắp xếp đề nháp, sửa cả bộ ghép nối, lọc hỏi đáp (v2.8)');
+  const oq = [];
+  for (let i = 0; i < 3; i += 1) oq.push((await mkMc(`SMOKE-ORD ${suffix} #${i}?`, 1)).body.data.id);
+  const ordAsm = (await call('post', '/assessments', teacherToken, { classId: class1.id, title: `Smoke sắp xếp ${suffix}`, type: 'practice', maxAttempts: 1, releasePolicy: 'after_submit' })).body.data;
+  await call('post', `/assessments/${ordAsm.id}/sections`, teacherToken, { skillCode: 'reading', title: 'S1' });
+  const two = (await call('post', `/assessments/${ordAsm.id}/sections`, teacherToken, { skillCode: 'reading', title: 'S2' })).body.data;
+  const [sec1, sec2] = two.sections.map((x) => x.id);
+  await call('post', `/assessments/${ordAsm.id}/sections/${sec1}/questions`, teacherToken, { questionIds: oq });
+  const withQ = (await call('get', `/assessments/${ordAsm.id}`, teacherToken)).body.data;
+  const aqIds = withQ.sections.find((x) => x.id === sec1).questions.map((q) => q.id);
+  const rs = await call('put', `/assessments/${ordAsm.id}/sections/order`, teacherToken, { sectionIds: [sec2, sec1] });
+  check('đổi chỗ section của đề nháp: position đánh lại 1..n', rs.status === 200 && rs.body.data.sections.map((x) => x.id).join() === [sec2, sec1].join() && rs.body.data.sections.map((x) => x.position).join() === '1,2', JSON.stringify(rs.body).slice(0, 200));
+  const rq = await call('put', `/assessments/${ordAsm.id}/sections/${sec1}/questions/order`, teacherToken, { assessmentQuestionIds: [aqIds[2], aqIds[0], aqIds[1]] });
+  check('đổi thứ tự câu trong section (khóa duy nhất không vướng)', rq.status === 200 && rq.body.data.sections.find((x) => x.id === sec1).questions.map((q) => q.id).join() === [aqIds[2], aqIds[0], aqIds[1]].join());
+  expect('thiếu một câu trong danh sách => 422', await call('put', `/assessments/${ordAsm.id}/sections/${sec1}/questions/order`, teacherToken, { assessmentQuestionIds: [aqIds[0], aqIds[1]] }), 422);
+  expect('section trùng id => 422', await call('put', `/assessments/${ordAsm.id}/sections/order`, teacherToken, { sectionIds: [sec1, sec1] }), 422);
+  expect('học viên sắp xếp đề => 403', await call('put', `/assessments/${ordAsm.id}/sections/order`, st, { sectionIds: [sec1, sec2] }), 403);
+  await call('delete', `/assessments/${ordAsm.id}/sections/${sec2}`, teacherToken); // section trống không được publish: bỏ đi rồi publish
+  expect('publish đề', await call('post', `/assessments/${ordAsm.id}/publish`, teacherToken), 200);
+  const ordAfter = await call('put', `/assessments/${ordAsm.id}/sections/order`, teacherToken, { sectionIds: [sec1] });
+  check('đề đã publish: sắp xếp => 409 ASSESSMENT_NOT_DRAFT', ordAfter.status === 409 && ordAfter.body.error.code === 'ASSESSMENT_NOT_DRAFT');
+
+  const HD = ['i', 'ii', 'iii', 'iv'].map((v) => ({ value: v, text: `Heading ${v}` }));
+  const mItem = (a, over = {}) => ({ type: 'matching', content: { prompt: `Paragraph ${a}`, responseType: 'single_choice', options: HD }, answerKey: { answer: a, acceptedAnswers: [a], gradingMethod: 'normalized_exact' }, ...over });
+  const v28Grp = await call('post', '/question-groups', teacherToken, { skillCode: 'reading', title: `Smoke matching ${suffix}`, passageText: 'A ... B ...', status: 'published', questions: [mItem('i'), mItem('ii'), mItem('iii')] });
+  const [g1, g2] = v28Grp.body.data.questions.map((q) => q.id);
+  const gs = await call('put', `/question-groups/${v28Grp.body.data.id}/structure`, teacherToken, { questions: [{ ...mItem('iv'), questionId: g2 }, mItem('i'), { ...mItem('ii'), questionId: g1 }] });
+  check('sửa cả bộ ghép nối: giữ id, thêm câu mới, bỏ câu thứ 3, vị trí theo thứ tự mảng',
+    gs.status === 200 && gs.body.data.questions.length === 3 && gs.body.data.questions[0].id === g2 && gs.body.data.questions[2].id === g1 && gs.body.data.questions.map((q) => q.groupPosition).join() === '1,2,3', JSON.stringify(gs.body).slice(0, 200));
+  expect('questionId của nhóm khác => 422', await call('put', `/question-groups/${v28Grp.body.data.id}/structure`, teacherToken, { questions: [{ ...mItem('i'), questionId: oq[0] }] }), 422);
+  const gAsm = (await call('post', '/assessments', teacherToken, { classId: class1.id, title: `Smoke nhóm ${suffix}`, type: 'practice', maxAttempts: 1, releasePolicy: 'after_submit' })).body.data;
+  const gSec = (await call('post', `/assessments/${gAsm.id}/sections`, teacherToken, { skillCode: 'reading', title: 'R' })).body.data.sections[0].id;
+  await call('post', `/assessments/${gAsm.id}/sections/${gSec}/questions`, teacherToken, { questionIds: [g1, g2] });
+  const dropDraft = await call('put', `/question-groups/${v28Grp.body.data.id}/structure`, teacherToken, { questions: [{ ...mItem('iv'), questionId: g2 }] });
+  check('câu bị bỏ còn trong đề nháp => 409 QUESTION_GROUP_IN_DRAFT_ASSESSMENT', dropDraft.status === 409 && dropDraft.body.error.code === 'QUESTION_GROUP_IN_DRAFT_ASSESSMENT', JSON.stringify(dropDraft.body).slice(0, 200));
+  expect('publish đề dùng bộ ghép nối', await call('post', `/assessments/${gAsm.id}/publish`, teacherToken), 200);
+  const blocked = await call('put', `/question-groups/${v28Grp.body.data.id}/structure`, teacherToken, { questions: [{ ...mItem('iv'), questionId: g2 }, { ...mItem('ii'), questionId: g1 }] });
+  check('đề đã xuất bản dùng câu => 409 QUESTION_GROUP_IN_PUBLISHED_ASSESSMENT', blocked.status === 409 && blocked.body.error.code === 'QUESTION_GROUP_IN_PUBLISHED_ASSESSMENT', JSON.stringify(blocked.body).slice(0, 200));
+
+  const th1 = await call('post', `/classes/${class1.id}/discussions`, st, { title: `Smoke hỏi đáp ${suffix} 50%`, body: 'Em chưa hiểu phần map.' });
+  const th2 = await call('post', `/classes/${class1.id}/discussions`, teacherToken, { title: `Thông báo ${suffix}`, body: 'Nộp bài trước thứ sáu.' });
+  const idsOf = (r) => (r.body?.data ?? []).map((x) => x.id);
+  check('?q= khớp tiêu đề (ký tự % là chữ thường)', idsOf(await call('get', `/classes/${class1.id}/discussions?q=${encodeURIComponent(`${suffix} 50%`)}`, st)).join() === String(th1.body.data.id));
+  check('?q= khớp nội dung', idsOf(await call('get', `/classes/${class1.id}/discussions?q=${encodeURIComponent('thứ sáu')}`, st)).includes(th2.body.data.id));
+  const mineRes = await call('get', `/classes/${class1.id}/discussions?mine=true`, st);
+  check('?mine=true chỉ trả bài của chính người gọi, total khớp', mineRes.status === 200 && idsOf(mineRes).includes(th1.body.data.id) && !idsOf(mineRes).includes(th2.body.data.id) && mineRes.body.pagination.totalItems === idsOf(mineRes).length);
+  expect('?mine=yes => 422', await call('get', `/classes/${class1.id}/discussions?mine=yes`, st), 422);
+
   console.log(`\nKết quả: ${passed} đạt, ${failed} lỗi.`);
   process.exit(failed ? 1 : 0);
 }

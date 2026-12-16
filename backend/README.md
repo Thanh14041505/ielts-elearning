@@ -52,7 +52,7 @@ Không có mật khẩu mặc định nào trong code hoặc SQL.
 | `npm start` | Chạy production |
 | `npm test` | Unit/API test (không cần MySQL, dùng repository giả lập) |
 | `npm run test:integration` | Test trên MySQL **thật**: repository + chạy lại bộ test API học tập với DB thật. Cần `DB_*` trỏ tới **database test riêng** (script từ chối nếu `DB_NAME` không chứa chữ "test") |
-| `npm run smoke` | Smoke test end-to-end trên **server đang chạy** (139 kiểm tra: tạo dữ liệu, học, tệp, ngân hàng câu hỏi, đề thi, **đổi/đặt lại mật khẩu, làm bài, chấm Writing, thống kê, thảo luận, import/export Excel, import học viên**, phép thử phân quyền). Cần `ADMIN_EMAIL`/`ADMIN_PASSWORD` trong `.env` |
+| `npm run smoke` | Smoke test end-to-end trên **server đang chạy** (155 kiểm tra: tạo dữ liệu, học, tệp, ngân hàng câu hỏi, đề thi, **đổi/đặt lại mật khẩu, làm bài, chấm Writing, thống kê, thảo luận, import/export Excel, import học viên**, phép thử phân quyền). Cần `ADMIN_EMAIL`/`ADMIN_PASSWORD` trong `.env` |
 | `npm run check` | Kiểm tra cú pháp mọi file `.js` |
 | `npm run lint` | ESLint 9 (cấu hình `eslint.config.js`): bắt lỗi thật (biến không khai báo/thừa...), không áp phong cách |
 | `npm run db:setup` | Dựng database từ `sql/01..03` **không cần CLI `mysql`** (tiện trên Windows). Từ chối nếu DB đã có bảng; `-- --with-test` dựng thêm `<DB_NAME>_test`; `-- --drop` xóa và dựng lại (chỉ DB có chữ `test`, trừ khi `ALLOW_DROP=1`) |

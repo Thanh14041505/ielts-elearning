@@ -13,7 +13,16 @@ const replyStatus = z.enum(['visible', 'hidden']);
 const threadId = z.coerce.number().int().positive();
 const replyId = z.coerce.number().int().positive();
 
-const list = { params: idParam('classId'), query: z.object({ ...paginationQuery, status: threadStatus.optional() }) };
+// q = từ khóa tìm trong tiêu đề + nội dung; mine=true = chỉ bài do chính người gọi đăng. Lọc ở BE để phân trang/tổng số luôn đúng
+// (trước đây FE lọc trên trang hiện tại nên sang trang khác là sai). Từ khóa rỗng sau khi cắt khoảng trắng = không lọc.
+const boolQuery = z.enum(['true', 'false']).transform((v) => v === 'true');
+const list = {
+  params: idParam('classId'),
+  query: z.object({
+    ...paginationQuery, status: threadStatus.optional(),
+    q: z.string().trim().max(100).transform((v) => (v === '' ? undefined : v)).optional(), mine: boolQuery.optional(),
+  }),
+};
 const create = { params: idParam('classId'), body: z.object({ title, body: threadBody }).strict() };
 // Trả lời phân trang mặc định 20/trang, tối đa 100 (dùng chung paginationQuery).
 const get = { params: idParam('threadId'), query: z.object({ ...paginationQuery }) };

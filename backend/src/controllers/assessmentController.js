@@ -13,6 +13,8 @@ function createAssessmentController({ assessmentService: s }) {
     updateSection: h(async (req, res) => res.json({ data: await s.updateSection(req.auth, req.params.assessmentId, req.params.sectionId, req.body, req.id) })),
     deleteSection: h(async (req, res) => { await s.deleteSection(req.auth, req.params.assessmentId, req.params.sectionId, req.id); res.status(204).end(); }),
 
+    reorderSections: h(async (req, res) => res.json({ data: await s.reorderSections(req.auth, req.params.assessmentId, req.body, req.id) })),
+    reorderQuestions: h(async (req, res) => res.json({ data: await s.reorderQuestions(req.auth, req.params.assessmentId, req.params.sectionId, req.body, req.id) })),
     addQuestions: h(async (req, res) => res.status(201).json({ data: await s.addQuestions(req.auth, req.params.assessmentId, req.params.sectionId, req.body, req.id) })),
     removeQuestion: h(async (req, res) => res.json({ data: await s.removeQuestion(req.auth, req.params.assessmentId, req.params.assessmentQuestionId, req.id) })),
     generate: h(async (req, res) => res.status(201).json({ data: await s.generate(req.auth, req.params.assessmentId, req.body, req.id) })),

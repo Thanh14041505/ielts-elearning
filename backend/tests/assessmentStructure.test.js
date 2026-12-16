@@ -124,3 +124,62 @@ test('PUT /structure: thay cả cây của đề nháp; lỗi thì cây cũ còn
   assert.equal(locked.status, 409, 'đề đã publish không đổi cấu trúc');
   assert.equal(locked.body.error.code, 'ASSESSMENT_NOT_DRAFT');
 });
+
+test('Sắp xếp lại section và câu của đề nháp: hoán vị đúng mới được nhận; sai tập id => 422 và thứ tự cũ còn nguyên; đã publish => 409; đúng quyền', async () => {
+  const w = await buildWorld();
+  const t = w.tokens.teacherA;
+  const q1 = await mkQ(w, t, mc()); const q2 = await mkQ(w, t, mc()); const q3 = await mkQ(w, t, mc()); const q4 = await mkQ(w, t, fb());
+  const a = await w.ok(w.call('post', '/assessments', t, { ...base(w), sections: [
+    { skillCode: 'reading', title: 'R', questionIds: [q1, q2, q3] }, { skillCode: 'listening', title: 'L', questionIds: [q4] }] }), 201);
+  const [sR, sL] = a.sections;
+  const [i1, i2, i3] = sR.questions.map((q) => q.id);
+  const secUrl = `/assessments/${a.id}/sections/order`;
+  const qUrl = (sid) => `/assessments/${a.id}/sections/${sid}/questions/order`;
+  const shape = (d) => d.sections.map((s) => [s.title, s.position, s.questions.map((q) => [q.id, q.position])]);
+
+  // Đổi chỗ section: view trả về đã sắp theo thứ tự mới, position được đánh lại 1..n.
+  const r1 = await w.call('put', secUrl, t, { sectionIds: [sL.id, sR.id] });
+  assert.equal(r1.status, 200, JSON.stringify(r1.body));
+  assert.deepEqual(r1.body.data.sections.map((s) => [s.title, s.position]), [['L', 1], ['R', 2]]);
+  assert.equal((await w.ok(w.call('get', `/assessments/${a.id}`, t), 200)).sections[0].title, 'L', 'GET sau đó cũng thấy thứ tự mới');
+
+  // Đổi chỗ câu (xoay vòng + đảo): UNIQUE (section_id, position) không bị vướng giữa chừng.
+  const r2 = await w.call('put', qUrl(sR.id), t, { assessmentQuestionIds: [i3, i1, i2] });
+  assert.equal(r2.status, 200, JSON.stringify(r2.body));
+  const rs = r2.body.data.sections.find((s) => s.title === 'R');
+  assert.deepEqual(rs.questions.map((q) => [q.id, q.position]), [[i3, 1], [i1, 2], [i2, 3]]);
+  const r3 = await w.call('put', qUrl(sR.id), t, { assessmentQuestionIds: [i2, i1, i3] });
+  assert.deepEqual(r3.body.data.sections.find((s) => s.title === 'R').questions.map((q) => q.id), [i2, i1, i3]);
+
+  // Câu thêm sau khi sắp xếp vẫn nối đuôi (MAX+1), không trùng vị trí.
+  const q5 = await mkQ(w, t, mc());
+  const added = await w.ok(w.call('post', `/assessments/${a.id}/sections/${sR.id}/questions`, t, { questionIds: [q5] }), 201);
+  assert.deepEqual(added.sections.find((s) => s.title === 'R').questions.map((q) => q.position), [1, 2, 3, 4]);
+  const before = shape(added);
+
+  // Sai tập id => 422, thứ tự cũ còn nguyên: thiếu, thừa, trùng, id của section khác, id lạ.
+  const i5 = added.sections.find((s) => s.title === 'R').questions[3].id;
+  for (const bad of [[i2, i1, i3], [i2, i1, i3, i5, 9999], [i2, i2, i1, i3], [i2, i1, i3, sL.questions[0].id], []]) {
+    const res = await w.call('put', qUrl(sR.id), t, { assessmentQuestionIds: bad });
+    assert.equal(res.status, 422, `${JSON.stringify(bad)} => ${res.status}`);
+  }
+  for (const bad of [[sR.id], [sR.id, sL.id, sL.id], [sR.id, sL.id, 9999]]) {
+    assert.equal((await w.call('put', secUrl, t, { sectionIds: bad })).status, 422, JSON.stringify(bad));
+  }
+  assert.equal((await w.call('put', secUrl, t, { sectionIds: [sR.id, sL.id], thua: 1 })).status, 422, 'field lạ bị từ chối (strict)');
+  assert.deepEqual(shape(await w.ok(w.call('get', `/assessments/${a.id}`, t), 200)), before, 'các lần lỗi không làm đổi thứ tự');
+
+  // Section không thuộc đề này => 404; không đăng nhập 401; giáo viên lớp khác 403; Manager/học viên 403.
+  assert.equal((await w.call('put', qUrl(99999), t, { assessmentQuestionIds: [i1] })).status, 404);
+  assert.equal((await w.call('put', secUrl, null, { sectionIds: [sR.id, sL.id] })).status, 401);
+  assert.equal((await w.call('put', secUrl, w.tokens.teacherB, { sectionIds: [sR.id, sL.id] })).status, 403);
+  assert.equal((await w.call('put', secUrl, w.tokens.manager, { sectionIds: [sR.id, sL.id] })).status, 403);
+  assert.equal((await w.call('put', qUrl(sR.id), w.tokens.student1, { assessmentQuestionIds: [i1] })).status, 403);
+
+  // Đã publish => 409 ASSESSMENT_NOT_DRAFT cho cả hai API; thứ tự giữ nguyên.
+  await w.ok(w.call('post', `/assessments/${a.id}/publish`, t), 200);
+  const c1 = await w.call('put', secUrl, t, { sectionIds: [sR.id, sL.id] });
+  const c2 = await w.call('put', qUrl(sR.id), t, { assessmentQuestionIds: [i1, i2, i3, i5] });
+  assert.deepEqual([c1.status, c2.status, c1.body.error?.code, c2.body.error?.code], [409, 409, 'ASSESSMENT_NOT_DRAFT', 'ASSESSMENT_NOT_DRAFT']);
+  assert.deepEqual(shape(await w.ok(w.call('get', `/assessments/${a.id}`, t), 200)), before);
+});

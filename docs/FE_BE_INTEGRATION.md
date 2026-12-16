@@ -47,7 +47,7 @@ Màn hình/thành phần MỚI trong bản này (chỉ có khi chạy BE thật)
 
 ## 3. Đã kiểm chứng
 
-- BE: `npm run check` (168 file), `npm run lint` sạch, `npm test` **300/300** (repository giả lập) và `npm run test:integration` **300/300 trên MySQL 8 thật**.
+- BE: `npm run check` (168 file), `npm run lint` sạch, `npm test` **305/305** (repository giả lập) và `npm run test:integration` **305/305 trên MySQL 8 thật**.
 - FE: `vite build` thành công.
 - Tích hợp FE↔BE: 6 script trong **`tools/e2e-fe-be/`** (chạy lại: `bash run-all.sh`, xem README ở đó) gọi **đúng các hàm `services.js` của page** (đủ 4 vai trò) vào BE, **99/99** kiểm tra qua, cả trên repository giả lập lẫn **MySQL 8 thật**:
   luồng chính (tạo câu → đề → publish → làm bài → nộp → chấm → kết quả → thống kê → hỏi đáp), `multiple_select` và Speaking, bộ ghép nối, dashboard/thống kê lớp/đổi mật khẩu,
@@ -59,14 +59,15 @@ tải tệp về từ trình duyệt, và cookie refresh/CORS giữa `localhost:
 
 ## 4. Còn thiếu / khác biệt cần biết
 
-1. **Điểm phần tự chấm riêng của lượt** (trang chấm chỉ hiện điểm câu giáo viên chấm) và nút "Hoàn tất chấm": BE không có, lượt tự chuyển `graded` khi chấm đủ.
+1. **Điểm phần tự chấm riêng của lượt**: BE đã trả (v2.8) `attemptScores { objectiveScore, teacherScore, totalScore, maxScore }` ở `GET /answers/:id` và ở phản hồi lệnh chấm. **[FE] việc còn lại:** hiện ở trang chấm (adapter `gradingReal.js` chuyển thẳng field này). Vẫn **không có** nút "Hoàn tất chấm" (lượt tự chuyển `graded` khi chấm đủ).
    Điểm câu do BE tính từ rubric (trung bình 4 tiêu chí ÷ 9 × điểm tối đa) nên ô "Điểm câu" chỉ là gợi ý; nhập khác công thức sẽ báo lỗi.
-2. **Sửa bộ ghép nối đã tạo**: sửa được TỪNG MỤC (như trắc nghiệm) nhưng chưa có màn "sửa cả bộ" (thêm/bớt mục, đổi danh sách tiêu đề cho tất cả mục cùng lúc).
+2. **Sửa cả bộ ghép nối**: BE đã có `PUT /question-groups/:id/structure` (v2.8; giữ/cập nhật theo `questionId`, thêm mục mới, mục thiếu bị lưu trữ). **[FE] việc còn lại:** màn "sửa cả bộ" gọi API này (thêm/bớt mục, đổi danh sách tiêu đề cho mọi mục) và xử lý 3 mã 409 (`QUESTION_GROUP_IN_PUBLISHED_ASSESSMENT`, `QUESTION_GROUP_IN_DRAFT_ASSESSMENT`, `QUESTION_GROUP_CHANGED`) bằng thông báo rõ cho giáo viên. Sửa từng mục (như trắc nghiệm) vẫn dùng được.
 3. **Mô hình `matching` của bản mock** (items/options/pairs) chỉ dùng được khi `VITE_USE_MOCK_QUESTIONS=true`.
 4. **Thống kê**: biểu đồ 14 ngày là số liệu **toàn hệ thống** nên chỉ hiện khi không lọc khóa/lớp; phân bố điểm tính trên lượt tốt nhất của mỗi học viên × đề.
 5. **Import học viên**: dùng tệp mẫu của hệ thống (cột `classCode` phải là lớp đã tồn tại); tệp kết quả chứa mật khẩu tạm chỉ tải về một lần.
-6. Hỏi đáp: bộ lọc từ khóa và "của tôi" làm phía FE (BE chỉ lọc theo trạng thái); chưa có sửa bài đăng và xóa.
+6. Hỏi đáp: BE đã lọc `?q=` (từ khóa) và `?mine=true` (v2.8). **[FE] việc còn lại:** đổi bộ lọc FE sang gửi hai tham số này (bỏ lọc tại chỗ để phân trang đúng) và làm nút **sửa/xóa bài đăng** (BE đã có `PATCH/DELETE /discussions/:id` và `.../replies/:replyId`).
 7. Import Excel: chưa có màn hình xem **lịch sử import** (`GET /imports`), BE đã có API.
+8. **Sắp xếp lại section/câu trong đề nháp**: BE đã có `PUT /assessments/:id/sections/order` và `PUT /assessments/:id/sections/:sectionId/questions/order` (v2.8). **[FE] việc còn lại:** thêm kéo-thả hoặc nút lên/xuống ở `AssessmentBuilderPage`, gửi danh sách id theo thứ tự mới; khi 422 thì tải lại đề (danh sách đã cũ); nên kéo cả nhóm câu cùng đoạn đọc.
 
 ## 5. Thay đổi phía BE trong bản gộp (đều là THÊM, không đổi hợp đồng đang chạy)
 
@@ -81,8 +82,12 @@ tải tệp về từ trình duyệt, và cookie refresh/CORS giữa `localhost:
 | `GET /grading/queue`: `attempt{gradingStatus,manualCount,gradedCount}` | Tiến độ chấm của cả lượt |
 | `COOKIE_SAMESITE` (mặc định `lax`) | Xem mục 6 |
 | `npm run seed:demo-classroom` | Dựng lớp demo hoàn chỉnh qua API; chạy lại không tạo trùng |
+| `GET /answers/:id` (+ phản hồi chấm): `attemptScores` | v2.8. Điểm cả lượt cho trang chấm; đọc từ các cột `objective_score/teacher_score/total_score/max_score` có sẵn (không đổi schema) |
+| `GET /classes/:id/discussions?q=&mine=` | v2.8. Lọc từ khóa (LIKE có thoát ký tự) và bài của mình ở BE |
+| `PUT /assessments/:id/sections/order`, `PUT .../sections/:sid/questions/order` | v2.8. Hoán vị đúng-và-đủ, chỉ đề nháp; câu dùng bước dời vị trí tạm vì có khóa duy nhất (section, vị trí) |
+| `PUT /question-groups/:id/structure` | v2.8. Thay cả bộ câu con trong một transaction; chặn khi đề đã xuất bản dùng câu (khóa bằng `FOR UPDATE` + `LOCK IN SHARE MODE`) |
 
-Test BE: 284 → **300** (thêm 16 test cho các thay đổi trên).
+Test BE: 284 → **300** (thêm 16 test cho các thay đổi trên) → **305** ở v2.8 (thêm 5 test cho bốn dòng cuối, gồm một test mô phỏng bộ câu bị đổi giữa chừng; phần `attemptScores` được kiểm trong test chấm hiện có). Cũng thêm smoke mục 16 và Postman nhóm 19 cho các API mới.
 
 ## 6. Triển khai: FE và BE ở hai domain khác nhau
 

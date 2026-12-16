@@ -1,13 +1,13 @@
-# PRODUCT REQUIREMENTS DOCUMENT (PRD) v2.0
+# PRODUCT REQUIREMENTS DOCUMENT (PRD)
 ## Hệ thống E-learning hỗ trợ học và thi thử IELTS
 
 | Thuộc tính | Nội dung |
 |---|---|
 | Tên đề tài | Xây dựng hệ thống E-learning hỗ trợ học và thi thử IELTS |
-| Phiên bản | **2.6** (**M9d: trắc nghiệm chọn nhiều đáp án `multiple_select` xong, kèm Postman nhóm 18; có ĐỔI SCHEMA nhẹ: ENUM `question_type`, xem `sql/04_migration_m9d_multiple_select.sql`**); v2.5 (làm tiếp từ v2.3 ngày 05/12/2026: **hoàn thành đổi/đặt lại mật khẩu AUTH-06, import học viên M12 phần 2, nhật ký đăng nhập, smoke M7-M12, dọn tệp mồ côi, `db:setup`, ESLint**; v2.4 đối chiếu code và ghi nhận **frontend đã có bản dựng** cùng các chỗ FE lệch BE; bản 2.3 sau **M12 phần 1: Import/Export Excel**; bản 2.2 sau M11, 2.1 sau M10; bản 2.0 viết lại gọn để bàn giao sau M9c). Bản gốc v1.0: `docs/archive/PRD_v1.0_goc.md`. Bản chi tiết theo từng milestone M7-M9c (tham khảo, không cần đọc): `docs/archive/PRD_v1.5_chi_tiet_theo_milestone.md` |
+| Phiên bản | **2.7** (**bản GỘP FE + BE (12/2026): nối API thật cho 6 module frontend, thêm tính năng BE/FE, chạy được trên MySQL 8 và MariaDB 10.11; tóm tắt ở mục 0.4**); v2.6 (**M9d: trắc nghiệm chọn nhiều đáp án `multiple_select` xong, kèm Postman nhóm 18; có ĐỔI SCHEMA nhẹ: ENUM `question_type`, xem `sql/04_migration_m9d_multiple_select.sql`**); v2.5 (làm tiếp từ v2.3 ngày 05/12/2026: **hoàn thành đổi/đặt lại mật khẩu AUTH-06, import học viên M12 phần 2, nhật ký đăng nhập, smoke M7-M12, dọn tệp mồ côi, `db:setup`, ESLint**; v2.4 đối chiếu code và ghi nhận **frontend đã có bản dựng** cùng các chỗ FE lệch BE; bản 2.3 sau **M12 phần 1: Import/Export Excel**; bản 2.2 sau M11, 2.1 sau M10; bản 2.0 viết lại gọn để bàn giao sau M9c). Bản gốc v1.0: `docs/archive/PRD_v1.0_goc.md`. Bản chi tiết theo từng milestone M7-M9c (tham khảo, không cần đọc): `docs/archive/PRD_v1.5_chi_tiet_theo_milestone.md` |
 | Nền tảng | Web: React + JavaScript (FE), Node.js + Express + JavaScript (BE), MySQL 8.0+ |
 | Nhóm | 2 sinh viên: **người dùng (BE + Database)**, **đồng đội (phần lớn FE)** |
-| Trạng thái | **Backend lõi đã xong:** tài khoản/phân quyền, khóa học/lớp/bài học, tệp, ngân hàng câu hỏi (8 dạng, gồm chọn nhiều đáp án), đề thi + snapshot, **làm bài có thời gian, tự chấm, chấm tay Writing/Speaking theo rubric, nộp tệp ghi âm/video, kết quả theo chính sách công bố** (M1-M9c). **Thống kê (M10): tổng quan, thống kê lớp, dashboard học viên, tình trạng nộp bài tập.** **Thảo luận lớp (M11). Import câu hỏi từ Excel, tệp mẫu, xuất câu hỏi, xuất kết quả lớp (M12 phần 1).** **Frontend (M13): đã có bản dựng React/Vite với đủ trang theo 4 vai trò, nhưng 6 module (câu hỏi, đề thi, làm bài, chấm bài, thống kê, thảo luận) mặc định còn chạy bằng dữ liệu mô phỏng; khi bật API thật một số lời gọi chưa khớp backend (mục 15.1).** **Đổi/đặt lại mật khẩu (AUTH-06), import học viên từ Excel (M12 phần 2), nhật ký đăng nhập (AUTH-05) đã xong (v2.5).** **Chưa làm:** nối API thật cho 6 module FE kể trên (việc của FE, mục 15.1), một số mục P2 (mục 12 R7) |
+| Trạng thái | **Backend + Frontend đã gộp trong một repo và nối với nhau.** Backend lõi xong (M1-M12, M9d, AUTH-06; mục 2). **Frontend (M13): đủ trang cho 4 vai trò, mặc định gọi API THẬT qua lớp adapter `frontend/src/api/real/`** (cờ `VITE_USE_MOCK_*` chỉ để quay lại dữ liệu giả); đã kiểm chứng bằng 99 kiểm tra tích hợp FE↔BE trên MySQL 8 và MariaDB (`tools/e2e-fe-be/`). **Chưa được kiểm chứng:** bấm thử giao diện thật trên trình duyệt (ghi âm micro, phát audio, bố cục form, CORS/cookie) và kiểm tra đột biến cho code mới của v2.7. Chi tiết: mục 0.1 (việc tiếp theo), 0.4 (v2.7 làm gì) và `docs/FE_BE_INTEGRATION.md`. |
 
 Ký hiệu: ✅ xong (có test) · 🟡 làm một phần · ⏳ chưa làm. Ưu tiên: **P0** demo luồng chính · **P1** nên có · **P2** mở rộng.
 
@@ -21,24 +21,28 @@ Ký hiệu: ✅ xong (có test) · 🟡 làm một phần · ⏳ chưa làm. Ưu
 
 | # | Việc | Vì sao | Cỡ | Cần người dùng chốt? |
 |---|---|---|---|---|
-| 1 | ✅ **Postman + smoke cho M7-M12, M9d và AUTH-06: ĐÃ XONG** (Postman 280 request / 411 kiểm tra; smoke 139) | Xem mục 12 R1 | M | Không |
+| 1 | ✅ **Postman + smoke cho M7-M12, M9d và AUTH-06: ĐÃ XONG** (Postman 310 request / 452 kiểm tra; smoke 139) | Xem mục 12 R1 | M | Không |
 | 2 | ✅ **Đổi / đặt lại mật khẩu (AUTH-06): ĐÃ XONG** | Xem mục 12 R2 và `docs/FE_HANDOFF_ATTEMPT.md` mục 16 | S | Đã chốt (13.1) |
 | 3 | ✅ **M10 Thống kê: ĐÃ XONG** (tổng quan, lớp, dashboard học viên, tình trạng nộp bài tập) | Xem mục 12 R3 và `docs/FE_HANDOFF_ATTEMPT.md` mục 13 | M | Đã chốt (13.2) |
 | 4 | ✅ **M12 Import/Export Excel: ĐÃ XONG** (phần 1: câu hỏi, mẫu, xuất; phần 2: **import học viên**) | Xem mục 12 R4 và `docs/FE_HANDOFF_ATTEMPT.md` mục 15-16 | L | Đã chốt (13.3) |
 | 5 | ✅ **M11 Thảo luận lớp: ĐÃ XONG** | Xem mục 12 R5 và `docs/FE_HANDOFF_ATTEMPT.md` mục 14 | S-M | Đã chốt (13.4) |
-| 6 | 🟡 **M13 Frontend: ĐÃ CÓ BẢN DỰNG. Việc còn lại là ĐỐI SOÁT và NỐI API THẬT** cho 6 module FE (sửa adapter trong `frontend/src/api/services.js` theo bảng 15.1, rồi tắt từng cờ `VITE_USE_MOCK_*`) | FE được viết theo hợp đồng đề xuất lúc BE chưa xong nên một số route/body lệch BE thật; **nên làm trước buổi demo/bảo vệ** | M | Không |
-| 7 | 🟡 **M14 Hoàn thiện**: đã có ESLint, `db:setup`, `files:cleanup`; còn lại kiểm chứng Windows/Postman Desktop, rà audit log, rate limit dùng chung, dữ liệu demo, kịch bản bảo vệ (mục 12 R7) | Chất lượng bàn giao | S-M | Không |
+| 6 | ✅ **M13 Frontend nối API thật: ĐÃ XONG ở tầng API/adapter** (6 module qua `frontend/src/api/real/`; form soạn `multiple_select` và bộ ghép nối; Speaking ghi âm/tải tệp; nhận xét chung + tệp nhận xét; thống kê lớp, dashboard học viên, đổi mật khẩu, import/export Excel) | Xem mục 12 R6, `docs/FE_BE_INTEGRATION.md` | L | Đã chốt (13.6) |
+| 7 | 🟡 **R9. Bấm thử giao diện thật (P0 trước bảo vệ).** Chưa ai bấm giao diện sau khi nối API: làm checklist 10 bước ở `docs/FE_BE_INTEGRATION.md` mục 7 / kịch bản `docs/HUONG_DAN_CHAY_VA_DEMO.md`, sửa lỗi phát sinh (đặc biệt ghi âm micro, audio, form soạn câu, cookie refresh) | Sandbox không có trình duyệt nên mọi kiểm chứng mới dừng ở API/adapter/build | S-M | Không |
+| 8 | 🟡 **R10. Chất lượng cho code mới của v2.7:** kiểm tra đột biến (`scripts/dev/mutate.py`) cho nhận xét chung, tạo/thay cấu trúc đề, nhóm kèm câu con, kết quả theo đề, `summaries`, `submissionsByDay`, `scoreBands`, tiến độ chấm; thêm **Postman nhóm 20 + smoke** cho endpoint mới; thêm test **đồng thời trên MySQL thật** cho `replaceStructure`/`createGroupWithQuestions` | Quy trình chất lượng mục 10 chưa áp dụng đủ cho phần mới | M | Không |
+| 9 | 🟡 **R11. BE ĐÃ XONG ở v2.8; còn việc FE:** (BE) điểm tự chấm riêng của lượt `attemptScores`, lọc hỏi đáp `?q=`/`?mine=`, API sắp xếp lại section/câu đề nháp, `PUT /question-groups/:id/structure` sửa cả bộ ghép nối. **[FE] còn lại:** hiện `attemptScores` ở trang chấm, màn sửa cả bộ ghép nối, kéo-thả sắp xếp ở trình soạn đề, đổi bộ lọc hỏi đáp sang tham số BE, sửa/xóa bài đăng hỏi đáp, màn lịch sử import (`GET /imports`); chi tiết ở `docs/FE_BE_INTEGRATION.md` mục 4 | Hoàn thiện trải nghiệm | M | Đã chốt (13.7) |
+| 10 | 🟡 **M14 Hoàn thiện**: đã có ESLint, `db:setup`, `files:cleanup`, seed lớp demo, `COOKIE_SAMESITE`; còn lại kiểm chứng Windows/Postman Desktop, rà audit log, rate limit dùng chung (mục 12 R7) | Chất lượng bàn giao | S-M | Không |
 | 8 | ✅ **M9d Trắc nghiệm chọn nhiều đáp án: ĐÃ XONG** | Xem mục 12 R8 và `docs/FE_HANDOFF_ATTEMPT.md` mục 18 | M | Đã chốt (13.5) |
 
 Thứ tự là **đề xuất**; người dùng có thể đổi. Mỗi việc kết thúc bằng: test hai tầng + kiểm tra đột biến + (với API mới) OpenAPI + `API_CONTRACT.md` + hướng dẫn chạy tay + zip (xem mục 10).
 
-### 0.2 Bắt đầu phiên mới trong 6 bước
+### 0.2 Bắt đầu phiên mới trong 7 bước
 1. Giải nén zip, `cd backend && npm install`.
-2. `npm run check && npm run lint && npm test` (không cần MySQL/`.env`): phải ra **284/284**.
-3. Cài MySQL 8 nếu cần test thật (`apt-get update && apt-get install -y mysql-server`), rồi `REBUILD=1 bash scripts/dev/with-mysql.sh npm run test:integration`: phải ra **286/286**.
-4. Đọc tài liệu theo bảng 0.3 (không cần đọc hết).
-5. Chốt các điểm ở mục 13 với người dùng **trước khi code** việc tương ứng (đã có đề xuất mặc định, chỉ cần xác nhận hoặc đổi).
-6. Làm theo quy ước mục 14 (comment tiếng Việt giải thích **ý đồ**, hướng dẫn từng bước, JSON mẫu, bảng test, zip đầy đủ).
+2. `npm run check && npm run lint && npm test` (không cần MySQL/`.env`): phải ra **305/305**.
+3. Test DB thật: cài MySQL 8 nếu cần (`apt-get update && apt-get install -y mysql-server`), rồi `REBUILD=1 bash scripts/dev/with-mysql.sh npm run test:integration`: phải ra **305/305**. MariaDB: `scripts/dev/with-mariadb.sh` (xem mục 14), cũng **305/305**.
+4. Frontend: `cd ../frontend && npm install && npx vite build` (phải build sạch). Tích hợp FE↔BE: `cd ../tools/e2e-fe-be && npm install && bash run-all.sh` (phải ra **99** kiểm tra, xem README ở đó).
+5. Đọc tài liệu theo bảng 0.3 (không cần đọc hết).
+6. Chốt các điểm ở mục 13 với người dùng **trước khi code** việc tương ứng (đã có đề xuất mặc định, chỉ cần xác nhận hoặc đổi).
+7. Làm theo quy ước mục 14 (comment tiếng Việt giải thích **ý đồ**, hướng dẫn từng bước, JSON mẫu, bảng test, zip đầy đủ).
 
 ### 0.3 Tài liệu trong zip: đọc cái nào khi nào
 | File | Đọc khi |
@@ -51,9 +55,23 @@ Thứ tự là **đề xuất**; người dùng có thể đổi. Mỗi việc k
 | `docs/HUONG_DAN_SU_DUNG_API.md` | Chạy tay từng bước (Bước 1-16) và bảng test case |
 | `backend/README.md` | Kiến trúc, lệnh, biến môi trường, quyết định kỹ thuật |
 | `docs/SQL_REVIEW.md`, `docs/architecture.md`, `docs/TRY_API.md` | Khi đụng schema / kiến trúc / thử nhanh |
-| `frontend/README.md`, `frontend/src/api/services.js` | Khi nối FE với BE: `services.js` là nơi DUY NHẤT biết đường dẫn API và các cờ mock. **README FE hiện đã cũ** (còn ghi nhiều module "chờ API" dù BE đã xong; còn trỏ tới `docs/FE_PROPOSAL_QUESTIONS.md` là file **không có trong zip**) |
+| `docs/FE_BE_INTEGRATION.md` | **Đọc đầu tiên khi làm việc ở FE hoặc hợp đồng FE↔BE**: adapter nào đổi gì, đã kiểm chứng gì, còn thiếu gì, checklist bấm thử |
+| `docs/HUONG_DAN_CHAY_VA_DEMO.md` | Chạy local từng bước (Windows) + kịch bản test/demo từng use case + dữ liệu mẫu |
+| `tools/e2e-fe-be/README.md` | Chạy bộ kiểm thử tích hợp FE↔BE (99 kiểm tra) |
+| `frontend/README.md`, `frontend/src/api/services.js`, `frontend/src/api/real/*` | Khi sửa FE: `services.js` chọn mock/thật theo cờ; **mỗi module có một adapter trong `api/real/`** đổi dữ liệu BE về dạng page đọc (sửa hợp đồng ở đây, không sửa rải rác trong page) |
 
 ---
+
+### 0.4 Bản gộp v2.7 (12/2026) và bổ sung BE v2.8: đã làm gì
+
+| Lớp | Thay đổi (đều là THÊM; không đổi hợp đồng đang chạy) |
+|---|---|
+| Backend | `GET /assessments` kèm `sectionCount/questionCount/totalPoints` · `POST /assessments` nhận `sections` và `PUT /assessments/:id/structure` (một transaction) · `POST /question-groups` nhận `questions` (≤ 60, một transaction) · `GET /assessments/:id/results` (bảng điểm từng học viên) · `PUT /grading/attempts/:id/overall-feedback` (nhận xét chung; cột `overall_feedback` đã có sẵn, không đổi schema) · thống kê: `dailySubmissions`, `scoreDistribution`, `submittedAttempts` · hàng đợi chấm: `attempt{gradingStatus,manualCount,gradedCount}` · `COOKIE_SAMESITE` · `npm run seed:demo-classroom` |
+| Backend v2.8 (hỗ trợ FE, đều là THÊM) | `GET /answers/:id` + phản hồi chấm kèm `attemptScores` · `GET /classes/:id/discussions?q=&mine=` · `PUT /assessments/:id/sections/order` và `PUT .../sections/:sid/questions/order` (đề nháp, hoán vị đúng-và-đủ) · `PUT /question-groups/:id/structure` (thay cả bộ câu con; 409 khi đề đã xuất bản dùng câu) · không đổi schema · +5 test (300 → 305) · smoke mục 16 (+16 kiểm tra) · Postman nhóm 19 (+30 request) · đột biến `R11:` (`mutate.py`, chạy nhóm DB bằng `DB=mariadb`) |
+| Tương thích DB | SQL viết dùng chung được **MySQL 8 và MariaDB 10.11**: `LOCK IN SHARE MODE` (không `FOR SHARE`), `VALUES(col)` (không alias `AS new`), `FOR UPDATE` + truy vấn con (không `FOR UPDATE OF`), không `CAST(... AS JSON)`, ánh xạ CHECK errno 3819 và 4025. **Khi thêm SQL mới phải giữ tính này và chạy cả `with-mysql.sh` lẫn `with-mariadb.sh`** (lỗi thật đã gặp trên máy người dùng dùng MariaDB) |
+| Frontend | Adapter `api/real/` cho 6 module · form `multiple_select` và **bộ ghép nối** · làm bài: checkbox chọn nhiều, đoạn đọc + audio theo nhóm, Speaking ghi âm micro/tải tệp · chấm: nghe bài nộp, nhận xét chung, tệp nhận xét · thống kê lớp, dashboard học viên, đổi mật khẩu, import/export Excel, nhập học viên |
+| Kiểm chứng | 305/305 test trên giả lập, MySQL 8.0.46 và MariaDB 10.11.14 · smoke 155/155 · Postman 310/452, 0 lỗi (MySQL 8 và MariaDB; chạy lần 2 trên cùng DB đã kiểm ở v2.7, v2.8 mới chạy 1 lần) · 99 kiểm tra tích hợp FE↔BE (giả lập) · `vite build` · seed demo chạy 2 lần không trùng (v2.7) · đột biến nhóm `R11:` 17 mẫu, 16 bị bắt + 1 tương đương |
+| Chưa kiểm chứng | Bấm thử giao diện thật · kiểm tra đột biến cho code mới (kể cả v2.8) · adapter FE chưa dùng 4 thay đổi v2.8 · MariaDB 11.x |
 
 ## 1. Mục tiêu và phạm vi
 
@@ -68,26 +86,28 @@ Thứ tự là **đề xuất**; người dùng có thể đổi. Mỗi việc k
 | Module | TT | Ghi chú |
 |---|---|---|
 | Nền tảng (config fail-fast, lỗi chuẩn, request ID, log che dữ liệu nhạy cảm, health, Swagger, rate limit, Helmet, CORS) | ✅ | |
-| Auth (register Student, login, refresh xoay vòng, logout, me) + Users/RBAC + audit | ✅ | **Thiếu đổi/đặt lại mật khẩu** (mục 0.1 #2) |
+| Auth (register Student, login, refresh xoay vòng, logout, me) + Users/RBAC + audit | ✅ | Đổi/đặt lại mật khẩu: xem dòng AUTH-06 |
 | Khóa học, lớp, phân công giáo viên, ghi danh (sĩ số an toàn đồng thời), bài học, tài nguyên, tiến độ bài học | ✅ | Tiến độ/thống kê theo bài thi: xem dòng M10 |
 | File service (upload kiểm tra nội dung thật, tải, Range, URL có chữ ký, xóa) + quyền theo quan hệ (bài học, audio đề thi, bài nộp, tệp nhận xét) | ✅ | |
-| Ngân hàng câu hỏi: kỹ năng, chủ đề, nhóm câu hỏi (đoạn đọc/audio), **8 dạng câu** | ✅ | `multiple_choice`, `true_false_not_given`, `fill_blank`, `matching`, `short_answer`, `essay`, `file_submission` |
-| Đề thi: tạo, section, chọn câu thủ công + tự động (seed), publish + **snapshot**, khóa cấu trúc, nhân bản, lưu trữ | ✅ | Chưa có API sắp xếp lại thứ tự section/câu |
+| Ngân hàng câu hỏi: kỹ năng, chủ đề, nhóm câu hỏi (đoạn đọc/audio), **8 dạng câu** | ✅ | `multiple_choice`, `true_false_not_given`, `fill_blank`, `matching`, `short_answer`, `essay`, `file_submission`, `multiple_select`. **v2.7:** `POST /question-groups` kèm `questions` tạo nhóm + câu con trong một transaction (soạn bộ ghép nối trọn gói) |
+| Đề thi: tạo, section, chọn câu thủ công + tự động (seed), publish + **snapshot**, khóa cấu trúc, nhân bản, lưu trữ | ✅ | **v2.7:** tạo đề kèm cấu trúc và `PUT /assessments/:id/structure` thay cả cây nháp trong một transaction; `GET /assessments/:id/results` bảng điểm từng học viên; danh sách kèm số câu/tổng điểm. Chưa có API sắp xếp lại thứ tự từng phần/câu (có thể dùng `structure`) |
 | **Làm bài** (M7): bắt đầu idempotent, deadline server, autosave, nộp idempotent, tự chốt khi hết giờ, trộn câu/lựa chọn theo seed | ✅ | Lệnh quét `npm run attempts:finalize` |
 | **Tự chấm + kết quả** (M8): chấm trong transaction chốt, công bố theo `releasePolicy`, `GET /attempts/:id/result`, `GET /me/attempts` | ✅ | |
-| **Chấm tay Writing** (M9b): hàng đợi, xem bài, rubric 4 tiêu chí IELTS, chấm lại, `graded` | ✅ | |
+| **Chấm tay Writing** (M9b): hàng đợi, xem bài, rubric 4 tiêu chí IELTS, chấm lại, `graded`; **v2.7:** nhận xét chung cho cả lượt (`PUT /grading/attempts/:id/overall-feedback`), tiến độ chấm của lượt trong hàng đợi | ✅ | |
 | **Speaking** (M9c): nộp tệp ghi âm/video, rubric Speaking, **quyền tải tệp theo lớp**, tệp nhận xét | ✅ | |
 | **Trắc nghiệm chọn nhiều đáp án (M9d, `multiple_select`)** | ✅ | Câu trả lời là mảng, chọn tối đa N (quá N bị 422); **điểm một phần** points/N, không trừ điểm sai; `isCorrect` chỉ khi trọn điểm; chiếm N số hiển thị (`number`..`numberEnd`); không trộn lựa chọn; import/export Excel (`answer = B|D`); schema đổi ENUM, DB cũ dùng migration 04 |
-| **Thống kê (M10):** `GET /analytics/overview`, `GET /classes/:id/analytics`, `GET /me/dashboard` | ✅ | Lượt tốt nhất, lượt chờ chấm không tính, học viên chỉ thấy lượt đã công bố; chỉ điểm thô và %, không band |
+| **Thống kê (M10):** `GET /analytics/overview`, `GET /classes/:id/analytics`, `GET /me/dashboard` | ✅ | Lượt tốt nhất, lượt chờ chấm không tính, học viên chỉ thấy lượt đã công bố; chỉ điểm thô và %, không band; **v2.7:** `dailySubmissions` (14 ngày UTC), `scoreDistribution`, `submittedAttempts` |
 | **Thảo luận lớp (M11):** `GET/POST /classes/:id/discussions`, `GET/PATCH/DELETE /discussions/:id`, trả lời + kiểm duyệt | ✅ | Văn bản thuần, không tệp; sửa chỉ tác giả; kiểm duyệt Admin + giáo viên lớp; xóa mềm; Manager chỉ đọc |
 | **Import/Export Excel (M12 phần 1):** `POST /questions/import` (+ `dryRun`), `GET /questions/import/template`, `GET /questions/export`, `GET /imports`, `GET /imports/:id`, `GET /classes/:id/results/export` | ✅ | Kiểm tra toàn bộ trước khi ghi, một transaction, lỗi theo dòng/cột, import lại không tạo trùng, chống zip bomb, không thực thi công thức, xuất chống chèn công thức |
 | **Import học viên từ Excel (M12 phần 2)**: `POST /users/import` (+ `dryRun`, `responseFormat: xlsx`), `GET /users/import/template` | ✅ | Chỉ Admin; tất cả-hoặc-không-gì; mật khẩu tạm một lần (không vào DB thô/job/audit); email có sẵn chỉ được ghi danh, không đổi mật khẩu; khóa user rồi lớp; tối đa 500 dòng |
 | **Đổi/đặt lại mật khẩu (AUTH-06)** + **nhật ký đăng nhập (AUTH-05)**: `POST /auth/change-password`, `POST /users/:id/reset-password`, `GET /users/:id/login-events` | ✅ | Đổi mật khẩu thu hồi mọi phiên cũ và cấp phiên mới; sai mật khẩu hiện tại trả **422** (không phải 401); Admin không tự đặt lại cho chính mình |
-| **Frontend React/Vite (M13)** | 🟡 | Đã có: API client dùng chung (token trong bộ nhớ, tự refresh khi 401 dùng chung một lần refresh, lỗi theo envelope), `AuthContext`, route guard theo vai trò, menu theo vai trò, trang cho Admin/Manager/Teacher/Student (người dùng, khóa học, lớp, bài học, ngân hàng câu hỏi + import, đề thi, làm bài, chấm bài, thảo luận, thống kê, tiến độ, kết quả). **Đã kiểm chứng chạy API thật** (theo README FE): đăng nhập/đăng ký, hồ sơ, người dùng, khóa học, bài học + tài nguyên, lớp, tiến độ. **Còn mô phỏng mặc định** (6 cờ `VITE_USE_MOCK_*` = true): câu hỏi, đề thi, làm bài, chấm bài, thống kê, thảo luận; bật cờ thật sẽ gặp các chỗ lệch ở mục 15.1. Chưa có UI upload tệp |
-| Hoàn thiện (M14) | 🟡 | **Đã có:** ESLint (`npm run lint`), `npm run db:setup`, `npm run files:cleanup`. **Còn lại:** kiểm chứng Windows/Postman Desktop, rà audit log, rate limit dùng chung, dữ liệu demo, kịch bản bảo vệ |
-| Postman + smoke test | ✅ | **Smoke: 139 kiểm tra** (M1-M12 + M9d + AUTH-06, chạy thật trên server + MySQL). **Postman: 280 request / 411 kiểm tra, 19 nhóm (0-18)** phủ M1-M12, M9d, đổi mật khẩu và import học viên; Newman chạy sạch và chạy lại được trên cùng DB. **Chưa có:** Speaking trong Postman (cần tệp ghi âm), kiểm chứng bằng Postman Desktop |
+| **Frontend React/Vite (M13)** | ✅ API / 🟡 giao diện | **Mặc định gọi API thật**; 6 module (câu hỏi, đề thi, làm bài, chấm bài, thống kê, thảo luận) nối qua adapter `frontend/src/api/real/` (đổi hình dạng dữ liệu BE về dạng page đọc). Đã có: đủ trang theo 4 vai trò; form soạn `multiple_select` và bộ ghép nối; làm bài với đoạn đọc/audio, ghi âm Speaking; chấm với nhận xét chung và tệp nhận xét; thống kê lớp, dashboard học viên, đổi mật khẩu, import/export Excel, nhập học viên. **Đã kiểm chứng bằng 99 kiểm tra tích hợp (`tools/e2e-fe-be/`); CHƯA bấm thử giao diện thật.** Còn thiếu: mục 4 của `docs/FE_BE_INTEGRATION.md`. Cờ `VITE_USE_MOCK_*=true` để chạy FE không cần BE (các tính năng chỉ có ở BE thật sẽ ẩn) |
+| Hoàn thiện (M14) | 🟡 | **Đã có:** ESLint, `npm run db:setup`, `npm run files:cleanup`, `npm run seed:demo-classroom` (lớp demo hoàn chỉnh), `COOKIE_SAMESITE`, hỗ trợ MariaDB. **Còn lại:** kiểm chứng Windows/Postman Desktop, rà audit log phủ thao tác nhạy cảm, rate limit dùng chung, kịch bản bảo vệ (đã có bản nháp: `docs/HUONG_DAN_CHAY_VA_DEMO.md`) |
+| Postman + smoke test | ✅ | **Smoke: 155 kiểm tra** (M1-M12 + M9d + AUTH-06, chạy thật trên server + MySQL). **Postman: 310 request / 452 kiểm tra, 19 nhóm (0-18)** phủ M1-M12, M9d, đổi mật khẩu và import học viên; Newman chạy sạch và chạy lại được trên cùng DB. **v2.7: chạy lại sau khi gộp, vẫn 155/155 và 310/452, 0 lỗi (2 lần).** **Chưa có:** request cho endpoint mới của v2.7, Speaking trong Postman (cần tệp ghi âm), kiểm chứng bằng Postman Desktop |
 
-**Số liệu (v2.6, đo ngày 06/12/2026):** 97 thao tác API / 72 đường dẫn (Swagger `/api/v1/docs`; M9d không thêm endpoint, chỉ thêm dạng câu) · 27 bảng (**đổi ENUM `question_type` ở `questions` và `assessment_questions`** để thêm `multiple_select`) · `npm run check` **164** file · `npm run lint` sạch · `npm test` **284/284** (bản giả lập) · `npm run test:integration` **286/286** (MySQL thật, DB dựng mới) · `npm run smoke` **139/139** (server + MySQL thật) · Postman/Newman **280 request / 411 kiểm tra, 0 lỗi** (chạy lần 2 trên cùng DB vẫn sạch) · `npm audit` 0 lỗ hổng · kiểm tra đột biến: M7 20/20, M8 20/20, M9a 9/9, M9b 19/21, M9c 20/20, M10 12/12 (+3/3 SQL), **M11 16/17 bị bắt trực tiếp (1 tương đương do chặn Manager ở cả route lẫn service) + 6/6 đột biến SQL; M12 phần 1: 37/37 đột biến bản giả lập + 10/10 SQL (+1 kép); AUTH-06: 11/11; **M9d: 15/15 đột biến bị bắt (lần đầu 3 cái sống sót và đã xử lý: thêm chặn "chọn quá N" ở bước chấm, thêm ca gửi mảng vào câu điền từ, thay một mutant vô nghĩa)**; M12 phần 2: 11/11 đột biến bản giả lập bị bắt; trên MySQL thật, đột biến "đếm sĩ số bằng đọc ảnh chụp cũ" (**chính lỗi thật đã gặp, xem mục 6**) bị bắt 2/2 lần chạy; đột biến "bỏ khóa dòng lớp" là *tương đương* (đếm có khóa tự gây deadlock rồi báo 409 nên lớp vẫn không vượt sĩ số: phòng thủ nhiều lớp)** (2 còn lại của M9b là đột biến *tương đương* do phòng thủ nhiều lớp).
+**Số liệu (v2.8, đo 16/12/2026):** 103 thao tác API / 78 đường dẫn (đếm từ `require('./src/docs/openapi')`; v2.7: 100/75, v2.8 thêm `PUT /assessments/:id/sections/order`, `PUT /assessments/:id/sections/:sectionId/questions/order`, `PUT /question-groups/:groupId/structure`; v2.6: 97/72, v2.7 thêm `PUT /assessments/:id/structure`, `GET /assessments/:id/results`, `PUT /grading/attempts/:id/overall-feedback`) · 27 bảng (schema không đổi từ v2.6) · `npm run check` **168** file · `npm run lint` sạch · `npm test` **305/305** (bản giả lập) · `npm run test:integration` **305/305 trên MySQL 8.0.46 và 305/305 trên MariaDB 10.11.14** (DB dựng mới) · `npm run smoke` **155/155** (server + MySQL 8 thật; cũng đạt trên MariaDB) · Postman/Newman **310 request / 452 kiểm tra, 0 lỗi** trên MySQL 8 và MariaDB (chạy lần 2 trên cùng DB: đã kiểm ở v2.7, chưa lặp lại ở v2.8) (chạy từ `docs/postman` với `--working-dir .`, server cổng 4000 vì URL ký trỏ cứng `localhost:4000`) · `tools/e2e-fe-be` **99/99** (v2.8: giả lập; v2.7: cả MySQL và MariaDB) · `vite build` sạch · seed lớp demo chạy 2 lần không tạo trùng (MySQL và MariaDB).
+
+**Chưa đo lại ở v2.7:** `npm audit`; **kiểm tra đột biến** (các số của v2.6: M7 20/20, M8 20/20, M9a 9/9, M9b 19/21, M9c 20/20, M10 12/12 (+3/3 SQL), M11 16/17 (+6/6 SQL), M12 phần 1 37/37 (+10/10 SQL), AUTH-06 11/11, M9d 15/15, M12 phần 2 11/11 vẫn là số của bản cũ; **chưa có đột biến cho code mới của v2.7**, xem 0.1 #8). Một số mẫu đột biến cũ bám vào chuỗi mã nguồn đã đổi (ví dụ `FOR SHARE OF q`, `AS new`): chạy `python3 scripts/dev/mutate.py --check` và cập nhật mẫu nếu báo không khớp.
 
 **Ghi chú đo:** số thao tác/đường dẫn lấy từ `require('./src/docs/openapi')` (đếm get/post/put/patch/delete); các số test là kết quả chạy thật trong phiên làm v2.5, không phải số chép lại từ tài liệu cũ.
 
@@ -171,16 +191,18 @@ Phân quyền ở server · đăng ký công khai chỉ tạo Student · **đáp
 | Học tập | `/courses`, `/courses/:id/lessons`, `/lessons/:id` (+ `/resources`, `/progress`), `/classes` (+ `/teachers`, `/enrollments`, `/progress`), `/me/progress`, `/me/classes/:id/progress` |
 | Tệp | `POST/GET /files`, `GET/DELETE /files/:id`, `GET /files/:id/download`, `POST /files/:id/access-url`, `GET /files/:id/content?token=` |
 | Ngân hàng câu hỏi | `GET /skills`, `GET/POST /topics`, `GET/POST /question-groups`, `GET/PATCH /question-groups/:id`, `GET/POST /questions`, `GET/PATCH /questions/:id` |
-| Đề thi | `GET/POST /assessments`, `GET/PATCH /assessments/:id`, `POST .../sections`, `PATCH/DELETE .../sections/:sectionId`, `POST .../sections/:sectionId/questions`, `DELETE .../questions/:assessmentQuestionId`, `POST .../generate|publish|duplicate` |
+| Đề thi | `GET/POST /assessments`, `GET/PATCH /assessments/:id`, `POST .../sections`, `PATCH/DELETE .../sections/:sectionId`, `POST .../sections/:sectionId/questions`, `DELETE .../questions/:assessmentQuestionId`, `POST .../generate|publish|duplicate`, **`PUT .../structure`** (thay cả cây nháp), **`GET .../results`** (bảng điểm từng học viên) |
 | Làm bài (học viên) | `POST /assessments/:id/attempts`, `GET /attempts/:id`, `PUT /attempts/:id/answers/:aqId`, `PUT|DELETE /attempts/:id/answers/:aqId/files/:fileId`, `POST /attempts/:id/submit`, `GET /attempts/:id/result`, `GET /me/attempts` |
-| Chấm tay (staff) | `GET /grading/queue`, `GET /answers/:id`, `PATCH /answers/:id/grade`, `PUT|DELETE /answers/:id/feedback-files/:fileId` |
+| Chấm tay (staff) | `GET /grading/queue`, `GET /answers/:id`, `PATCH /answers/:id/grade`, `PUT|DELETE /answers/:id/feedback-files/:fileId`, **`PUT /grading/attempts/:id/overall-feedback`** |
 | Import/Export Excel (M12) | `POST /questions/import`, `GET /questions/import/template`, `GET /questions/export`, `GET /imports`, `GET /imports/:jobId`, `GET /classes/:id/results/export` |
 | Thảo luận lớp (M11) | `GET/POST /classes/:id/discussions`, `GET/PATCH/DELETE /discussions/:id`, `POST /discussions/:id/replies`, `PATCH/DELETE /discussions/:id/replies/:replyId` |
 | Thống kê (M10) | `GET /analytics/overview` (Admin/Manager), `GET /classes/:id/analytics` (Admin/Manager/giáo viên của lớp), `GET /me/dashboard` (học viên) |
 
 **Thêm ở v2.5:** `POST /auth/change-password`, `POST /users/:id/reset-password`, `GET /users/:id/login-events`, `POST /users/import`, `GET /users/import/template`.
 
-**Chưa có:** API sắp xếp lại section/câu (P2), nhận xét tổng cho cả lượt (`overall_feedback`, cần đổi schema), cờ "bắt đổi mật khẩu lần đầu" (cần đổi schema).
+**Thêm ở v2.7:** `PUT /assessments/:id/structure`, `GET /assessments/:id/results`, `PUT /grading/attempts/:id/overall-feedback`; `POST /assessments` nhận `sections`, `POST /question-groups` nhận `questions` (cùng đường dẫn, thêm trường tùy chọn).
+
+**Chưa có:** API sắp xếp lại từng section/câu riêng lẻ (P2; có thể dùng `structure`), cờ "bắt đổi mật khẩu lần đầu" (cần đổi schema).
 
 ---
 
@@ -196,10 +218,10 @@ Bảo mật (bcrypt cost 12, SQL tham số hóa, Zod ở server, Helmet, CORS al
 |---|---|---|
 | `npm run check` | không | 164 file, 0 lỗi |
 | `npm run lint` | không | sạch (ESLint 9, chỉ lỗi thật) |
-| `npm test` | không | **284/284** |
-| `REBUILD=1 bash scripts/dev/with-mysql.sh npm run test:integration` | có (script tự bật MySQL, dựng DB) | **286/286** |
-| `npm run smoke` | có + server chạy | **139/139** (phủ M1-M12 + M9d + mật khẩu) |
-| Postman (Newman) | có + server chạy | **280 request / 411 kiểm tra** (nhóm 0-18), 0 lỗi, chạy lại được |
+| `npm test` | không | **305/305** |
+| `REBUILD=1 bash scripts/dev/with-mysql.sh npm run test:integration` | có (script tự bật MySQL, dựng DB) | **305/305** |
+| `npm run smoke` | có + server chạy | **155/155** (phủ M1-M12 + M9d + mật khẩu) |
+| Postman (Newman) | có + server chạy | **310 request / 452 kiểm tra** (nhóm 0-19), 0 lỗi, chạy lại được |
 | `python3 scripts/dev/mutate.py "M9c:"` | tùy nhóm (`MODE=mem|db`) | kiểm tra đột biến |
 
 **Quy trình đã dùng (nên tiếp tục):** (1) mọi test API chạy trên cả bản giả lập lẫn MySQL thật; (2) **kiểm tra đột biến**: cố ý phá từng kiểm soát bảo mật/nghiệp vụ rồi xem test có bắt không (đã phát hiện nhiều chỗ test yếu, và đột biến "sống sót" luôn dẫn tới một test mới hoặc kết luận "tương đương do phòng thủ nhiều lớp"); (3) **test đồng thời trên MySQL thật cho mọi thao tác ghi nhiều bước** (đã bắt được lỗi mất điểm ở chấm tay mà bản giả lập không thể thấy; kỹ thuật "làm chậm một câu INSERT" để mở rộng cửa sổ đua); (4) quét khóa **và** giá trị trong mọi payload học viên; (5) chạy lại các khối JSON trong hướng dẫn để chắc tài liệu đúng; (6) kiểm tra lại từ zip giải nén vào thư mục trống; (7) rà số liệu cũ trong tài liệu trước khi đóng gói; (8) test "sai" phải kiểm tra **đúng chỗ sai** (field + thông báo), không chỉ mã trạng thái.
@@ -249,19 +271,22 @@ Import câu hỏi và danh sách học viên (`.xlsx`): validate **toàn bộ tr
 **Đã làm:** `discussionRepository` (MySQL, ghi trả lời bằng một câu `INSERT ... SELECT` nguyên tử) + bản giả lập, `discussionService`, `modules/discussion/discussionView.js`, controller, route, validator, OpenAPI, `tests/discussions.test.js` (9 test, hai tầng) + `tests/integration/discussions.integration.js` (4 test đồng thời MySQL), kiểm tra đột biến, hướng dẫn Bước 18 + bảng test 6.15, `API_CONTRACT.md` (khối quyết định M11), `FE_HANDOFF_ATTEMPT.md` mục 14. Không đổi schema. **Đặc tả ban đầu (giữ để tham khảo):**
 `GET/POST /classes/:id/discussions`, `GET /discussions/:id`, `POST /discussions/:id/replies`; kiểm tra thành viên lớp; kiểm duyệt (`status`).
 
-### R6. M13 Frontend: 🟡 ĐÃ CÓ BẢN DỰNG, CẦN ĐỐI SOÁT VÀ NỐI API THẬT
-**Đã có (frontend/):** React 18 + Vite (JavaScript); `src/api/client.js` (API client duy nhất: `credentials: "include"`, token chỉ ở bộ nhớ, tự refresh khi 401 và các request đồng thời dùng chung một lần refresh, lỗi ném `ApiError` theo envelope); `src/api/services.js` (hàm gọi từng endpoint, chọn mock hay thật theo cờ); `src/api/mock/*` (API mô phỏng lưu localStorage); `src/auth/` (`AuthContext`, `RequireAuth`, `roles.js`); trang theo vai trò (xem Phụ lục B); `.env.example`, `frontend/README.md`.
+### R6. M13 Frontend: ✅ ĐÃ NỐI API THẬT (kiểm chứng ở tầng API/adapter)
+**Đã làm (v2.7):** adapter `frontend/src/api/real/{questions,assessments,attempts,grading,analytics,discussions}Real.js` + `common.js`/`actor.js`; `services.js` chọn mock hay thật (mặc định thật); hàm tải nhị phân `api.download`, `api.upload`; trang/thành phần mới: `GroupContext` (đoạn đọc + audio), `SubmissionFiles`, `VoiceRecorder`, `ExcelImportCard`, `ClassAnalyticsPage`, khối nhận xét chung/tệp nhận xét ở `GradingPage`, `StudentResults` ở trang chủ, đổi mật khẩu ở `ProfilePage`, editor `multiple_select` và `MatchingSetEditor`. Bảng đối chiếu từng adapter, những gì đã kiểm chứng và còn thiếu: `docs/FE_BE_INTEGRATION.md`. Bộ kiểm tra tự động: `tools/e2e-fe-be/` (99).
+**Quy ước khi sửa FE:** hợp đồng FE↔BE chỉ đổi ở `api/real/*` (và cờ ở `services.js`); page chỉ thay đổi khi cần hiển thị thứ mới. Mỗi tính năng FE↔BE mới thêm ít nhất một kiểm tra vào `tools/e2e-fe-be/`. Bản mock giữ nguyên để chạy FE không cần BE; dạng/tính năng chỉ có ở BE thật đánh dấu `realOnly` hoặc ẩn khi mock.
 
-**Việc còn lại:**
-1. Đối soát từng lời gọi của FE với `API_CONTRACT.md`/OpenAPI, sửa **chỉ trong `services.js`** theo bảng 15.1.
-2. Bật từng cờ thật theo thứ tự đề xuất: questions → assessments → attempts → discussions → analytics → grading (chấm bài lệch nhiều nhất vì BE chấm theo `answerId`, FE đang chấm theo `attemptId` + `assessmentQuestionId`). Kiểm tra từng module bằng Network tab trước khi bật module tiếp theo.
-3. Làm UI upload tệp (hiện chưa có) vì import Excel, bài nộp Speaking và tệp nhận xét đều cần `POST /files`.
-4. Cập nhật `frontend/README.md` (đang cũ) và bổ sung/gỡ tham chiếu tới `docs/FE_PROPOSAL_QUESTIONS.md` (không có trong zip).
-5. Không trộn dữ liệu thật và mock cho các thực thể liên quan nhau (ví dụ lớp thật nhưng đề mock tham chiếu `classId` giả).
+### R9. Bấm thử giao diện thật: ⏳ CHƯA LÀM (P0 trước bảo vệ)
+Làm theo `docs/HUONG_DAN_CHAY_VA_DEMO.md` (Phần E, 13 use case) hoặc checklist `docs/FE_BE_INTEGRATION.md` mục 7. Trọng tâm vì chưa từng chạy trên trình duyệt: ghi âm micro (Chrome/Edge/Safari), phát audio/video bằng URL ký, form soạn `multiple_select` và bộ ghép nối, tải/nhập Excel, cookie refresh sau 15 phút, bố cục các trang mới. Mỗi lỗi giao diện sửa xong nếu liên quan hợp đồng thì thêm kiểm tra vào `tools/e2e-fe-be/`.
+
+### R10. Chất lượng cho code mới v2.7: ⏳ CHƯA LÀM
+Áp dụng quy trình mục 10 cho: nhận xét chung, tạo/thay cấu trúc đề (`prepareSections`, `replaceStructure`, `createWithStructure`), nhóm kèm câu con, kết quả theo đề, `summaries`, `submissionsByDay`, `scoreBands`, tiến độ chấm. Cụ thể: (1) thêm mẫu vào `scripts/dev/mutate.py` và chạy kiểm tra đột biến; (2) test **đồng thời trên MySQL thật** (hai `PUT structure` song song; tạo đề trong khi câu bị lưu trữ); (3) Postman nhóm 20 + smoke cho endpoint mới; (4) cập nhật các mẫu đột biến cũ bị lệch do đổi cú pháp SQL (xem "Chưa đo lại ở v2.7").
+
+### R11. Việc còn thiếu (chủ yếu FE): ⏳ CHƯA LÀM
+Sửa cả bộ ghép nối cùng lúc (hiện chỉ sửa từng mục) · màn lịch sử import · API và UI sắp xếp lại section/câu · điểm tự chấm riêng của lượt (cần BE trả thêm) · bộ lọc hỏi đáp phía BE (từ khóa, "của tôi") · sửa/xóa bài đăng hỏi đáp ở FE. Danh sách đầy đủ: `docs/FE_BE_INTEGRATION.md` mục 4.
 
 ### R7. M14 Hoàn thiện: 🟡 MỘT PHẦN
-**Đã làm (v2.5):** ESLint 9 (`npm run lint`, `eslint.config.js`: chỉ lỗi thật, sạch), `npm run db:setup` (dựng DB không cần CLI `mysql`; từ chối ghi đè DB đã có bảng; `--with-test`; `--drop` chỉ cho DB có chữ `test` trừ khi `ALLOW_DROP=1`), `npm run files:cleanup` (tệp mồ côi cũ hơn 7 ngày, dry-run mặc định, `--apply`), API xem `login_events`. Có `tests/maintenance.test.js` (4, hai tầng); `db:setup` đã thử trên MySQL thật (từ chối ghi đè, `--drop`, `--with-test`).
-**Còn lại:** kiểm chứng trên Windows + Postman Desktop; rà audit log phủ thao tác nhạy cảm; store rate limit dùng chung nếu chạy nhiều instance; đọc `registration.enabled` ở backend (cần thêm API/cách đổi); dữ liệu demo bổ sung; kịch bản bảo vệ. **P2 chưa làm:** API sắp xếp lại section/câu trong đề nháp, nhận xét tổng cho cả lượt (`overall_feedback`, cần đổi schema), điểm mở rộng AI (chỉ tài liệu hóa).
+**Đã làm (v2.5):** ESLint 9 (`npm run lint`, `eslint.config.js`: chỉ lỗi thật, sạch), `npm run db:setup` (dựng DB không cần CLI `mysql`; từ chối ghi đè DB đã có bảng; `--with-test`; `--drop` chỉ cho DB có chữ `test` trừ khi `ALLOW_DROP=1`), `npm run files:cleanup` (tệp mồ côi cũ hơn 7 ngày, dry-run mặc định, `--apply`), API xem `login_events`. Có `tests/maintenance.test.js` (4, hai tầng); `db:setup` đã thử trên MySQL thật (từ chối ghi đè, `--drop`, `--with-test`). **Thêm ở v2.7:** `npm run seed:demo-classroom` (qua HTTP, chạy lại không trùng), `COOKIE_SAMESITE`, hỗ trợ MariaDB (`scripts/dev/with-mariadb.sh`).
+**Còn lại:** kiểm chứng trên Windows + Postman Desktop; rà audit log phủ thao tác nhạy cảm; store rate limit dùng chung nếu chạy nhiều instance; đọc `registration.enabled` ở backend (cần thêm API/cách đổi); dữ liệu demo bổ sung; kịch bản bảo vệ. **P2 chưa làm:** API sắp xếp lại section/câu trong đề nháp, điểm mở rộng AI (chỉ tài liệu hóa).
 
 ### R8. M9d Trắc nghiệm chọn nhiều đáp án: ✅ ĐÃ XONG
 **Đã làm (v2.6):** dạng `multiple_select` (`questionTypes.js` họ `MULTI_SELECT_TYPES`; `questionSchemas.js`: `content.selectCount` N 2-5 < số lựa chọn, `answerKey.answers` đúng N giá trị khác nhau; `autoGrade.js`: điểm một phần points/N, không trừ điểm sai, chọn quá N = 0; `attemptService.normalizeAnswer`: câu trả lời là mảng, chuẩn hóa theo thứ tự lựa chọn, chặn quá N/trùng/lạ/sai kiểu, và mảng gửi vào dạng khác nay là 422 thay vì lỗi 500; `attemptView`/`resultView`: `number`+`numberEnd` chiếm N số, `correctAnswers`, `selectedCorrectCount`; serializer `selectCount`; Excel import/export `answer = B|D`, điểm mặc định = N; điểm mặc định khi tạo câu = N; schema SQL ENUM + `sql/04_migration_m9d_multiple_select.sql`; OpenAPI; `tests/multipleSelect.test.js` (10, hai tầng); đột biến 15/15; smoke mục 15; Postman nhóm 18 (20 request); `API_CONTRACT.md` khối M9d; `QUESTION_BANK_DESIGN.md`; `HUONG_DAN` Bước 23 + bảng 6.20; `FE_HANDOFF_ATTEMPT.md` mục 18.
@@ -283,9 +308,25 @@ Import câu hỏi và danh sách học viên (`.xlsx`): validate **toàn bộ tr
 1. Ai hiển thị/ẩn bài: giáo viên của lớp + Admin (ẩn, không xóa cứng); học viên sửa/xóa mềm bài của mình. **Đề xuất: có.** 2. Văn bản thuần, tối đa vài nghìn ký tự, **không đính kèm tệp** ở MVP. **Đề xuất: có.**
 
 ### 13.5 Khác (chưa có quyết định; giữ hiện trạng nếu không đổi)
-Cấp quyền ngân hàng câu hỏi **theo từng người** hay giữ "mọi giáo viên"? (hiện: mọi giáo viên) · Có cần học viên **tự ghi danh** (mã lớp/duyệt) không? (hiện: chỉ Admin ghi danh) · Có cần API **sắp xếp lại** thứ tự câu/section trong đề nháp không? (hiện: thứ tự thêm) · Chính sách lưu trữ/xóa tệp ghi âm lâu dài? (hiện: giữ, không tự xóa).
+Cấp quyền ngân hàng câu hỏi **theo từng người** hay giữ "mọi giáo viên"? (hiện: mọi giáo viên) · Có cần học viên **tự ghi danh** (mã lớp/duyệt) không? (hiện: chỉ Admin ghi danh) · API **sắp xếp lại** thứ tự câu/section trong đề nháp: ✅ đã chốt và làm ở v2.8 (mục 13.7) · Chính sách lưu trữ/xóa tệp ghi âm lâu dài? (hiện: giữ, không tự xóa).
+
+### 13.6 Đã chốt ở v2.7 (người dùng duyệt nguyên các đề xuất)
+1. **Nhận xét chung cho cả lượt:** chỉ thêm `overallFeedback` (≤ 2000 ký tự, `PUT /grading/attempts/:id/overall-feedback`; Admin + giáo viên của lớp, Manager 403; học viên thấy khi kết quả công bố). **Không** có điểm tổng do giáo viên tự nhập, **không** có nút "Hoàn tất chấm" (BE tự chốt lượt khi chấm đủ).
+2. **Bộ ghép nối:** giữ cách BE lưu (mỗi mục một câu `matching` trong một nhóm); soạn cả bộ một lần qua `POST /question-groups` kèm `questions` (một transaction).
+3. **Form soạn ở FE:** `multiple_select` và bộ ghép nối; sửa từng mục ghép nối như trắc nghiệm.
+4. **Màn hình BE đã có mà FE chưa dùng:** dashboard học viên, thống kê lớp, đổi mật khẩu, import Excel nguyên tệp (kèm xuất). **Chưa làm:** màn lịch sử import.
+5. **Speaking:** ghi âm bằng micro (MediaRecorder, giữ nút chọn tệp làm dự phòng) và tệp nhận xét của giáo viên (≤ 3 tệp/câu).
+6. **Cookie phiên:** mặc định `SameSite=Lax` (FE/BE cùng site); `COOKIE_SAMESITE=none` + `COOKIE_SECURE=true` khi FE/BE khác domain.
+7. **Tương thích DB:** MySQL 8 là bản khuyến nghị; MariaDB 10.11 cũng phải đạt đủ test (mục 0.4).
 
 ---
+
+
+### 13.7 Đã chốt ở v2.8 (người dùng duyệt nguyên các đề xuất A+B+C+D)
+1. **A, điểm cả lượt:** `attemptScores { objectiveScore, teacherScore, totalScore, maxScore }` ở `GET /answers/:id` và phản hồi chấm; chỉ để hiển thị (vẫn không có điểm tổng giáo viên tự nhập).
+2. **B, lọc hỏi đáp ở BE:** `?q=` (tiêu đề + nội dung) và `?mine=true`.
+3. **C, sắp xếp đề nháp:** `PUT .../sections/order` và `PUT .../sections/:sid/questions/order`; chỉ đề `draft`; body là hoán vị đúng và đủ. Không ép câu cùng nhóm đứng liền nhau.
+4. **D, sửa cả bộ nhóm câu:** `PUT /question-groups/:id/structure`; chỉ khi chưa có đề **đã xuất bản** dùng các câu (409 `QUESTION_GROUP_IN_PUBLISHED_ASSESSMENT`). Bổ sung do BE tự quyết (cần người dùng xem lại): câu bị bỏ khỏi bộ mà còn nằm trong đề **nháp** => 409 `QUESTION_GROUP_IN_DRAFT_ASSESSMENT`; câu bị bỏ được **lưu trữ**, không xóa cứng.
 
 ## 14. Quy ước làm việc và mẹo môi trường
 
@@ -300,32 +341,22 @@ Cấp quyền ngân hàng câu hỏi **theo từng người** hay giữ "mọi g
 - Test MySQL thật: `TEST_DB=1` + `DB_*` trỏ DB có chữ "test" (script `with-mysql.sh` đặt sẵn, kể cả `JWT_ACCESS_SECRET`). `reset()` giữ các bảng tham chiếu.
 - Postman: biến ID không có dấu nháy trong body; khi chạy nhiều lần đặt `AUTH_RATE_LIMIT_MAX=200` (mặc định 20/15 phút/IP, cố ý).
 - Chưa có migration: sửa schema nghĩa là sửa `sql/`, repository, **bản giả lập (`memoryRepos.js`)**, test, và nhắc người dùng dựng lại DB. Bản giả lập từng thiếu hàm/viết cứng danh sách dạng câu so với bản MySQL: luôn lấy danh sách từ `questionTypes.js`, và chạy test API trên **cả hai tầng**.
+- **SQL phải chạy được trên cả MySQL 8 và MariaDB:** không dùng `FOR SHARE`/`FOR UPDATE OF`/`SKIP LOCKED OF`, alias dòng `INSERT ... AS new`, `CAST(... AS JSON)`; dùng `LOCK IN SHARE MODE`, `VALUES(col)`, truy vấn con thay JOIN để khóa đúng bảng. Sau khi thêm/sửa SQL chạy **cả hai**: `REBUILD=1 bash scripts/dev/with-mysql.sh npm run test:integration` và `REBUILD=1 bash scripts/dev/with-mariadb.sh npm run test:integration` (MariaDB: `apt-get install -y mariadb-server`, **không cài chung** với mysql-server; sau khi đổi qua lại có thể phải xóa `/var/lib/mysql/*` và vô hiệu `/etc/mysql/mariadb.conf.d/provider_*.cnf`). Test chỉ-giả-lập KHÔNG bắt được loại lỗi này.
+- **Chạy toàn bộ kiểm chứng sau mỗi thay đổi lớn:** `npm run check && npm run lint && npm test` → test:integration (MySQL, MariaDB) → `npm run smoke` (cần server đang chạy) → newman (`cd docs/postman`, `--working-dir .`, server cổng **4000**) → `tools/e2e-fe-be` → `cd frontend && npx vite build`.
+- **FE↔BE:** khi đổi hình dạng response của BE, sửa adapter `frontend/src/api/real/*` và chạy `tools/e2e-fe-be`. Không có trình duyệt trong sandbox: phần giao diện chỉ kiểm chứng được tới `vite build`, luôn ghi rõ "chưa bấm thử giao diện".
+- Windows/PowerShell: đặt biến môi trường bằng `$env:TEN='giatri'`; hướng dẫn chạy: `docs/HUONG_DAN_CHAY_VA_DEMO.md`. Đồng đội/người dùng hay dùng MariaDB (XAMPP): đã từng gặp lỗi 500 do cú pháp MySQL-only.
 
 ---
 
 ## 15. Giới hạn đã biết và nợ kỹ thuật
 
-### 15.1 Frontend lệch backend (phát hiện khi đối chiếu `services.js` với OpenAPI, ngày 05/12/2026)
+### 15.1 Frontend ↔ backend (v2.7: đã xử lý bằng adapter)
 
-Các adapter "thật" của 6 module FE được viết theo hợp đồng **đề xuất** lúc BE chưa làm xong; BE sau đó chọn đường dẫn/body hơi khác. Kết luận dưới đây rút ra từ **đọc code** (chưa chạy FE nối BE thật), nên cần xác nhận lại bằng Network tab khi sửa.
-
-| FE gọi (chế độ thật) | BE thật | Việc cần sửa ở FE |
-|---|---|---|
-| `GET /me/assessments` (danh sách đề cho học viên) | Không có. Dùng `GET /assessments` (học viên chỉ thấy thông tin đề đã publish của lớp mình) kết hợp `GET /me/attempts` | Sửa `attemptsApi.available` |
-| `GET /grading/attempts/:attemptId` | Không có. Luồng BE: `GET /grading/queue` rồi `GET /answers/:answerId` | Đổi mô hình chấm sang theo `answerId` |
-| `PATCH /attempts/:id/answers/:aqId/grade` | `PATCH /answers/:answerId/grade` (`answerId` của bảng `attempt_answers`) | Đổi id và đường dẫn |
-| `POST /grading/attempts/:id/finish` | Không có endpoint riêng; lượt tự chuyển `graded` khi mọi câu chấm tay đã chấm | Bỏ nút hoặc chỉ làm tải lại |
-| `GET /assessments/:id/results` | Không có. Gần nhất: `GET /classes/:id/analytics` và `GET /classes/:id/results/export` | Dựng trang kết quả theo lớp từ analytics |
-| `GET /discussions?classId=` | `GET /classes/:classId/discussions` | Đổi đường dẫn |
-| `PATCH /discussion-replies/:id` | `PATCH /discussions/:threadId/replies/:replyId` | Thêm `threadId` |
-| `POST /questions/import` body `{ rows, ... }` | Body **strict** `{ fileId, status?, dryRun? }`: phải upload `.xlsx` trước bằng `POST /files` với `purpose: "import"` | FE hiện đọc file ở trình duyệt rồi gửi từng dòng; cần đổi sang upload tệp |
-| `GET /analytics/overview` | Có | Chưa đối chiếu hình dạng JSON trả về |
-
-Khớp (không cần sửa): `start`, `get`, `saveAnswer`, `submit`, `result`, `mine` của luồng làm bài; `/questions` và `/assessments` (CRUD, publish) về đường dẫn (tên field chưa đối chiếu từng cái).
+Các chỗ lệch từng liệt kê ở v2.4 (đường dẫn chấm bài theo `answerId`, `/me/assessments`, import qua `fileId`, đường dẫn hỏi đáp, kết quả theo đề...) **đã được xử lý trong `frontend/src/api/real/*`**, kiểm chứng bằng `tools/e2e-fe-be`. Còn lệch có chủ ý (FE chấm theo lượt, BE chấm theo câu; không có "Hoàn tất chấm"/điểm tổng tay) xem `docs/FE_BE_INTEGRATION.md` mục 4.
 
 ### 15.2 Các giới hạn khác
 
-- **README gốc và `frontend/README.md` đã cũ** so với code (ghi "chưa làm" cho phần đã có). PRD này và `docs/API_CONTRACT.md` mới là nguồn đúng.
+- **README gốc và `frontend/README.md`**: đã cập nhật ở v2.7 theo trạng thái gộp; nếu thấy lệch thì PRD này, `docs/API_CONTRACT.md` và `docs/FE_BE_INTEGRATION.md` là nguồn đúng.
 - **Zip có kèm `backend/.env`** (mật khẩu DB, `JWT_ACCESS_SECRET`, `ADMIN_PASSWORD` đã điền). File nằm trong `.gitignore` nhưng vẫn bị nén vào zip: khi chia sẻ zip phải loại `.env` và `storage/`; nếu từng chia sẻ thì đổi secret và mật khẩu.
 
 - **Postman:** chưa phủ Speaking; chưa chạy thử trên **Postman Desktop** và **Windows**.
@@ -336,8 +367,9 @@ Khớp (không cần sửa): `start`, `get`, `saveAnswer`, `submit`, `result`, `
 - **Thảo luận (M11):** trả lời không sửa được (bảng không có cột thời điểm sửa); DB không phân biệt "tác giả xóa" với "moderator ẩn" (chỉ truy được qua audit `details.by`); chưa có thông báo, tìm kiếm, ghim bài, hay rate limit riêng cho đăng bài (spam chỉ bị chặn bởi rate limit chung); học viên đã `completed` vẫn viết được vì dùng chung quy tắc xem lớp.
 - **Import/Export (M12):** đọc/xử lý xlsx chạy đồng bộ trong request (tệp ≤ 5 MB, ≤ 2000 dòng nên vài trăm ms; chưa có hàng đợi nền); tệp `.xlsx` import vẫn nằm trong kho tệp sau khi dùng (đã có lệnh dọn `npm run files:cleanup`; chạy định kỳ); import một câu/nhóm của chính mình bằng `externalId` đã có luôn là cập nhật nên không có "xóa" qua Excel; nhóm tạo thủ công không có `externalId` nên không tham chiếu được từ Excel; audio của nhóm Listening không gắn được qua Excel; chưa có Excel cho tiêu đề `matching` dùng chung giữa nhiều câu (mỗi câu một dòng, lặp danh sách `options`); chưa có rate limit riêng cho import (chỉ rate limit upload/chung); `IMPORT_CONFLICT` buộc người dùng thử lại (không tự retry).
 - `registration.enabled` trong `system_settings` mới được seed, backend chưa đọc. ESLint đã có (`npm run lint`); chưa có migration.
-- Khóa chia sẻ trên câu nguồn khi publish (`FOR SHARE OF q`) chưa có test riêng (snapshot vẫn nhất quán nhờ sao chép bằng một câu SQL).
+- Khóa chia sẻ trên câu nguồn khi publish dùng `LOCK IN SHARE MODE` (v2.7; trước là `FOR SHARE OF q`, MariaDB không hiểu); chưa có test đồng thời riêng (snapshot vẫn nhất quán nhờ sao chép bằng một câu SQL).
 - Rate limit trong bộ nhớ tiến trình. Access token stateless: tài khoản bị khóa dùng được token cũ tối đa 15 phút.
+- **v2.7 mới:** giao diện chưa được bấm thử thật; code mới chưa qua kiểm tra đột biến; danh sách hỏi đáp "mọi lớp của tôi" gọi từng lớp (N+1 theo số lớp) và bộ lọc từ khóa/"của tôi" làm ở FE; thống kê tổng quan gọi `classes/:id/analytics` cho từng lớp trong phạm vi lọc (đủ cho quy mô đồ án); ghi âm micro phụ thuộc trình duyệt (Safari ghi mp4, Chrome ghi webm; chỉ hiện nút khi định dạng nằm trong `allowedExtensions` của câu).
 
 ## 16. Rủi ro chính
 
@@ -346,7 +378,9 @@ Khớp (không cần sửa): `start`, `get`, `saveAnswer`, `submit`, `result`, `
 | Còn nhiều việc cho nhóm 2 người | Đã có lát cắt dọc chạy được (làm bài → chấm → kết quả); ưu tiên theo mục 0.1; FE bắt đầu song song nhờ `FE_HANDOFF_ATTEMPT.md` |
 | Lộ đáp án/điểm/nhận xét/tệp riêng tư | Serializer học viên + test quét khóa/giá trị + kiểm tra đột biến + test quyền tệp hai chiều |
 | Lỗi đồng thời chỉ có trên MySQL thật; bản giả lập lệch SQL | Test đồng thời trên MySQL thật; chạy cùng test API trên cả hai tầng; danh sách dạng câu lấy từ `questionTypes.js` |
-| FE và BE lệch contract (**đã xảy ra thật**, mục 15.1); điểm band bị hiểu nhầm | `API_CONTRACT.md` + OpenAPI là nguồn sự thật; sửa adapter ở `services.js` rồi bật cờ thật từng module; không quy đổi band |
+| FE và BE lệch contract (**đã xảy ra thật**) | `API_CONTRACT.md` + OpenAPI là nguồn sự thật; chỉ sửa hợp đồng ở adapter `api/real/*`; chạy `tools/e2e-fe-be` sau mỗi thay đổi; không quy đổi band |
+| BE lệch giữa MySQL 8 và MariaDB (**đã xảy ra thật**: lỗi 500 trên MariaDB) | SQL dùng chung được cả hai; chạy test:integration trên cả hai (mục 14) |
+| Giao diện chưa bấm thử trước buổi bảo vệ | Làm R9; chạy kịch bản demo trước ít nhất một lần trên đúng máy sẽ trình bày; có bản snapshot DB (`mysqldump`) để khôi phục |
 | Lộ secret qua file zip chia sẻ | Loại `.env`, `storage/` khỏi zip; đổi secret nếu đã lộ |
 
 ---
@@ -370,27 +404,31 @@ Mọi schema `.strict()`: field lạ bị từ chối (chặn lẫn đáp án v�
 
 ```text
 ielts-elearning/
-├── README.md, CLAUDE_PROMPT.md (có prompt ngắn cho phiên mới ở đầu file), .gitignore
-├── docs/  PRD.md (này), API_CONTRACT.md, ASSESSMENT_DESIGN.md, QUESTION_BANK_DESIGN.md, FE_HANDOFF_ATTEMPT.md,
-│          HUONG_DAN_SU_DUNG_API.md, TRY_API.md, SQL_REVIEW.md, architecture.md, postman/, archive/ (PRD v1.0 gốc, PRD v1.5 chi tiết)
-├── sql/   01_create_database.sql, 02_schema.sql, 03_seed_reference_data.sql
+├── README.md, CLAUDE_PROMPT.md (prompt ngắn cho phiên mới), .gitignore
+├── docs/  PRD.md (này), API_CONTRACT.md, FE_BE_INTEGRATION.md, HUONG_DAN_CHAY_VA_DEMO.md, ASSESSMENT_DESIGN.md, QUESTION_BANK_DESIGN.md,
+│          FE_HANDOFF_ATTEMPT.md, FE_PROPOSAL_QUESTIONS.md (đề xuất FE cũ, lịch sử), HUONG_DAN_SU_DUNG_API.md, TRY_API.md, SQL_REVIEW.md, architecture.md,
+│          postman/ (collection + samples/), archive/ (PRD v1.0 gốc, PRD v1.5, prompt gốc)
+├── sql/   01_create_database.sql, 02_schema.sql, 03_seed_reference_data.sql, 04_migration_m9d_multiple_select.sql
+├── tools/e2e-fe-be/   bộ kiểm thử tích hợp FE↔BE (6 script, 99 kiểm tra; run.sh, run-all.sh, serve.js, README)
 └── backend/
-    ├── src/ config, routes/v1, controllers, services, repositories, middleware, validators, utils, docs/openapi.js, container.js, app.js, server.js
+    ├── src/ config, routes/v1, controllers, services, repositories, middleware, validators, utils (dbErrors.js: ánh xạ lỗi DB MySQL/MariaDB), docs/openapi.js, container.js, app.js, server.js
     │        modules/ files/localStorage.js · questionBank/{questionTypes,questionSchemas,serializers,demoImport}.js · assessment/serializers.js
     │                 attempt/{ordering,attemptView,resultView,release}.js · grading/{autoGrade,rubrics}.js · analytics/aggregate.js
-    ├── scripts/ seedAdmin.js, seedDemoQuestionBank.js, finalizeExpiredAttempts.js, cleanupOrphanFiles.js, dbSetup.js, smoke-api.js, run-tests.js, run-integration-tests.js, check-syntax.js,
-    │            dev/with-mysql.sh (bật MySQL + dựng DB + chạy lệnh), dev/mutate.py (kiểm tra đột biến)
-    ├── tests/ *.test.js (chạy được không cần DB; vài file cũng chạy trên MySQL thật), integration/*.integration.js, helpers/ (memoryRepos, testApp, world, attemptKit), fixtures/
+    ├── scripts/ seedAdmin.js, seedDemoQuestionBank.js, seedDemoClassroom.js, finalizeExpiredAttempts.js, cleanupOrphanFiles.js, dbSetup.js, smoke-api.js, run-tests.js, run-integration-tests.js, check-syntax.js,
+    │            dev/with-mysql.sh, dev/with-mariadb.sh (bật DB + dựng DB + chạy lệnh), dev/mutate.py (kiểm tra đột biến)
+    ├── tests/ *.test.js (chạy được không cần DB; nhiều file cũng chạy trên DB thật), integration/*.integration.js, helpers/ (memoryRepos, testApp, world, attemptKit), fixtures/
     └── demo-data/ question_bank_demo.json, README.md
 ```
 
 ```text
 frontend/                       # React 18 + Vite (JavaScript)
-├── .env.example                # VITE_API_BASE_URL + 6 cờ VITE_USE_MOCK_* (mặc định true)
+├── .env.example                # VITE_API_BASE_URL + 6 cờ VITE_USE_MOCK_* (mặc định false = API thật)
 └── src/
     ├── main.jsx, App.jsx       # BrowserRouter + AuthProvider + route theo vai trò
-    ├── api/  client.js (API client duy nhất), services.js (nơi duy nhất biết đường dẫn + cờ mock), mock/* (API mô phỏng, localStorage)
+    ├── api/  client.js (API client duy nhất: request/upload/download + tự refresh), services.js (chọn mock/thật theo cờ; excelApi),
+    │         real/ (adapter API thật theo module + common.js, actor.js), mock/ (API mô phỏng, localStorage)
     ├── auth/ AuthContext, RequireAuth, roles.js
-    └── pages/ admin, courses, classes, lessons, questions (+ import), assessments, attempts,
-               grading, discussions, analytics, student (MyTests, MyResults, MyProgress), Home/Login/Register/Profile
+    ├── components/ ui, download.js, format.js, useAsync
+    └── pages/ admin, courses, classes (+ ClassAnalyticsPage), lessons, questions (QuestionFormPage/Editors: multiple_select, bộ ghép nối; import), assessments, attempts (AnswerInputs, GroupContext, SubmissionFiles, VoiceRecorder),
+               grading, discussions, analytics, imports (ExcelImportCard), student (MyTests, MyResults, MyProgress), Home/Login/Register/Profile
 ```

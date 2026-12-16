@@ -147,6 +147,52 @@ function createQuestionBankService({ qbRepo, fileRepo, auditRepo }) {
       return toStaffGroup(updated);
     },
 
+    /**
+     * Thay cả bộ câu con của nhóm trong MỘT transaction (soạn lại bộ ghép nối: thêm/bớt mục, đổi danh sách tiêu đề cho mọi mục).
+     * Chặn (409) khi: có đề KHÔNG còn là nháp (đã xuất bản/lưu trữ) đang dùng các câu của nhóm; hoặc câu bị bỏ khỏi bộ vẫn nằm trong một đề
+     * nháp (gỡ khỏi đề nháp trước, nếu không đề nháp sẽ không xuất bản được); hoặc bộ câu vừa bị người khác đổi (danh sách FE cầm đã cũ).
+     * Câu được giữ lại (có questionId) giữ nguyên id nên đề nháp đang dùng chúng vẫn trỏ đúng và thấy nội dung mới.
+     */
+    async replaceGroupQuestions(actor, groupId, { questions }, requestId) {
+      const group = await qbRepo.findGroupDetail(groupId);
+      if (!group) throw errors.notFound('Group not found.');
+      assertCanEdit(actor, group);
+      if (group.status === 'archived') throw errors.conflict('Cannot change the questions of an archived group.');
+      const existing = await qbRepo.listGroupQuestions(groupId);
+      const byId = new Map(existing.map((q) => [q.questionId, q]));
+      const skillId = await skillIdOf(group.skillCode);
+      const seen = new Set();
+      const items = [];
+      for (const [i, q] of questions.entries()) {
+        try {
+          const ex = q.questionId ? byId.get(q.questionId) : null;
+          if (q.questionId && !ex) throw invalid('questionId', 'Question does not belong to this group (or was archived).');
+          if (q.questionId && seen.has(q.questionId)) throw invalid('questionId', 'Question is listed more than once.');
+          if (ex && ex.type !== q.type) throw invalid('type', `Type of an existing question cannot change (it is "${ex.type}").`);
+          if (q.questionId) seen.add(q.questionId);
+          const payload = assertPayload(group.skillCode, q.type, q.content, q.answerKey);
+          await assertTopic(q.topicId);
+          items.push({
+            questionId: q.questionId ?? null, skillId, topicId: q.topicId ?? ex?.topicId ?? group.topicId ?? null, groupPosition: i + 1, type: q.type, difficulty: q.difficulty,
+            content: payload.content, answerKey: payload.answerKey, rubric: payload.rubric, explanation: q.explanation,
+            // Điểm: không gửi thì câu cũ giữ điểm đang có (không âm thầm đặt lại điểm giáo viên đã chỉnh), câu mới theo mặc định của dạng.
+            points: q.points ?? ex?.points ?? (isManualType(q.type) ? 9 : isMultiSelectType(q.type) ? payload.content.selectCount : 1),
+            status: q.status ?? ex?.status ?? group.status, createdBy: actor.userId,
+          });
+        } catch (err) {
+          if (Array.isArray(err.details) && err.details.length) err.details = err.details.map((d) => ({ ...d, field: `questions[${i}]${d.field ? `.${d.field}` : ''}` }));
+          throw err;
+        }
+      }
+      const res = await qbRepo.replaceGroupQuestions({ groupId, expectedIds: existing.map((q) => q.questionId), items });
+      if (res.blocked === 'stale') throw errors.conflict('The questions of this group were changed by someone else. Reload the group and try again.', 'QUESTION_GROUP_CHANGED');
+      if (res.blocked === 'published') throw errors.conflict(`These questions are used by assessments that are no longer drafts (#${res.assessmentIds.join(', #')}), so the group cannot be restructured. Create a new group instead.`, 'QUESTION_GROUP_IN_PUBLISHED_ASSESSMENT');
+      if (res.blocked === 'draft') throw errors.conflict(`Questions that would be removed are still in draft assessments (#${res.assessmentIds.join(', #')}). Remove them from those drafts first.`, 'QUESTION_GROUP_IN_DRAFT_ASSESSMENT');
+      await audit(actor, 'question_group.replace_questions', 'question_group', groupId,
+        { kept: items.filter((x) => x.questionId).length, added: items.filter((x) => !x.questionId).length, archived: res.archivedIds.length }, requestId);
+      return toStaffGroup(await qbRepo.findGroupDetail(groupId), await qbRepo.listGroupQuestions(groupId));
+    },
+
     // ---------------------------------- Câu hỏi ----------------------------------
     async createQuestion(actor, input, requestId) {
       const skillId = await skillIdOf(input.skillCode);

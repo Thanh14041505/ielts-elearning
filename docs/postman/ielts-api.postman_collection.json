@@ -10817,6 +10817,1233 @@
           ]
         }
       ]
+    },
+    {
+      "name": "19. Sắp xếp đề nháp, sửa cả bộ ghép nối, lọc hỏi đáp (v2.8)",
+      "item": [
+        {
+          "name": "19.1 Tạo câu trắc nghiệm #1 cho đề thử sắp xếp",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_choice\",\n  \"status\": \"published\",\n  \"points\": 1,\n  \"content\": {\n    \"prompt\": \"PM-V28 {{runId}} #1?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"First\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Second\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"B\",\n    \"acceptedAnswers\": [\n      \"B\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"v28Q1\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.2 Tạo câu trắc nghiệm #2 cho đề thử sắp xếp",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_choice\",\n  \"status\": \"published\",\n  \"points\": 1,\n  \"content\": {\n    \"prompt\": \"PM-V28 {{runId}} #2?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"First\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Second\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"B\",\n    \"acceptedAnswers\": [\n      \"B\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"v28Q2\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.3 Tạo câu trắc nghiệm #3 cho đề thử sắp xếp",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"reading\",\n  \"type\": \"multiple_choice\",\n  \"status\": \"published\",\n  \"points\": 1,\n  \"content\": {\n    \"prompt\": \"PM-V28 {{runId}} #3?\",\n    \"responseType\": \"single_choice\",\n    \"options\": [\n      {\n        \"value\": \"A\",\n        \"text\": \"First\"\n      },\n      {\n        \"value\": \"B\",\n        \"text\": \"Second\"\n      }\n    ]\n  },\n  \"answerKey\": {\n    \"answer\": \"B\",\n    \"acceptedAnswers\": [\n      \"B\"\n    ],\n    \"gradingMethod\": \"normalized_exact\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"v28Q3\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.4 Tạo đề nháp",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"classId\": {{classId}},\n  \"title\": \"PM sắp xếp {{runId}}\",\n  \"type\": \"practice\",\n  \"maxAttempts\": 1,\n  \"releasePolicy\": \"after_submit\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"v28Asm\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.5 Thêm section S1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments/{{v28Asm}}/sections",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"reading\",\n  \"title\": \"S1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"v28Sec1\", pm.response.json().data.sections[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.6 Thêm section S2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments/{{v28Asm}}/sections",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"reading\",\n  \"title\": \"S2\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"v28Sec2\", pm.response.json().data.sections[1].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.7 Thêm 3 câu vào S1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments/{{v28Asm}}/sections/{{v28Sec1}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionIds\": [{{v28Q1}}, {{v28Q2}}, {{v28Q3}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const s = pm.response.json().data.sections.find(x => x.id === Number(pm.collectionVariables.get(\"v28Sec1\")));",
+                  "pm.test(\"S1 có 3 câu\", () => pm.expect(s.questions.length).to.eql(3));",
+                  "s.questions.forEach((q, i) => pm.collectionVariables.set(\"v28Aq\" + (i + 1), q.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.8 Đổi chỗ section (S2 lên đầu) => 200, position 1..n",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments/{{v28Asm}}/sections/order",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sectionIds\": [{{v28Sec2}}, {{v28Sec1}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json().data;",
+                  "pm.test(\"S2 đứng đầu, position đánh lại\", () => { pm.expect(j.sections.map(x => x.title)).to.eql([\"S2\",\"S1\"]); pm.expect(j.sections.map(x => x.position)).to.eql([1,2]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.9 Đổi thứ tự câu trong S1 => 200",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments/{{v28Asm}}/sections/{{v28Sec1}}/questions/order",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assessmentQuestionIds\": [{{v28Aq3}}, {{v28Aq1}}, {{v28Aq2}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json().data.sections.find(x => x.id === Number(pm.collectionVariables.get(\"v28Sec1\")));",
+                  "pm.test(\"Thứ tự mới 3,1,2\", () => pm.expect(s.questions.map(q => q.id)).to.eql([Number(pm.collectionVariables.get(\"v28Aq3\")), Number(pm.collectionVariables.get(\"v28Aq1\")), Number(pm.collectionVariables.get(\"v28Aq2\"))]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.10 Thiếu một câu trong danh sách => 422",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments/{{v28Asm}}/sections/{{v28Sec1}}/questions/order",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assessmentQuestionIds\": [{{v28Aq1}}, {{v28Aq2}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Mã VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.11 Học viên sắp xếp đề => 403",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments/{{v28Asm}}/sections/order",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sectionIds\": [{{v28Sec1}}, {{v28Sec2}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.12 Xóa S2 (section trống không publish được)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/assessments/{{v28Asm}}/sections/{{v28Sec2}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.13 Publish đề",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/assessments/{{v28Asm}}/publish",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.14 Đề đã publish: sắp xếp => 409 ASSESSMENT_NOT_DRAFT",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments/{{v28Asm}}/sections/order",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sectionIds\": [{{v28Sec1}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Mã ASSESSMENT_NOT_DRAFT\", () => pm.expect(pm.response.json().error.code).to.eql(\"ASSESSMENT_NOT_DRAFT\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.15 Tạo bộ ghép nối 3 mục",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/question-groups",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"reading\",\n  \"title\": \"PM matching {{runId}}\",\n  \"passageText\": \"A ... B ...\",\n  \"status\": \"published\",\n  \"questions\": [\n    {\n      \"type\": \"matching\",\n      \"content\": {\n        \"prompt\": \"Paragraph i\",\n        \"responseType\": \"single_choice\",\n        \"options\": [\n          {\n            \"value\": \"i\",\n            \"text\": \"Heading i\"\n          },\n          {\n            \"value\": \"ii\",\n            \"text\": \"Heading ii\"\n          },\n          {\n            \"value\": \"iii\",\n            \"text\": \"Heading iii\"\n          },\n          {\n            \"value\": \"iv\",\n            \"text\": \"Heading iv\"\n          }\n        ]\n      },\n      \"answerKey\": {\n        \"answer\": \"i\",\n        \"acceptedAnswers\": [\n          \"i\"\n        ],\n        \"gradingMethod\": \"normalized_exact\"\n      }\n    },\n    {\n      \"type\": \"matching\",\n      \"content\": {\n        \"prompt\": \"Paragraph ii\",\n        \"responseType\": \"single_choice\",\n        \"options\": [\n          {\n            \"value\": \"i\",\n            \"text\": \"Heading i\"\n          },\n          {\n            \"value\": \"ii\",\n            \"text\": \"Heading ii\"\n          },\n          {\n            \"value\": \"iii\",\n            \"text\": \"Heading iii\"\n          },\n          {\n            \"value\": \"iv\",\n            \"text\": \"Heading iv\"\n          }\n        ]\n      },\n      \"answerKey\": {\n        \"answer\": \"ii\",\n        \"acceptedAnswers\": [\n          \"ii\"\n        ],\n        \"gradingMethod\": \"normalized_exact\"\n      }\n    },\n    {\n      \"type\": \"matching\",\n      \"content\": {\n        \"prompt\": \"Paragraph iii\",\n        \"responseType\": \"single_choice\",\n        \"options\": [\n          {\n            \"value\": \"i\",\n            \"text\": \"Heading i\"\n          },\n          {\n            \"value\": \"ii\",\n            \"text\": \"Heading ii\"\n          },\n          {\n            \"value\": \"iii\",\n            \"text\": \"Heading iii\"\n          },\n          {\n            \"value\": \"iv\",\n            \"text\": \"Heading iv\"\n          }\n        ]\n      },\n      \"answerKey\": {\n        \"answer\": \"iii\",\n        \"acceptedAnswers\": [\n          \"iii\"\n        ],\n        \"gradingMethod\": \"normalized_exact\"\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json().data;",
+                  "pm.collectionVariables.set(\"v28G\", j.id); pm.collectionVariables.set(\"v28g1\", j.questions[0].id); pm.collectionVariables.set(\"v28g2\", j.questions[1].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.16 Sửa cả bộ: giữ 2 id, thêm 1, bỏ mục thứ 3 => 200",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/question-groups/{{v28G}}/structure",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questions\": [\n    {\"questionId\": {{v28g2}}, \"type\": \"matching\", \"content\": {\"prompt\": \"Paragraph B\", \"responseType\": \"single_choice\", \"options\": [{\"value\": \"i\", \"text\": \"Heading i\"}, {\"value\": \"ii\", \"text\": \"Heading ii\"}, {\"value\": \"iii\", \"text\": \"Heading iii\"}, {\"value\": \"iv\", \"text\": \"Heading iv\"}]}, \"answerKey\": {\"answer\": \"iv\", \"acceptedAnswers\": [\"iv\"], \"gradingMethod\": \"normalized_exact\"}},\n    {\"type\": \"matching\", \"content\": {\"prompt\": \"Paragraph C\", \"responseType\": \"single_choice\", \"options\": [{\"value\": \"i\", \"text\": \"Heading i\"}, {\"value\": \"ii\", \"text\": \"Heading ii\"}, {\"value\": \"iii\", \"text\": \"Heading iii\"}, {\"value\": \"iv\", \"text\": \"Heading iv\"}]}, \"answerKey\": {\"answer\": \"i\", \"acceptedAnswers\": [\"i\"], \"gradingMethod\": \"normalized_exact\"}},\n    {\"questionId\": {{v28g1}}, \"type\": \"matching\", \"content\": {\"prompt\": \"Paragraph A\", \"responseType\": \"single_choice\", \"options\": [{\"value\": \"i\", \"text\": \"Heading i\"}, {\"value\": \"ii\", \"text\": \"Heading ii\"}, {\"value\": \"iii\", \"text\": \"Heading iii\"}, {\"value\": \"iv\", \"text\": \"Heading iv\"}]}, \"answerKey\": {\"answer\": \"ii\", \"acceptedAnswers\": [\"ii\"], \"gradingMethod\": \"normalized_exact\"}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const q = pm.response.json().data.questions;",
+                  "pm.test(\"3 câu, giữ id, vị trí 1..3\", () => { pm.expect(q.length).to.eql(3); pm.expect(q[0].id).to.eql(Number(pm.collectionVariables.get(\"v28g2\"))); pm.expect(q[2].id).to.eql(Number(pm.collectionVariables.get(\"v28g1\"))); pm.expect(q.map(x => x.groupPosition)).to.eql([1,2,3]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.17 questionId của câu không thuộc nhóm => 422",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/question-groups/{{v28G}}/structure",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questions\": [{\"questionId\": {{v28Q1}}, \"type\": \"matching\", \"content\": {\"prompt\": \"x\", \"responseType\": \"single_choice\", \"options\": [{\"value\": \"i\", \"text\": \"Heading i\"}, {\"value\": \"ii\", \"text\": \"Heading ii\"}, {\"value\": \"iii\", \"text\": \"Heading iii\"}, {\"value\": \"iv\", \"text\": \"Heading iv\"}]}, \"answerKey\": {\"answer\": \"i\", \"acceptedAnswers\": [\"i\"], \"gradingMethod\": \"normalized_exact\"}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.18 Học viên sửa bộ ghép nối => 403",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/question-groups/{{v28G}}/structure",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questions\": [\n    {\"questionId\": {{v28g2}}, \"type\": \"matching\", \"content\": {\"prompt\": \"Paragraph B\", \"responseType\": \"single_choice\", \"options\": [{\"value\": \"i\", \"text\": \"Heading i\"}, {\"value\": \"ii\", \"text\": \"Heading ii\"}, {\"value\": \"iii\", \"text\": \"Heading iii\"}, {\"value\": \"iv\", \"text\": \"Heading iv\"}]}, \"answerKey\": {\"answer\": \"iv\", \"acceptedAnswers\": [\"iv\"], \"gradingMethod\": \"normalized_exact\"}},\n    {\"type\": \"matching\", \"content\": {\"prompt\": \"Paragraph C\", \"responseType\": \"single_choice\", \"options\": [{\"value\": \"i\", \"text\": \"Heading i\"}, {\"value\": \"ii\", \"text\": \"Heading ii\"}, {\"value\": \"iii\", \"text\": \"Heading iii\"}, {\"value\": \"iv\", \"text\": \"Heading iv\"}]}, \"answerKey\": {\"answer\": \"i\", \"acceptedAnswers\": [\"i\"], \"gradingMethod\": \"normalized_exact\"}},\n    {\"questionId\": {{v28g1}}, \"type\": \"matching\", \"content\": {\"prompt\": \"Paragraph A\", \"responseType\": \"single_choice\", \"options\": [{\"value\": \"i\", \"text\": \"Heading i\"}, {\"value\": \"ii\", \"text\": \"Heading ii\"}, {\"value\": \"iii\", \"text\": \"Heading iii\"}, {\"value\": \"iv\", \"text\": \"Heading iv\"}]}, \"answerKey\": {\"answer\": \"ii\", \"acceptedAnswers\": [\"ii\"], \"gradingMethod\": \"normalized_exact\"}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.19 Đề nháp dùng 2 câu của bộ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"classId\": {{classId}},\n  \"title\": \"PM nhóm {{runId}}\",\n  \"type\": \"practice\",\n  \"maxAttempts\": 1,\n  \"releasePolicy\": \"after_submit\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"v28GAsm\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.20 Thêm section",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments/{{v28GAsm}}/sections",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillCode\": \"reading\",\n  \"title\": \"R\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"v28GSec\", pm.response.json().data.sections[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.21 Thêm 2 câu của bộ vào đề nháp",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/assessments/{{v28GAsm}}/sections/{{v28GSec}}/questions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionIds\": [{{v28g1}}, {{v28g2}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.22 Bỏ câu còn nằm trong đề nháp => 409 QUESTION_GROUP_IN_DRAFT_ASSESSMENT",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/question-groups/{{v28G}}/structure",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questions\": [{\"questionId\": {{v28g2}}, \"type\": \"matching\", \"content\": {\"prompt\": \"Paragraph B\", \"responseType\": \"single_choice\", \"options\": [{\"value\": \"i\", \"text\": \"Heading i\"}, {\"value\": \"ii\", \"text\": \"Heading ii\"}, {\"value\": \"iii\", \"text\": \"Heading iii\"}, {\"value\": \"iv\", \"text\": \"Heading iv\"}]}, \"answerKey\": {\"answer\": \"iv\", \"acceptedAnswers\": [\"iv\"], \"gradingMethod\": \"normalized_exact\"}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Mã đúng\", () => pm.expect(pm.response.json().error.code).to.eql(\"QUESTION_GROUP_IN_DRAFT_ASSESSMENT\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.23 Publish đề dùng bộ ghép nối",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/assessments/{{v28GAsm}}/publish",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.24 Đề đã xuất bản dùng câu => 409 QUESTION_GROUP_IN_PUBLISHED_ASSESSMENT",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/question-groups/{{v28G}}/structure",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questions\": [\n    {\"questionId\": {{v28g2}}, \"type\": \"matching\", \"content\": {\"prompt\": \"Paragraph B\", \"responseType\": \"single_choice\", \"options\": [{\"value\": \"i\", \"text\": \"Heading i\"}, {\"value\": \"ii\", \"text\": \"Heading ii\"}, {\"value\": \"iii\", \"text\": \"Heading iii\"}, {\"value\": \"iv\", \"text\": \"Heading iv\"}]}, \"answerKey\": {\"answer\": \"iv\", \"acceptedAnswers\": [\"iv\"], \"gradingMethod\": \"normalized_exact\"}},\n    {\"type\": \"matching\", \"content\": {\"prompt\": \"Paragraph C\", \"responseType\": \"single_choice\", \"options\": [{\"value\": \"i\", \"text\": \"Heading i\"}, {\"value\": \"ii\", \"text\": \"Heading ii\"}, {\"value\": \"iii\", \"text\": \"Heading iii\"}, {\"value\": \"iv\", \"text\": \"Heading iv\"}]}, \"answerKey\": {\"answer\": \"i\", \"acceptedAnswers\": [\"i\"], \"gradingMethod\": \"normalized_exact\"}},\n    {\"questionId\": {{v28g1}}, \"type\": \"matching\", \"content\": {\"prompt\": \"Paragraph A\", \"responseType\": \"single_choice\", \"options\": [{\"value\": \"i\", \"text\": \"Heading i\"}, {\"value\": \"ii\", \"text\": \"Heading ii\"}, {\"value\": \"iii\", \"text\": \"Heading iii\"}, {\"value\": \"iv\", \"text\": \"Heading iv\"}]}, \"answerKey\": {\"answer\": \"ii\", \"acceptedAnswers\": [\"ii\"], \"gradingMethod\": \"normalized_exact\"}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Mã đúng\", () => pm.expect(pm.response.json().error.code).to.eql(\"QUESTION_GROUP_IN_PUBLISHED_ASSESSMENT\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.25 Học viên đăng bài (tiêu đề có 50%)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/classes/{{classId}}/discussions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"PM hỏi đáp {{runId}} 50%\",\n  \"body\": \"Em chưa hiểu phần map.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"v28Th1\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.26 Giáo viên đăng bài",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/classes/{{classId}}/discussions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"PM thông báo {{runId}}\",\n  \"body\": \"Nộp bài trước thứ sáu.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"v28Th2\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.27 ?q= khớp tiêu đề, % là chữ thường",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/classes/{{classId}}/discussions?q={{runId}}%2050%25",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const ids = pm.response.json().data.map(x => x.id);",
+                  "pm.test(\"Chỉ bài 1\", () => pm.expect(ids).to.eql([Number(pm.collectionVariables.get(\"v28Th1\"))]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.28 ?q= khớp nội dung",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/classes/{{classId}}/discussions?q=th%E1%BB%A9%20s%C3%A1u",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Có bài 2\", () => pm.expect(pm.response.json().data.map(x => x.id)).to.include(Number(pm.collectionVariables.get(\"v28Th2\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.29 ?mine=true chỉ bài của mình",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/classes/{{classId}}/discussions?mine=true",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(); const ids = j.data.map(x => x.id);",
+                  "pm.test(\"Có bài 1, không có bài 2, total khớp\", () => { pm.expect(ids).to.include(Number(pm.collectionVariables.get(\"v28Th1\"))); pm.expect(ids).to.not.include(Number(pm.collectionVariables.get(\"v28Th2\"))); pm.expect(j.pagination.totalItems).to.eql(ids.length); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19.30 ?mine=yes => 422",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/classes/{{classId}}/discussions?mine=yes",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

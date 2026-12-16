@@ -263,3 +263,38 @@ test('Kiểm tra đầu vào: văn bản thuần (không lọc HTML), giới h�
   const vi = await mkThread(w, 'student1', { title: 'Tiếng Việt', body: 'Ngữ pháp: thì hiện tại hoàn thành ạ?' });
   assert.equal(vi.body, 'Ngữ pháp: thì hiện tại hoàn thành ạ?');
 });
+
+// ============================================================================================
+test('Lọc danh sách ở BE: ?q= (tiêu đề + nội dung, ký tự % _ là chữ thường) và ?mine=true; tổng số/phân trang tính trên kết quả đã lọc', async () => {
+  const w = await setup();
+  const a = await mkThread(w, 'student1', { title: 'Cách mở bài Task 2', body: 'Em chưa hiểu.' });
+  const b = await mkThread(w, 'student2', { title: 'Hỏi về Listening', body: 'Phần map khó quá, cách nghe ra sao?' });
+  const c = await mkThread(w, 'student2', { title: 'Giảm 50% thời gian?', body: 'ok_ok' });
+  const L = async (who, qs) => { const r = await listThreads(w, who, qs); assert.equal(r.status, 200, JSON.stringify(r.body)); return r; };
+
+  // Từ khóa khớp tiêu đề; khớp nội dung; không phân biệt hoa/thường; từ khóa toàn khoảng trắng = không lọc.
+  assert.deepEqual(ids(await L('student1', '?q=m%E1%BB%9F%20b%C3%A0i')), [a.id]);
+  assert.deepEqual(ids(await L('student1', '?q=LISTENING')), [b.id]);
+  assert.deepEqual(ids(await L('student1', '?q=map')), [b.id]);
+  assert.equal((await L('student1', '?q=%20%20')).body.data.length, 3);
+  // % và _ do người dùng gõ không được thành ký tự đại diện: "50%" chỉ khớp bài c, "_" khớp đúng chữ "_" ở bài c.
+  assert.deepEqual(ids(await L('student1', '?q=50%25')), [c.id]);
+  assert.deepEqual(ids(await L('student1', '?q=_')), [c.id]);
+  assert.deepEqual(ids(await L('student1', '?q=%25')), [c.id]);
+
+  // mine=true: chỉ bài của chính người gọi; mine=false = không lọc; kết hợp với q; total đã lọc.
+  assert.deepEqual(ids(await L('student2', '?mine=true')).sort(), [b.id, c.id].sort());
+  assert.deepEqual(ids(await L('student1', '?mine=true')), [a.id]);
+  assert.equal((await L('student1', '?mine=false')).body.data.length, 3);
+  assert.deepEqual(ids(await L('student2', '?mine=true&q=listening')), [b.id]);
+  const paged = await L('student2', '?mine=true&pageSize=1');
+  assert.equal(paged.body.pagination.totalItems, 2);
+  assert.equal(paged.body.data.length, 1);
+
+  // Giá trị lạ bị từ chối; bài ẩn vẫn không lọt vào kết quả của học viên dù khớp từ khóa.
+  assert.equal((await listThreads(w, 'student1', '?mine=yes')).status, 422);
+  assert.equal((await listThreads(w, 'student1', `?q=${'x'.repeat(101)}`)).status, 422);
+  await w.ok(w.call('patch', `/discussions/${b.id}`, w.tokens.teacherA, { status: 'hidden' }), 200);
+  assert.deepEqual(ids(await L('student1', '?q=listening')), []);
+  assert.deepEqual(ids(await L('teacherA', '?q=listening')), [b.id]);
+});

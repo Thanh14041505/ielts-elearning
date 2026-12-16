@@ -64,6 +64,10 @@ const sectionUpdate = {
 const sectionDelete = { params: sectionParams };
 
 const addQuestions = { params: sectionParams, body: z.object({ questionIds: z.array(z.number().int().positive()).min(1).max(100) }).strict() };
+// Thứ tự mới = danh sách id theo thứ tự muốn có. Kiểm tra "đủ và đúng tập id" làm ở BE (cần dữ liệu hiện tại), ở đây chỉ kiểm hình dạng.
+const idList = (field) => z.object({ [field]: z.array(z.number().int().positive()).min(1).max(200) }).strict();
+const sectionsOrder = { params: idParam('assessmentId'), body: idList('sectionIds') };
+const questionsOrder = { params: sectionParams, body: idList('assessmentQuestionIds') };
 const removeQuestion = { params: z.object({ assessmentId: z.coerce.number().int().positive(), assessmentQuestionId: z.coerce.number().int().positive() }) };
 
 // Tạo đề tự động theo tiêu chí. by="group": chọn cả nhóm (đoạn đọc/bài nghe) để không tách rời câu khỏi đoạn; khi đó chỉ nhận topicId.
@@ -78,4 +82,4 @@ const generate = {
 };
 const publish = { params: idParam('assessmentId') };
 
-module.exports = { create, list, get, update, structure, sectionCreate, sectionUpdate, sectionDelete, addQuestions, removeQuestion, generate, publish };
+module.exports = { create, list, get, update, structure, sectionCreate, sectionUpdate, sectionDelete, sectionsOrder, questionsOrder, addQuestions, removeQuestion, generate, publish };

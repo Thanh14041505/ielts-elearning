@@ -13,7 +13,7 @@ Prompt gốc cũ (đã lỗi thời): `docs/archive/PROMPT_GOC_LICH_SU.md`, đ�
 >
 > **Cách làm (giữ token thấp):**
 > 1. Giải nén zip. Chỉ đọc `docs/PRD.md` **từ đầu đến hết mục 0.4** (trạng thái, việc tiếp theo, bản đồ tài liệu). Mọi file khác chỉ đọc khi việc cần, theo bảng ở `CLAUDE_PROMPT.md` mục C. **Không đọc cả zip, không đọc nguyên `API_CONTRACT.md`, `HUONG_DAN_SU_DUNG_API.md`, `FE_HANDOFF_ATTEMPT.md` (rất lớn)**: dùng `grep -n` rồi đọc đúng đoạn.
-> 2. Chạy `cd backend && npm install && npm run check && npm run lint && npm test` (kỳ vọng **300/300**) và `cd ../frontend && npm install && npx vite build` để xác nhận nền sạch. Chỉ in phần cuối của output (`| tail`), đừng dán output dài.
+> 2. Chạy `cd backend && npm install && npm run check && npm run lint && npm test` (kỳ vọng **305/305**) và `cd ../frontend && npm install && npx vite build` để xác nhận nền sạch. Chỉ in phần cuối của output (`| tail`), đừng dán output dài.
 > 3. Nếu việc có điểm chưa chốt ở PRD mục 13, **hỏi mình xác nhận trước khi code** (đã có đề xuất mặc định). Đừng tự quyết các điểm chưa chốt.
 > 4. Sửa bằng **patch nhỏ** (str_replace/đoạn nhỏ), không viết lại cả file; không đọc lại file vừa sửa trừ khi cần. Code có **comment tiếng Việt giải thích Ý ĐỒ** (vì sao, không chỉ làm gì). Hợp đồng FE↔BE chỉ đổi ở `frontend/src/api/real/*` và `docs/API_CONTRACT.md` (đánh dấu **[FE]**).
 > 5. SQL mới phải chạy được trên **cả MySQL 8 và MariaDB** (mục E). Kiểm chứng đủ theo mục D tương ứng với phần đã đổi; **nói rõ cái gì chưa kiểm chứng** (đặc biệt: bạn không bấm thử được giao diện trình duyệt).
@@ -27,7 +27,7 @@ Prompt gốc cũ (đã lỗi thời): `docs/archive/PROMPT_GOC_LICH_SU.md`, đ�
 | # | Việc | Dòng viết sẵn để điền vào mục A |
 |---|---|---|
 | R9 | Sửa lỗi sau khi bấm thử giao diện thật (P0 trước bảo vệ) | `R9: mình vừa bấm thử giao diện và gặp lỗi sau, hãy tái hiện bằng tools/e2e-fe-be (nếu liên quan API) rồi sửa. Lỗi: <màn hình, thao tác, thông báo/ảnh, request trong Network tab>` |
-| R10 | Chất lượng cho code mới v2.7 | `R10: kiểm tra đột biến cho code mới của v2.7 (nhận xét chung, tạo/thay cấu trúc đề, nhóm kèm câu con, kết quả theo đề, summaries, submissionsByDay, scoreBands), thêm Postman nhóm 19 + smoke, thêm test đồng thời MySQL cho replaceStructure/createGroupWithQuestions, và cập nhật các mẫu đột biến cũ bị lệch` |
+| R10 | Chất lượng cho code mới v2.7 | `R10: kiểm tra đột biến cho code mới của v2.7 (nhận xét chung, tạo/thay cấu trúc đề, nhóm kèm câu con, kết quả theo đề, summaries, submissionsByDay, scoreBands), thêm Postman nhóm 20 + smoke, thêm test đồng thời MySQL cho replaceStructure/createGroupWithQuestions, và cập nhật các mẫu đột biến cũ bị lệch` |
 | R11a | FE: màn lịch sử import | `R11: thêm màn lịch sử import (GET /imports, GET /imports/:id) cho Admin/giáo viên, kèm kiểm tra trong tools/e2e-fe-be` |
 | R11b | FE: sửa cả bộ ghép nối | `R11: cho sửa CẢ BỘ ghép nối cùng lúc (thêm/bớt mục, đổi danh sách tiêu đề). Hỏi mình hợp đồng BE trước (cần endpoint cập nhật nhóm + câu con trong một transaction?)` |
 | R11c | Sắp xếp lại section/câu trong đề nháp | `R11: UI + (nếu cần) API sắp xếp lại thứ tự section/câu trong đề nháp; ưu tiên dùng PUT /assessments/:id/structure đã có` |
@@ -59,14 +59,14 @@ Quy tắc chung để ít token: (1) `grep -n`/`sed -n 'a,bp'` thay vì đọc c
 
 | Mục đích | Lệnh | Kỳ vọng |
 |---|---|---|
-| Nền sạch (không cần DB) | `cd backend && npm run check && npm run lint && npm test` | 168 file, lint sạch, **300/300** |
-| DB thật: MySQL 8 | `cd backend && REBUILD=1 bash scripts/dev/with-mysql.sh npm run test:integration` | **300/300** |
-| DB thật: MariaDB | `cd backend && REBUILD=1 bash scripts/dev/with-mariadb.sh npm run test:integration` | **300/300** |
+| Nền sạch (không cần DB) | `cd backend && npm run check && npm run lint && npm test` | 168 file, lint sạch, **305/305** |
+| DB thật: MySQL 8 | `cd backend && REBUILD=1 bash scripts/dev/with-mysql.sh npm run test:integration` | **305/305** |
+| DB thật: MariaDB | `cd backend && REBUILD=1 bash scripts/dev/with-mariadb.sh npm run test:integration` | **305/305** |
 | FE build | `cd frontend && npm install && npx vite build` | build sạch |
 | Tích hợp FE↔BE (giả lập) | `cd tools/e2e-fe-be && npm install && bash run-all.sh` | **99** kiểm tra, 6 ✅ |
 | Tích hợp FE↔BE (DB thật) | `cd backend && REBUILD=1 bash scripts/dev/with-mysql.sh bash -c 'cd ../tools/e2e-fe-be && REAL=1 bash run-all.sh'` | **99** |
-| Smoke | bật server + `npm run seed:admin`, rồi `npm run smoke` (đặt `AUTH_RATE_LIMIT_MAX` cao) | **139/139** |
-| Postman | server cổng **4000**, `cd docs/postman && npx newman run ielts-api.postman_collection.json -e ielts-local.postman_environment.json --env-var adminPassword=... --working-dir .` | **280 request / 411 kiểm tra, 0 lỗi** |
+| Smoke | bật server + `npm run seed:admin`, rồi `npm run smoke` (đặt `AUTH_RATE_LIMIT_MAX` cao) | **155/155** |
+| Postman | server cổng **4000**, `cd docs/postman && npx newman run ielts-api.postman_collection.json -e ielts-local.postman_environment.json --env-var adminPassword=... --working-dir .` | **310 request / 452 kiểm tra, 0 lỗi** |
 | Đột biến | `python3 backend/scripts/dev/mutate.py --check` rồi chạy mẫu liên quan (xem PRD mục 14, mỗi mẫu cần DB ~40-70 giây) | mọi mẫu bị bắt |
 
 Chỉ chạy các dòng liên quan phần đã đổi trong lúc làm; chạy **đủ bộ** một lần trước khi trả zip.

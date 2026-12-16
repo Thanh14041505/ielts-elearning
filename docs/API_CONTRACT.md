@@ -287,6 +287,18 @@ IELTS "Choose TWO/THREE letters". Chỉ cho kỹ năng **listening/reading** (nh
 8. **Excel (M12):** import/export hỗ trợ dạng này. Cột `type = multiple_select`; cột `options` như trắc nghiệm; cột `answer` là các nhãn đúng ngăn cách bằng `|` (vd `B|D`, nhãn viết thường được chuẩn hóa nếu duy nhất); **N = số nhãn** (không có cột riêng để khỏi lệch); `points` bỏ trống = N. Xuất ghi `answer` đúng định dạng này nên **import lại ổn định**.
 9. **Đổi schema:** ENUM `question_type` ở `questions` và `assessment_questions` có thêm `multiple_select`. Dựng DB mới từ `sql/02_schema.sql` là đủ; DB đã có dữ liệu chạy `sql/04_migration_m9d_multiple_select.sql` (chỉ mở rộng ENUM, chạy lặp được).
 
+### Quyết định R11 phía BE (v2.8: hỗ trợ FE hoàn thiện)
+
+Tất cả đều là THÊM, không đổi hợp đồng đang chạy. Việc **[FE]** cần làm đi kèm nằm ở `docs/FE_BE_INTEGRATION.md` mục 4.
+
+1. **Điểm cả lượt ở trang chấm:** `GET /answers/:id` và phản hồi của lệnh chấm có thêm `attemptScores { objectiveScore, teacherScore, totalScore, maxScore }` (null nếu chưa có). `totalScore` là điểm cộng dồn (tự chấm + phần giáo viên đã chấm tới lúc này), chỉ là điểm cuối khi lượt đã `graded`. Chỉ để HIỂN THỊ: vẫn không có điểm tổng giáo viên tự nhập và không có nút "Hoàn tất chấm" (PRD 13.6 mục 1).
+2. **Lọc hỏi đáp ở BE:** `?q=` (tối đa 100 ký tự; `%`, `_`, `\` được thoát nên là chữ thường; toàn khoảng trắng = không lọc) và `?mine=true`. Kết hợp được với `status`. Giá trị lạ => 422.
+3. **Sắp xếp lại đề nháp:** hai API `PUT .../sections/order` và `PUT .../sections/:sectionId/questions/order`. Chỉ đề `draft`. Danh sách id phải là hoán vị đúng và đủ: thiếu/thừa/trùng/id lạ => 422 `VALIDATION_ERROR` và thứ tự cũ giữ nguyên (thường do FE cầm danh sách cũ: tải lại đề). Trả cả đề đã sắp xếp.
+4. **Sửa cả bộ nhóm câu (bộ ghép nối):** `PUT /question-groups/:groupId/structure`, body `{questions:[{questionId?, type, difficulty, content, answerKey, explanation?, points?, status?}]}` (1-60 câu; thứ tự mảng = vị trí 1..n).
+   - Có `questionId` = giữ id và cập nhật (không đổi `type`; không gửi `points` thì giữ điểm cũ). Không có = thêm câu mới (trạng thái mặc định theo nhóm). Câu đang có mà không được liệt kê = **lưu trữ** (không xóa cứng).
+   - Chủ nhóm hoặc Admin. Lỗi nội dung báo theo `questions[i].…` và không đổi gì.
+   - **409 `QUESTION_GROUP_IN_PUBLISHED_ASSESSMENT`:** có đề không còn là nháp (đã xuất bản/lưu trữ) đang dùng các câu của nhóm. **409 `QUESTION_GROUP_IN_DRAFT_ASSESSMENT`:** một câu bị bỏ vẫn nằm trong đề nháp (gỡ khỏi đề nháp trước; giữ câu và sửa nội dung thì vẫn được, đề nháp thấy nội dung mới). **409 `QUESTION_GROUP_CHANGED`:** bộ câu vừa bị người khác đổi.
+
 ## 1. Quy ước chung
 
 - Base URL local đề xuất: `http://localhost:4000/api/v1`.
@@ -389,6 +401,9 @@ Các error code khuyến nghị: `VALIDATION_ERROR`, `UNAUTHENTICATED`, `FORBIDD
 | GET/POST | `/assessments` | Liệt kê/tạo hoạt động đánh giá. **Danh sách có sẵn `sectionCount`/`questionCount`/`totalPoints`** (không kèm `sections`). **POST nhận thêm `sections: [{ skillCode, title, instructions?, timeLimitMinutes?, questionIds[] }]` để tạo đề kèm cấu trúc trong MỘT transaction** (lỗi 422 thì không tạo đề nào) |
 | PUT | `/grading/attempts/:attemptId/overall-feedback` | ✅ Đặt/xóa nhận xét chung cho cả lượt (≤ 2000 ký tự; `null`/rỗng = xóa). Admin + giáo viên của lớp; lượt đã nộp. Học viên thấy ở `GET /attempts/:id/result` (`overallFeedback`) khi kết quả đã công bố |
 | PUT | `/assessments/:id/structure` | ✅ Thay TOÀN BỘ cấu trúc (phần + câu) của đề **nháp** trong một transaction (`sections: []` = xóa sạch; đã publish => 409 `ASSESSMENT_NOT_DRAFT`). id phần/câu được tạo lại |
+| PUT | `/assessments/:id/sections/order` | ✅ v2.8 **[FE]** Sắp xếp lại section của đề **nháp**: body `{sectionIds}` = hoán vị ĐÚNG và ĐỦ các section hiện có (sai => 422, thứ tự cũ giữ nguyên; đã publish => 409 `ASSESSMENT_NOT_DRAFT`). Trả cả đề, `position` đánh lại 1..n |
+| PUT | `/assessments/:id/sections/:sectionId/questions/order` | ✅ v2.8 **[FE]** Sắp xếp lại câu trong một section của đề nháp: body `{assessmentQuestionIds}` (id câu TRONG ĐỀ), cùng quy tắc hoán vị. Không ép câu cùng nhóm đứng liền nhau |
+| PUT | `/question-groups/:groupId/structure` | ✅ v2.8 **[FE]** Thay cả bộ câu con của nhóm (sửa cả bộ ghép nối) trong một transaction: `questions[]` có `questionId` = giữ/cập nhật, không có = thêm, thiếu = lưu trữ. 409 `QUESTION_GROUP_IN_PUBLISHED_ASSESSMENT` / `QUESTION_GROUP_IN_DRAFT_ASSESSMENT` / `QUESTION_GROUP_CHANGED` |
 | GET | `/assessments/:id/results` | ✅ Bảng kết quả từng học viên của một đề đã publish của lớp: lượt tốt nhất, số lượt, trạng thái (`graded`/`pending_grading`/`in_progress`/`not_started`/`no_score`), `pendingAttemptId`. Admin/Manager/giáo viên của lớp; cùng phép tính với thống kê lớp |
 | GET/PATCH | `/assessments/:id` | Chi tiết/cập nhật hoạt động |
 | POST | `/assessments/:id/publish` | Validate và snapshot đề trước khi công bố |
@@ -415,7 +430,7 @@ Student-facing assessment payload must include question content and safe display
 |---|---|---|
 | POST | `/files` | Upload multipart; kiểm tra mime/type/size |
 | GET | `/files/:fileId/download` | Download sau khi kiểm tra quyền |
-| GET/POST | `/classes/:classId/discussions` | ✅ M11. Liệt kê/tạo thảo luận trong lớp |
+| GET/POST | `/classes/:classId/discussions` | ✅ M11. Liệt kê/tạo thảo luận trong lớp. v2.8 **[FE]**: GET nhận thêm `?q=` (tìm trong tiêu đề + nội dung) và `?mine=true` (chỉ bài của mình), lọc ở BE nên phân trang đúng |
 | GET/PATCH/DELETE | `/discussions/:threadId` | ✅ M11. Chi tiết + trả lời / sửa (tác giả) hoặc kiểm duyệt (moderator) / xóa mềm |
 | POST | `/discussions/:threadId/replies` | ✅ M11. Trả lời thảo luận |
 | PATCH/DELETE | `/discussions/:threadId/replies/:replyId` | ✅ M11. Ẩn/hiện (moderator) / xóa mềm (tác giả hoặc moderator) |

@@ -9,6 +9,7 @@ Cách dùng (từ thư mục backend/):
   python3 scripts/dev/mutate.py "M9c:"                 # chỉ các đột biến có tên chứa chuỗi này (có thể truyền nhiều chuỗi)
   MODE=mem python3 scripts/dev/mutate.py "M9b:"        # chỉ nhóm chạy bằng bản giả lập (nhanh)
   MODE=db  python3 scripts/dev/mutate.py "M9b:"        # chỉ nhóm cần MySQL thật (chậm: ~40-70 giây mỗi đột biến)
+  DB=mariadb MODE=db python3 scripts/dev/mutate.py "R11:"   # như trên nhưng dùng MariaDB (máy đang cài MariaDB thay vì MySQL)
 In ra: "BẮT ĐƯỢC" (tốt) hoặc "!!! KHÔNG BỊ BẮT !!!" (cần thêm/siết test, hoặc là đột biến TƯƠNG ĐƯƠNG vì có lớp bảo vệ dư thừa).
 "KHÔNG ÁP DỤNG ĐƯỢC" = đoạn mã gốc đã đổi sau khi refactor (đột biến lỗi thời, bỏ qua được).
 
@@ -21,7 +22,8 @@ LƯU Ý QUAN TRỌNG:
 import os, subprocess, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))   # thư mục backend/
-WITH_MYSQL = os.path.join(ROOT, 'scripts', 'dev', 'with-mysql.sh')
+# DB=mariadb để chạy nhóm 'db' trên MariaDB (mặc định MySQL). Máy chỉ cài được MỘT trong hai nên chọn theo cái đang cài.
+WITH_MYSQL = os.path.join(ROOT, 'scripts', 'dev', 'with-mariadb.sh' if os.environ.get('DB') == 'mariadb' else 'with-mysql.sh')
 
 MUT=[
  # (tên, file, cũ, mới, chế độ: mem|db)
@@ -156,6 +158,24 @@ MUT=[
  ('M12b: audit ghi mật khẩu tạm','src/services/importExportService.js',"details: { status: 'completed', ...c }, requestId });","details: { status: 'completed', ...c, passwords: [...passwords.values()] }, requestId });",'mem'),
  ('M12b: đếm sĩ số bằng đọc ảnh chụp cũ, không khóa (MySQL) [lỗi thật đã gặp]','src/repositories/studentImportRepository.js',"AND status = 'active' FOR UPDATE\", [ids]);","AND status = 'active'\", [ids]);",'db'),
  ('M12b: không khóa dòng lớp khi import (MySQL)','src/repositories/studentImportRepository.js',"WHERE code IN (?) ORDER BY class_id FOR UPDATE'","WHERE code IN (?) ORDER BY class_id'",'db'),
+ ('R11: attemptScores lấy nhầm điểm giáo viên','src/services/gradingService.js','teacherScore: ctx.attempt.teacherScore ?? null,','teacherScore: ctx.attempt.objectiveScore ?? null,','mem'),
+ ('R11: ?mine=true bị bỏ qua','src/services/discussionService.js','authorId: query.mine ? actor.userId : undefined','authorId: undefined','mem'),
+ ('R11: ?q= bị bỏ qua','src/services/discussionService.js','keyword: query.q,','','mem'),
+ ('R11: LIKE không thoát % _ (MySQL/MariaDB)','src/repositories/discussionRepository.js',"keyword.replace(/[\\\\%_]/g, '\\\\$&')",'keyword','db'),
+ ('R11: ?q= chỉ tìm tiêu đề (MySQL/MariaDB)','src/repositories/discussionRepository.js','(t.title LIKE ? OR t.body LIKE ?)','(t.title LIKE ? OR t.title LIKE ?)','db'),
+ ('R11: sắp xếp nhận danh sách có id trùng (MySQL/MariaDB)','src/repositories/assessmentRepository.js','current.length === wanted.length && new Set(wanted).size === wanted.length && current.every(','current.length === wanted.length && current.every(','db'),
+ ('R11: sắp xếp câu không dời vị trí tạm (MySQL/MariaDB)','src/repositories/assessmentRepository.js','[REORDER_OFFSET, sectionId, assessmentId]','[0, sectionId, assessmentId]','db'),
+ ('R11: nhóm cho đổi type của câu cũ','src/services/questionBankService.js','if (ex && ex.type !== q.type) throw invalid(','if (false) throw invalid(','mem'),
+ ('R11: câu cũ bị đặt lại điểm khi không gửi points','src/services/questionBankService.js','q.points ?? ex?.points ??','q.points ??','mem'),
+ ('R11: vị trí câu không theo thứ tự mảng','src/services/questionBankService.js','groupPosition: i + 1, type: q.type, difficulty: q.difficulty,\n            content: payload.content','groupPosition: 1, type: q.type, difficulty: q.difficulty,\n            content: payload.content','mem'),
+ ('R11: sửa nhóm không kiểm quyền chủ nhóm','src/services/questionBankService.js',"      assertCanEdit(actor, group);\n      if (group.status === 'archived') throw errors.conflict('Cannot change the questions","      if (group.status === 'archived') throw errors.conflict('Cannot change the questions",'mem'),
+ ('R11: bỏ chặn đề đã xuất bản (giả lập)','tests/helpers/memoryRepos.js',"const nonDraft = uses.filter((u) => u.status !== 'draft');",'const nonDraft = [];','mem'),
+ ('R11: bỏ chặn câu bị bỏ còn trong đề nháp (giả lập)','tests/helpers/memoryRepos.js','const draftHit = uses.filter((u) => removedIds.includes(u.qid));','const draftHit = [];','mem'),
+ ('R11: câu bị bỏ không được lưu trữ (giả lập)','tests/helpers/memoryRepos.js','for (const id of removedIds) state.questions2.find','for (const id of []) state.questions2.find','mem'),
+ ('R11: bỏ chặn đề đã xuất bản (MySQL/MariaDB)','src/repositories/questionBankRepository.js',"const nonDraft = uses.filter((u) => u.status !== 'draft');",'const nonDraft = [];','db'),
+ ('R11: bỏ chặn câu bị bỏ còn trong đề nháp (MySQL/MariaDB)','src/repositories/questionBankRepository.js','const draftHit = uses.filter((u) => removedIds.includes(Number(u.question_id)));','const draftHit = [];','db'),
+ ('R11: câu bị bỏ không được lưu trữ (MySQL/MariaDB)','src/repositories/questionBankRepository.js','for (const id of removedIds) await conn.execute(','for (const id of []) await conn.execute(','db'),
+ ('R11: bỏ so khớp tập câu hiện có (stale)','src/repositories/questionBankRepository.js',"if (curIds.length !== expectedIds.length || !curIds.every((id) => expectedIds.includes(id))) { await conn.rollback(); return { blocked: 'stale' }; }",'','db'),
 ]
 
 def check():
@@ -174,7 +194,8 @@ if '--check' in sys.argv:
 only = [a for a in sys.argv[1:] if not a.startswith('--')]
 TESTS_MEM = ['tests/attempts.test.js', 'tests/results.test.js', 'tests/grading.test.js', 'tests/questionTypesM9a.test.js', 'tests/questionBank.test.js',
              'tests/essayGrading.test.js', 'tests/rubrics.test.js', 'tests/speakingGrading.test.js']
-TESTS_BY_PREFIX = {'AUTH06': ['tests/passwordManagement.test.js'], 'M12b': ['tests/studentImport.test.js'], 'M9d': ['tests/multipleSelect.test.js']}
+TESTS_BY_PREFIX = {'AUTH06': ['tests/passwordManagement.test.js'], 'M12b': ['tests/studentImport.test.js'], 'M9d': ['tests/multipleSelect.test.js'],
+                    'R11': ['tests/assessmentStructure.test.js', 'tests/discussions.test.js', 'tests/questionGroupBundle.test.js', 'tests/essayGrading.test.js']}
 res = []
 for name, f, old, new, mode in MUT:
     if only and not any(o in name for o in only): continue

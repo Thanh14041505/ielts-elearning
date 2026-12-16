@@ -10,7 +10,7 @@ Mỗi bước có **"Kỳ vọng"**: thấy đúng như vậy mới sang bước
 | Cần có | Phiên bản | Kiểm tra |
 |---|---|---|
 | Node.js | 20.11 trở lên (đã chạy thử trên 22) | `node -v` |
-| MySQL Server | **8.0 trở lên** (khuyến nghị). MariaDB 10.11+ (ví dụ đi kèm XAMPP mới) cũng đã chạy thử đạt 300/300 test | `mysql --version`; dịch vụ MySQL/MariaDB đang chạy |
+| MySQL Server | **8.0 trở lên** (khuyến nghị). MariaDB 10.11+ (ví dụ đi kèm XAMPP mới) cũng đã chạy thử đạt 305/305 test | `mysql --version`; dịch vụ MySQL/MariaDB đang chạy |
 | Trình duyệt | Chrome hoặc Edge (ghi âm micro ổn nhất) | |
 | (Tùy chọn) 1 file mp3 bất kỳ | để demo audio Listening | |
 

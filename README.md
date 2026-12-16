@@ -10,7 +10,7 @@ Website học và thi thử IELTS với bốn vai trò: **Admin, Cán bộ quả
 
 - **Gửi Claude code backend:** mở repository/project folder, cung cấp quyền đọc các file này, yêu cầu Claude đọc `CLAUDE_PROMPT.md` và `docs/PRD.md` trước khi sửa code. Để Claude triển khai theo từng milestone và commit/diff rõ ràng nếu workflow nhóm có Git.
 - **Bàn giao cho teammate làm frontend:** chia sẻ repository cùng `README.md`, `docs/PRD.md` và `docs/API_CONTRACT.md`; yêu cầu AI của teammate đọc cả ba file trước khi tạo page hoặc gọi API.
-- **Trạng thái hiện tại (cập nhật 09/12/2026, PRD v2.7):** **backend + frontend đã gộp trong một repo và nối với nhau.** Backend hoàn thiện theo PRD (SQL 3 file + migration M9d; Auth kể cả đổi/đặt lại mật khẩu; Users/RBAC; khóa học/lớp/bài học/tiến độ; file service; ngân hàng câu hỏi 8 dạng; đề thi + snapshot; làm bài, tự chấm, chấm tay, Speaking; thống kê; thảo luận; import/export Excel), chạy được trên **MySQL 8 và MariaDB 10.11** (300/300 test). Frontend mặc định gọi **API thật** (adapter `frontend/src/api/real/`), 99 kiểm tra tích hợp FE↔BE (`tools/e2e-fe-be/`). **Chưa kiểm chứng:** bấm thử giao diện trên trình duyệt thật và kiểm tra đột biến cho code mới v2.7. Việc tiếp theo: `docs/PRD.md` mục 0.1. Chạy local + kịch bản demo: `docs/HUONG_DAN_CHAY_VA_DEMO.md`.
+- **Trạng thái hiện tại (cập nhật 16/12/2026, PRD v2.8):** **backend + frontend đã gộp trong một repo và nối với nhau.** Backend hoàn thiện theo PRD (SQL 3 file + migration M9d; Auth kể cả đổi/đặt lại mật khẩu; Users/RBAC; khóa học/lớp/bài học/tiến độ; file service; ngân hàng câu hỏi 8 dạng; đề thi + snapshot; làm bài, tự chấm, chấm tay, Speaking; thống kê; thảo luận; import/export Excel), chạy được trên **MySQL 8 và MariaDB 10.11** (305/305 test). Frontend mặc định gọi **API thật** (adapter `frontend/src/api/real/`), 99 kiểm tra tích hợp FE↔BE (`tools/e2e-fe-be/`). **Chưa kiểm chứng:** bấm thử giao diện trên trình duyệt thật và kiểm tra đột biến cho code mới v2.7. Việc tiếp theo: `docs/PRD.md` mục 0.1. Chạy local + kịch bản demo: `docs/HUONG_DAN_CHAY_VA_DEMO.md`.
 
 ## 2. Công nghệ và kiến trúc
 
@@ -27,7 +27,7 @@ Không dùng microservices ở phiên bản đầu. Ưu tiên chạy được lu
 ## 3. Tài liệu chính
 
 - `docs/HUONG_DAN_SU_DUNG_API.md` — **hướng dẫn từng bước cài đặt, chạy, thử API (Swagger/Postman/curl), JSON mẫu và bảng test case**.
-- `docs/postman/` — Postman collection (280 request, 411 kiểm tra tự động; phủ M1-M12 + M9d + đổi mật khẩu + import học viên; đã chạy bằng Newman, chạy lại nhiều lần được), environment và tệp mẫu để upload.
+- `docs/postman/` — Postman collection (310 request, 452 kiểm tra tự động; phủ M1-M12 + M9d + đổi mật khẩu + import học viên; đã chạy bằng Newman, chạy lại nhiều lần được), environment và tệp mẫu để upload.
 - `docs/PRD.md` — yêu cầu sản phẩm, vai trò, workflow, quy tắc nghiệp vụ, mô hình dữ liệu và tiêu chí nghiệm thu.
 - `CLAUDE_PROMPT.md` — prompt gửi Claude cùng PRD để triển khai code.
 - `docs/API_CONTRACT.md` — contract API dùng chung giữa FE và BE; cần được giữ đồng bộ với Swagger/OpenAPI của backend.
@@ -38,7 +38,7 @@ Không dùng microservices ở phiên bản đầu. Ưu tiên chạy được lu
 
 ## 4. Tạo database bằng MySQL
 
-Dùng **MySQL 8.0+** (khuyến nghị; đã chạy thử trên 8.0.46). MariaDB 10.11 cũng đã chạy thử đạt 300/300 test (xem `backend/README.md`). Chạy các script theo đúng thứ tự, từ thư mục gốc repository:
+Dùng **MySQL 8.0+** (khuyến nghị; đã chạy thử trên 8.0.46). MariaDB 10.11 cũng đã chạy thử đạt 305/305 test (xem `backend/README.md`). Chạy các script theo đúng thứ tự, từ thư mục gốc repository:
 
 Chạy ở thư mục gốc repository (mỗi lệnh hỏi mật khẩu root MySQL). Dùng `source` để chính `mysql` đọc file; cách này chạy được cả trên Windows PowerShell và giữ đúng ký tự tiếng Việt:
 

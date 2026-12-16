@@ -39,10 +39,17 @@ function createDiscussionRepository(pool) {
      * Danh sách bài của một lớp, mới hoạt động nhất trước (hòa thì id lớn hơn trước để thứ tự ổn định).
      * includeHidden=false (học viên): không bao giờ trả bài hidden, kể cả khi lọc status=hidden (khi đó rỗng).
      */
-    async listThreads({ classId, includeHidden, status, page, pageSize }) {
+    async listThreads({ classId, includeHidden, status, keyword, authorId, page, pageSize }) {
       const where = ['t.class_id = ?']; const params = [classId];
       if (!includeHidden) where.push("t.status <> 'hidden'");
       if (status) { where.push('t.status = ?'); params.push(status); }
+      if (authorId) { where.push('t.author_id = ?'); params.push(authorId); }
+      if (keyword) {
+        // Thoát % _ \ để từ khóa người dùng gõ là chữ thường, không thành ký tự đại diện. `\` là ký tự thoát mặc định
+        // của LIKE ở cả MySQL 8 lẫn MariaDB nên không cần ESCAPE (tránh khác biệt giữa hai hệ).
+        const like = `%${keyword.replace(/[\\%_]/g, '\\$&')}%`;
+        where.push('(t.title LIKE ? OR t.body LIKE ?)'); params.push(like, like);
+      }
       const clause = where.join(' AND ');
       const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM discussion_threads t WHERE ${clause}`, params);
       const [rows] = await pool.query(`${THREAD_SELECT} WHERE ${clause} ORDER BY last_activity DESC, t.thread_id DESC LIMIT ? OFFSET ?`,

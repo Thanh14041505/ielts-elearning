@@ -116,6 +116,50 @@ function createQuestionBankRepository(pool) {
         return rethrowDbError(err);
       } finally { conn.release(); }
     },
+    /**
+     * Thay cả bộ câu con của nhóm trong một transaction (xem questionBankService.replaceGroupQuestions).
+     *  - Khóa các câu hiện có bằng FOR UPDATE rồi so với `expectedIds` (tập service đã dùng để kiểm tra): lệch = có người đổi giữa chừng => 'stale'.
+     *  - Kiểm tra đề đang dùng bằng LOCK IN SHARE MODE (chạy được ở cả MySQL 8 và MariaDB): nếu một lượt xuất bản đề đang chạy song song thì
+     *    ta chờ nó xong và thấy trạng thái đề MỚI, nên không lọt cửa sổ "vừa kiểm tra xong thì đề được xuất bản".
+     *  - Giữ/sửa câu theo id, thêm câu mới, câu không còn trong danh sách thì lưu trữ (không xóa cứng: bảng khác có thể còn tham chiếu).
+     */
+    async replaceGroupQuestions({ groupId, expectedIds, items }) {
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        const [cur] = await conn.execute("SELECT question_id FROM questions WHERE group_id = ? AND status <> 'archived' FOR UPDATE", [groupId]);
+        const curIds = cur.map((r) => Number(r.question_id));
+        if (curIds.length !== expectedIds.length || !curIds.every((id) => expectedIds.includes(id))) { await conn.rollback(); return { blocked: 'stale' }; }
+        const keepIds = items.filter((i) => i.questionId).map((i) => i.questionId);
+        const removedIds = curIds.filter((id) => !keepIds.includes(id));
+        if (curIds.length) {
+          const [uses] = await conn.execute(
+            `SELECT aq.question_id, a.assessment_id, a.status FROM assessment_questions aq JOIN assessments a ON a.assessment_id = aq.assessment_id
+              WHERE aq.question_id IN (${curIds.map(() => '?').join(',')}) LOCK IN SHARE MODE`, curIds);
+          const nonDraft = uses.filter((u) => u.status !== 'draft');
+          if (nonDraft.length) { await conn.rollback(); return { blocked: 'published', assessmentIds: [...new Set(nonDraft.map((u) => Number(u.assessment_id)))] }; }
+          const draftHit = uses.filter((u) => removedIds.includes(Number(u.question_id)));
+          if (draftHit.length) { await conn.rollback(); return { blocked: 'draft', assessmentIds: [...new Set(draftHit.map((u) => Number(u.assessment_id)))] }; }
+        }
+        for (const q of items) {
+          if (q.questionId) {
+            await conn.execute(
+              `UPDATE questions SET topic_id = ?, group_position = ?, difficulty = ?, content_json = ?, answer_key_json = ?, rubric_json = ?, explanation = ?, points = ?, status = ?
+                WHERE question_id = ? AND group_id = ?`,
+              [q.topicId ?? null, q.groupPosition, q.difficulty, JSON.stringify(q.content), q.answerKey == null ? null : JSON.stringify(q.answerKey),
+                q.rubric == null ? null : JSON.stringify(q.rubric), q.explanation ?? null, q.points, q.status, q.questionId, groupId]);
+          } else {
+            await insertQuestion(conn, { ...q, groupId });
+          }
+        }
+        for (const id of removedIds) await conn.execute("UPDATE questions SET status = 'archived' WHERE question_id = ? AND group_id = ?", [id, groupId]);
+        await conn.commit();
+        return { ok: true, archivedIds: removedIds };
+      } catch (err) {
+        await conn.rollback();
+        return rethrowDbError(err);
+      } finally { conn.release(); }
+    },
     async findGroupDetail(groupId) {
       const [rows] = await pool.execute(`${G_SELECT} WHERE g.group_id = ?`, [groupId]);
       return mapGroup(rows[0]) ?? null;
