@@ -24,6 +24,15 @@ Baseline `6f2e25558a5832f2068c66d04b30d87051a0a77b`. Đối chiếu PRD bổ sun
 
 Bản release đọc hai cột mới ngay khi tải người dùng. Với DB cũ, sao lưu schema và dữ liệu trước, xác nhận tên DB và chạy preflight trên đúng kết nối sẽ thực hiện migration. Dùng cửa sổ bảo trì phù hợp vì ALTER có thể chờ khóa bảng và MySQL commit DDL riêng.
 
+Trên Windows hoặc môi trường thiếu CLI MySQL, chạy từ thư mục `backend`. Thay tên ví dụ bằng `DB_NAME` trong `.env`. Lệnh đầu chỉ đọc, lệnh thứ hai áp dụng sau khi đã sao lưu.
+
+```powershell
+npm run db:migrate:profile -- ielts_elearning
+npm run db:migrate:profile -- ielts_elearning --apply
+```
+
+Nếu chạy bằng MySQL CLI hoặc Workbench, dùng preflight tương đương dưới đây.
+
 ```sql
 SELECT DATABASE();
 

@@ -38,6 +38,18 @@ npm run dev                 # http://localhost:4000
 
 Kiểm tra: `GET http://localhost:4000/api/v1/health` · Swagger UI: `http://localhost:4000/api/v1/docs`.
 
+## Nâng cấp DB có sẵn sau review
+
+Nếu frontend nhận HTTP 500 và backend ghi `Unknown column 'u.date_of_birth'`, chạy migration D1 cho database mà backend đang kết nối. Từ thư mục `backend`, dùng tên ghi trong `DB_NAME` của `.env`. Dừng backend và sao lưu DB trước lệnh có `--apply`.
+
+```powershell
+npm run db:migrate:profile -- ielts_elearning
+npm run db:migrate:profile -- ielts_elearning --apply
+npm run dev
+```
+
+Lệnh đầu đọc schema để kiểm tra. Lệnh thứ hai dùng `sql/05_migration_post_review_user_profile.sql` để thêm đúng hai cột nullable. Sau khi script báo database sẵn sàng, đăng nhập lại bằng tài khoản hiện có. Xem [preflight và giới hạn D1](../docs/POST_REVIEW_ENHANCEMENTS.md#migration-d1).
+
 ## Tạo Admin đầu tiên (an toàn)
 
 Điền `ADMIN_EMAIL`, `ADMIN_PASSWORD` (≥ 12 ký tự), `ADMIN_FULL_NAME` trong `.env` rồi chạy `npm run seed:admin`.
@@ -56,6 +68,7 @@ Không có mật khẩu mặc định nào trong code hoặc SQL.
 | `npm run check` | Kiểm tra cú pháp mọi file `.js` |
 | `npm run lint` | ESLint 9 (cấu hình `eslint.config.js`): bắt lỗi thật (biến không khai báo/thừa...), không áp phong cách |
 | `npm run db:setup` | Dựng database từ `sql/01..03` **không cần CLI `mysql`** (tiện trên Windows). Từ chối nếu DB đã có bảng; `-- --with-test` dựng thêm `<DB_NAME>_test`; `-- --drop` xóa và dựng lại (chỉ DB có chữ `test`, trừ khi `ALLOW_DROP=1`) |
+| `npm run db:migrate:profile -- <DB_NAME> [--apply]` | Kiểm tra schema hồ sơ trên DB được chỉ định. `--apply` chạy migration D1 khi cả hai cột còn thiếu. Dùng cùng kết nối với backend. |
 | `npm run files:cleanup` | Dọn **tệp mồ côi** (không gắn vào bài học/nhóm câu hỏi/bài nộp, cũ hơn 7 ngày). Mặc định chỉ liệt kê (dry-run); `-- --apply` để xóa thật, `-- --days N` đổi ngưỡng |
 | `REBUILD=1 bash scripts/dev/with-mysql.sh npm run test:integration` | Bật MySQL trong CÙNG lệnh, dựng lại DB từ `sql/01..03` rồi chạy lệnh con (dùng cho mọi lệnh cần MySQL thật; `REBUILD=1` bắt buộc sau mỗi lần sửa schema, phải đặt TRƯỚC `bash`) |
 | `python3 scripts/dev/mutate.py "M9c:"` | **Kiểm tra đột biến**: cố ý phá từng kiểm soát rồi xem test có bắt không (`MODE=mem|db` để chọn nhóm; `--check` quét file còn dính đột biến sau khi bị ngắt giữa chừng). Xem đầu file để biết cách thêm đột biến |

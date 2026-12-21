@@ -207,7 +207,8 @@ Ký hiệu: 👤 tài khoản dùng · ▶ thao tác · ✅ kỳ vọng.
 |---|---|---|
 | `npm run dev` (BE) báo lỗi biến môi trường | thiếu `JWT_ACCESS_SECRET` (< 32 ký tự) hoặc `DB_*` sai | sửa `backend\.env` theo B2 |
 | `/health` báo `database` lỗi | MySQL chưa chạy hoặc sai user/mật khẩu | bật dịch vụ MySQL; kiểm tra `DB_USER/DB_PASSWORD` |
-| `db:setup` từ chối | DB đã có bảng | bỏ qua; muốn làm lại từ đầu: xóa DB (`DROP DATABASE ielts_elearning;`) rồi chạy lại từ B3 |
+| `db:setup` từ chối | DB đã có bảng | Giữ DB hiện tại. Nếu bảng `users` thiếu hai cột hồ sơ thì dùng migration D1. |
+| FE báo lỗi đăng nhập 500, BE ghi `Unknown column 'u.date_of_birth'` | Backend mới kết nối DB trước migration D1 | Dừng backend, sao lưu DB và chạy `npm run db:migrate:profile -- ielts_elearning` từ thư mục `backend` (thay bằng tên trong `DB_NAME`). Nếu thiếu cả hai cột, chạy lại với `--apply`, bật backend và đăng nhập bằng tài khoản cũ. |
 | `seed:demo-classroom` báo "Chưa có câu hỏi demo Reading/Listening" | chưa chạy `seed:demo-questions` | chạy B4 rồi chạy lại |
 | `seed:demo-classroom` báo đăng nhập Admin thất bại | server chưa chạy hoặc `ADMIN_*` sai/đã xóa | bật `npm run dev`; đặt lại `ADMIN_PASSWORD` trong `.env` |
 | Trang web báo lỗi mạng / CORS | mở bằng `127.0.0.1` hoặc cổng khác 5173 | dùng `http://localhost:5173`; hoặc sửa `CLIENT_ORIGIN` trong `backend\.env` rồi khởi động lại BE |
