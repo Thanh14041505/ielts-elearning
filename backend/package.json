@@ -20,7 +20,8 @@
     "attempts:finalize": "node scripts/finalizeExpiredAttempts.js",
     "lint": "eslint .",
     "files:cleanup": "node scripts/cleanupOrphanFiles.js",
-    "db:setup": "node scripts/dbSetup.js"
+    "db:setup": "node scripts/dbSetup.js",
+    "db:migrate:profile": "node scripts/migrateUserProfile.js"
   },
   "license": "UNLICENSED",
   "dependencies": {
