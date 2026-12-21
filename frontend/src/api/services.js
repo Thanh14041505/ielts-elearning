@@ -23,7 +23,11 @@ import { discussionsReal } from './real/discussionsReal';
 const data = (p) => p.then((json) => json?.data ?? null);
 
 export const authApi = {
-  login: (email, password) => data(api.post('/auth/login', { email, password }, { auth: false })),
+  login: (identifier, password) => {
+    const value = identifier.trim();
+    const login = value.includes('@') ? { email: value } : { username: value };
+    return data(api.post('/auth/login', { ...login, password }, { auth: false }));
+  },
   register: (payload) => data(api.post('/auth/register', payload, { auth: false })), // { email, password, fullName, phone? }
   logout: () => api.post('/auth/logout', undefined, { auth: false }),
   me: () => data(api.get('/auth/me')),
@@ -97,7 +101,7 @@ export const excelApi = {
   // Nhập học viên và nhận luôn tệp kết quả (CÓ mật khẩu tạm) để tải về: chỉ dùng khi thật sự ghi.
   importStudentsXlsx: (fileId) => api.downloadPost('/users/import', { fileId, dryRun: false, responseFormat: 'xlsx' }),
   questionTemplate: () => api.download('/questions/import/template'),
-  studentTemplate: () => api.download('/users/import/template'),
+  studentTemplate: (format) => api.download('/users/import/template', { format }),
   exportQuestions: (query) => api.download('/questions/export', query),
   exportClassResults: (classId) => api.download(`/classes/${classId}/results/export`),
 };
@@ -105,6 +109,8 @@ export const excelApi = {
 export const questionsApi = USE_MOCK_QUESTIONS ? questionsMock : realQuestionsApi;
 
 // ----- Đề thi / bài tập -----
+export const examTicketsApi = (assessmentId, query) => api.get(`/assessments/${assessmentId}/exam-tickets`, query);
+
 export const USE_MOCK_ASSESSMENTS = import.meta.env.VITE_USE_MOCK_ASSESSMENTS === 'true';
 
 const realAssessmentsApi = assessmentsReal; // adapter: src/api/real/assessmentsReal.js

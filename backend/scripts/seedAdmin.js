@@ -9,12 +9,13 @@
 require('dotenv').config();
 const bcrypt = require('bcryptjs');
 const { z } = require('zod');
+const { contactEmail } = require('../src/validators/commonValidators');
 const { loadConfig } = require('../src/config/env');
 const { createPool } = require('../src/config/db');
 const { createUserRepository } = require('../src/repositories/userRepository');
 
 const inputSchema = z.object({
-  ADMIN_EMAIL: z.string().trim().toLowerCase().email(),
+  ADMIN_EMAIL: contactEmail,
   ADMIN_PASSWORD: z.string().min(12, 'ADMIN_PASSWORD phải có ít nhất 12 ký tự').refine((v) => Buffer.byteLength(v) <= 72, 'Tối đa 72 byte'),
   ADMIN_FULL_NAME: z.string().trim().min(1).default('System Admin'),
 });

@@ -10,9 +10,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { closeAllPools, request, bearer, TEST_PASSWORD, login } = require('./helpers/testApp');
 const { world } = require('./helpers/attemptKit');
-const { makeXlsx } = require('./helpers/xlsxKit');
+const { makeXlsx, parts, repack } = require('./helpers/xlsxKit');
 const { readWorkbook } = require('../src/modules/importExport/safeXlsx');
-const { parseStudentWorkbook, MAX_STUDENT_ROWS } = require('../src/modules/importExport/studentExcel');
+const { parseStudentWorkbook, INPUT_COLUMNS, MAX_STUDENT_ROWS } = require('../src/modules/importExport/studentExcel');
 
 test.after(closeAllPools);
 
@@ -315,4 +315,153 @@ test(`Parser: vượt ${MAX_STUDENT_ROWS} dòng bị từ chối cả tệp`, as
   assert.match(errors[0].message, /Too many rows/);
   const atLimit = Array.from({ length: MAX_STUDENT_ROWS }, (_, i) => [`s${i}@x.co`, `S ${i}`, null, null]);
   assert.equal(parseStudentWorkbook(await readWorkbook(await studentsFile(atLimit))).errors.length, 0, 'đúng bằng giới hạn thì được');
+});
+
+const inputHeader = INPUT_COLUMNS.map((c) => c.header);
+const inputFile = (rows) => makeXlsx({ INPUT: [inputHeader, ...rows] });
+
+test('INPUT: kiểm tra trước, tạo ba tài khoản, giữ hồ sơ chuẩn và chỉ xuất mật khẩu một lần', async () => {
+  const w = await world();
+  const admin = tok(w, 'admin');
+  const fileId = await fileOf(w, 'admin', await inputFile([
+    [1, 'Nguye\u0302̃n Test', 'An', '15/04/2000', ' Đồng Nai ', 'hv-a001', null, '0901234567', 'CLASS-A'],
+    [2, 'Nguyễn Test', 'An', null, null, 'HV-A002', null, null, 'CLASS-A'],
+    [3, null, 'Bình', null, null, 'HV-A003', null, null, 'CLASS-A'],
+  ]));
+  const check = await w.call('post', '/users/import', admin, { fileId, dryRun: true });
+  assert.equal(check.body.data.valid, true);
+  assert.equal(check.body.data.summary.usersCreated, 3);
+  assert.equal((await w.call('get', '/imports?type=students', admin)).body.data.length, 0);
+  assert.equal(await w.repos.userRepo.findByEmail('student.hv-a001@accounts.invalid'), null);
+  assert.equal((await roster(w, w.classA.id)).length, 1);
+
+  const imported = await w.ok(w.call('post', '/users/import', admin, { fileId }));
+  assert.equal(new Set(imported.accounts.map((a) => a.username)).size, 3);
+  const [first, second] = imported.accounts;
+  assert.deepEqual([first.fullName, first.hasContactEmail, first.dateOfBirth, first.placeOfBirth],
+    ['Nguyễn Test An', false, '2000-04-15', 'Đồng Nai']);
+  assert.deepEqual([second.dateOfBirth, second.placeOfBirth], [null, null]);
+  assert.equal((await roster(w, w.classA.id)).length, 4);
+
+  const user = async (id, token = admin) => w.ok(w.call('get', `/users/${id}`, token), 200);
+  const saved = await user(first.userId);
+  assert.equal(saved.phone, '0901234567');
+  assert.equal(saved.dateOfBirth, '2000-04-15');
+  const loginWith = (input) => w.call('post', '/auth/login', null, { password: first.temporaryPassword, ...input });
+  const signedIn = await loginWith({ username: ` ${first.username.toUpperCase()} ` });
+  assert.equal(signedIn.status, 200);
+  assert.equal(signedIn.body.data.user.id, first.userId);
+  const token = signedIn.body.data.accessToken;
+  assert.equal((await user(first.userId, token)).placeOfBirth, 'Đồng Nai');
+  assert.equal((await w.call('get', `/users/${first.userId}`, tok(w, 'manager'))).status, 403);
+  assert.equal((await w.call('patch', `/users/${first.userId}`, token, { dateOfBirth: null })).status, 403);
+  for (const [payload, status] of [[{ username: 'hv-999' }, 422], [{ email: 'new-email@example.invalid' }, 403], [{ roleCode: 'teacher' }, 403]]) {
+    assert.equal((await w.call('patch', `/users/${first.userId}`, admin, payload)).status, status);
+  }
+  assert.equal((await loginWith({ email: first.email })).status, 401);
+  const changed = await w.ok(w.call('post', '/auth/change-password', token, {
+    currentPassword: first.temporaryPassword, newPassword: 'New-demo-password-123',
+  }), 200);
+  assert.equal(changed.user.username, first.username);
+  assert.equal((await loginWith({ username: first.username })).status, 401);
+  assert.equal((await loginWith({ username: first.username, password: 'New-demo-password-123' })).status, 200);
+  const refreshCookie = signedIn.headers['set-cookie'][0].split(';')[0];
+  assert.equal((await request(w.app).post('/api/v1/auth/refresh').set('Cookie', refreshCookie)).status, 401);
+
+  await w.ok(w.call('patch', `/users/${first.userId}`, admin, { fullName: 'Tên đã cập nhật', dateOfBirth: null, placeOfBirth: 'Huế' }), 200);
+  const reimportId = await fileOf(w, 'admin', await inputFile([[1, 'Tên trong tệp', 'An', '01/01/2000', 'Cần Thơ', 'HV-A001']]));
+  const output = await request(w.app).post('/api/v1/users/import').set(bearer(admin))
+    .send({ fileId: reimportId, responseFormat: 'xlsx' }).buffer(true)
+    .parse((res, callback) => { const chunks = []; res.on('data', (d) => chunks.push(d)); res.on('end', () => callback(null, Buffer.concat(chunks))); });
+  assert.equal(output.status, 201);
+  assert.match(output.headers['cache-control'], /no-store/);
+  const workbook = await readWorkbook(output.body);
+  const [, existing] = workbook.find((sheet) => sheet.sheet === 'OUTPUT').data;
+  assert.deepEqual(existing.slice(1, 7), ['Tên trong tệp', 'An', null, 'Huế', first.username, null]);
+  assert.equal(existing[9], 'Đã có sẵn');
+  assert.equal(existing[11], 'Tên đã cập nhật');
+  assert.equal((await user(first.userId)).dateOfBirth, null);
+  const job = await w.ok(w.call('get', `/imports/${imported.id}`, admin), 200);
+  assert.ok(!JSON.stringify([job, await w.audits()]).includes(first.temporaryPassword));
+  assert.ok(!JSON.stringify(job).includes('Đồng Nai'));
+});
+
+test('INPUT: tiêu đề NFC, ngày Excel, mã trùng không phân biệt hoa thường và lỗi định danh', async () => {
+  const table = parseStudentWorkbook([
+    { sheet: ' input ', data: [inputHeader.map((h) => h.normalize('NFD')),
+      [1, null, 'Đỗ', new Date('2000-02-29T00:00:00Z'), '=Địa danh', 'AA'],
+      [2, null, 'Đỗ', '29-02-2001', null, 'BB'],
+      [3, null, 'Đỗ', '2999-01-01', null, 'CC'],
+      [4, null, 'Đỗ', null, null, 'aa'],
+      [5, null, 'Đỗ', null, null, 'CC', 'e@x.co'],
+      [6, null, 'Đỗ', null, null, 'Mã'],
+      [7, null, 'Đỗ'],
+      [8, null, 'Đỗ', null, null, 'AB', null, 'invalid phone'],
+    ] },
+    { sheet: 'OUTPUT', data: [['ignored']] },
+  ]);
+  assert.equal(table.rows.length, 1);
+  assert.equal(table.rows[0].dateOfBirth, '2000-02-29');
+  assert.deepEqual(table.errors.map((e) => [e.row, e.field]), [
+    [3, 'dateOfBirth'], [4, 'dateOfBirth'], [5, 'studentCode'], [6, 'studentCode'],
+    [7, 'studentCode'], [8, 'email'], [9, 'phone'],
+  ]);
+  const two = parseStudentWorkbook([{ sheet: 'Students', data: [] }, { sheet: 'INPUT', data: [] }]);
+  assert.match(two.errors[0].message, /only one source sheet/);
+  const unknown = parseStudentWorkbook([{ sheet: 'INPUT', data: [[...inputHeader, 'password']] }]);
+  assert.equal(unknown.errors[0].field, 'password');
+  const duplicate = parseStudentWorkbook([{ sheet: 'INPUT', data: [[...inputHeader, 'givenName']] }]);
+  assert.match(duplicate.errors[0].message, /Duplicate/);
+});
+
+test('INPUT: mẫu mới, công thức, macro và địa chỉ email nội bộ bị từ chối', async () => {
+  const w = await world();
+  const admin = tok(w, 'admin');
+  const template = await request(w.app).get('/api/v1/users/import/template?format=input').set(bearer(admin))
+    .buffer(true).parse((res, callback) => { const chunks = []; res.on('data', (d) => chunks.push(d)); res.on('end', () => callback(null, Buffer.concat(chunks))); });
+  assert.equal(template.status, 200);
+  assert.deepEqual((await readWorkbook(template.body))[0].data[0], inputHeader);
+  const ok = await inputFile([[1, null, 'Ánh', null, null, 'V2-A']]);
+  const sheet = 'xl/worksheets/sheet1.xml';
+  const xml = Buffer.from(parts(ok)[sheet]).toString();
+  const formula = repack(ok, { [sheet]: Buffer.from(xml.replace('</sheetData>', '<row r="3"><c r="F3"><f>1+1</f><v>2</v></c></row></sheetData>')) });
+  const macro = repack(ok, { 'xl/vbaProject.bin': Buffer.from([0]) });
+  for (const [buf, message] of [[formula, /formulas/i], [macro, /macro/i]]) {
+    const fileId = await fileOf(w, 'admin', buf);
+    const res = await w.call('post', '/users/import', admin, { fileId, dryRun: true });
+    assert.equal(res.status, 422);
+    assert.match(JSON.stringify(res.body.error.details), message);
+  }
+  const reserved = 'student.v2-a@Accounts.INVALID';
+  const invalid = await importAs(w, 'admin', await studentsFile([[reserved, 'Ánh']]), { dryRun: true });
+  assert.equal(invalid.body.data.valid, false);
+  assert.equal((await w.call('post', '/auth/register', null, { fullName: 'Ánh', email: reserved, password: TEST_PASSWORD })).status, 422);
+  assert.equal((await w.call('post', '/users', admin, { fullName: 'Ánh', email: reserved, password: TEST_PASSWORD, roleCode: 'student' })).status, 422);
+  assert.equal((await w.call('patch', `/users/${w.users.student1.userId}`, admin, { email: reserved })).status, 422);
+});
+
+test('Username: sai định dạng, tài khoản staff, không tồn tại, sai mật khẩu và khóa', async () => {
+  const w = await world();
+  const username = `hv-${w.users.student1.userId}`;
+  const login = (payload) => w.call('post', '/auth/login', null, { password: TEST_PASSWORD, ...payload });
+  for (const input of [{}, { username, email: 'student1@x.co' }, { username: 'hv-01' }, { username: 'hv-9007199254740992' }]) {
+    assert.equal((await login(input)).status, 422);
+  }
+  for (const input of [{ username: 'hv-999999' }, { username: `hv-${w.users.admin.userId}` }, { username, password: 'wrong' }]) {
+    assert.equal((await login(input)).status, 401);
+  }
+  await w.ok(w.call('patch', `/users/${w.users.student1.userId}/status`, tok(w, 'admin'), { status: 'locked' }), 200);
+  assert.equal((await login({ username, password: 'wrong' })).status, 401);
+  assert.equal((await login({ username })).body.error.code, 'ACCOUNT_LOCKED');
+});
+
+test('Hai commit INPUT đồng thời theo cùng mã không cấp hai tài khoản hoặc hai mật khẩu', { skip: process.env.TEST_DB !== '1' }, async () => {
+  const w = await world();
+  const admin = tok(w, 'admin');
+  const fileId = await fileOf(w, 'admin', await inputFile([[1, null, 'Bình', null, null, 'SAME-01']]));
+  const results = await Promise.all([1, 2].map(() => w.call('post', '/users/import', admin, { fileId })));
+  assert.equal(results.filter((res) => res.status === 201 && res.body.data.accounts[0].temporaryPassword).length, 1);
+  for (const res of results) assert.ok(res.status === 201 || (res.status === 409 && res.body.error.code === 'IMPORT_CONFLICT'));
+  const data = await w.ok(w.call('get', '/users?q=student.same-01@accounts.invalid', admin), 200);
+  assert.equal(data.length, 1);
 });

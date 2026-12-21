@@ -1,4 +1,5 @@
 'use strict';
+const { usernameId } = require('../utils/studentIdentity');
 const { errors } = require('../utils/errors');
 
 // Chuyển dòng SQL (snake_case) sang object domain (camelCase). Hash mật khẩu chỉ nằm trong object này,
@@ -12,6 +13,8 @@ function mapUser(r) {
     passwordHash: r.password_hash,
     fullName: r.full_name,
     phone: r.phone,
+    dateOfBirth: r.date_of_birth,
+    placeOfBirth: r.place_of_birth,
     status: r.status,
     lastLoginAt: r.last_login_at,
     createdAt: r.created_at,
@@ -21,6 +24,7 @@ function mapUser(r) {
 
 const SELECT_USER = `
   SELECT u.user_id, r.code AS role_code, u.email, u.password_hash, u.full_name, u.phone,
+         DATE_FORMAT(u.date_of_birth, '%Y-%m-%d') AS date_of_birth, u.place_of_birth,
          u.status, u.last_login_at, u.created_at, u.updated_at
     FROM users u
     JOIN roles r ON r.role_id = u.role_id`;
@@ -41,12 +45,12 @@ function createUserRepository(pool) {
      * Tạo user với vai trò theo MÃ (code), tra role_id ngay trong SQL.
      * Client không bao giờ cung cấp role_id; mã vai trò do service quyết định.
      */
-    async createWithRole({ email, passwordHash, fullName, phone, roleCode }) {
+    async createWithRole({ email, passwordHash, fullName, phone, roleCode, dateOfBirth, placeOfBirth }) {
       try {
         const [result] = await pool.execute(
-          `INSERT INTO users (role_id, email, password_hash, full_name, phone)
-           SELECT role_id, ?, ?, ?, ? FROM roles WHERE code = ?`,
-          [email, passwordHash, fullName, phone ?? null, roleCode],
+          `INSERT INTO users (role_id, email, password_hash, full_name, phone, date_of_birth, place_of_birth)
+           SELECT role_id, ?, ?, ?, ?, ?, ? FROM roles WHERE code = ?`,
+          [email, passwordHash, fullName, phone ?? null, dateOfBirth ?? null, placeOfBirth ?? null, roleCode],
         );
         // 0 dòng được chèn nghĩa là mã vai trò không tồn tại (DB chưa chạy script seed 03).
         if (result.affectedRows === 0) throw new Error(`Role '${roleCode}' not found; run sql/03_seed_reference_data.sql`);
@@ -65,8 +69,11 @@ function createUserRepository(pool) {
       if (q) {
         // Escape ký tự đại diện LIKE để người dùng gõ % hoặc _ không biến thành wildcard.
         const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
-        where.push('(u.email LIKE ? OR u.full_name LIKE ?)');
+        const id = usernameId(q.toLowerCase());
+        where.push(id ? "(u.email LIKE ? OR u.full_name LIKE ? OR (r.code = 'student' AND u.user_id = ?))"
+          : '(u.email LIKE ? OR u.full_name LIKE ?)');
         params.push(like, like);
+        if (id) params.push(id);
       }
       const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
@@ -85,7 +92,7 @@ function createUserRepository(pool) {
 
     // Chỉ cho phép cập nhật các cột nằm trong danh sách trắng dưới đây (không nối tên cột từ input).
     async update(userId, fields) {
-      const COLUMNS = { fullName: 'full_name', phone: 'phone', email: 'email', status: 'status' };
+      const COLUMNS = { fullName: 'full_name', phone: 'phone', email: 'email', status: 'status', dateOfBirth: 'date_of_birth', placeOfBirth: 'place_of_birth' };
       const sets = [];
       const params = [];
       for (const [key, value] of Object.entries(fields)) {

@@ -3,6 +3,7 @@ import { useAuth } from '../auth/AuthContext';
 import { ROLE_LABELS } from '../auth/roles';
 import { authApi, usersApi } from '../api/services';
 import { setAccessToken } from '../api/client';
+import { formatDate } from '../components/format';
 import { Alert, Button, Card, Field, PageHeader } from '../components/ui';
 
 // Chính chủ chỉ được sửa fullName, phone (email/role do Admin đổi).
@@ -84,7 +85,14 @@ export default function ProfilePage() {
         <form onSubmit={submit} className="stack narrow">
           <Alert error={error} />
           {saved && <Alert kind="success">Đã lưu thay đổi.</Alert>}
-          <Field label="Email"><input value={user.email} disabled /></Field>
+          <Field label="Email"><input value={user.hasContactEmail === false ? 'Chưa cung cấp' : user.email} readOnly /></Field>
+          {user.role === 'student' && (
+            <>
+              <Field label="Tài khoản đăng nhập"><input value={user.username || ''} readOnly /></Field>
+              <Field label="Ngày sinh"><input value={user.dateOfBirth ? formatDate(user.dateOfBirth) : 'Chưa cung cấp'} readOnly /></Field>
+              <Field label="Nơi sinh"><input value={user.placeOfBirth || 'Chưa cung cấp'} readOnly /></Field>
+            </>
+          )}
           <Field label="Vai trò"><input value={ROLE_LABELS[user.role]} disabled /></Field>
           <Field label="Họ và tên" error={error?.fieldErrors?.fullName}>
             <input required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
@@ -95,6 +103,7 @@ export default function ProfilePage() {
           <Button type="submit" loading={loading}>Lưu</Button>
         </form>
       </Card>
+      {user.role === 'student' && <p className="muted">Nếu đang dùng mật khẩu tạm, hãy đổi mật khẩu bên dưới.</p>}
       <ChangePasswordCard />
     </>
   );

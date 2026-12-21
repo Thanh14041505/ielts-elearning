@@ -18,6 +18,7 @@ import QuestionsPage from './pages/questions/QuestionsPage';
 import QuestionFormPage from './pages/questions/QuestionFormPage';
 import QuestionImportPage from './pages/questions/QuestionImportPage';
 import AssessmentsPage from './pages/assessments/AssessmentsPage';
+import ExamTicketsPage from './pages/assessments/ExamTicketsPage';
 import AssessmentBuilderPage from './pages/assessments/AssessmentBuilderPage';
 import AnalyticsPage from './pages/analytics/AnalyticsPage';
 import DiscussionsPage from './pages/discussions/DiscussionsPage';
@@ -81,6 +82,9 @@ export default function App() {
             <Route path="questions/new" element={<QuestionFormPage />} />
             <Route path="questions/import" element={<QuestionImportPage />} />
             <Route path="assessments/new" element={<AssessmentBuilderPage />} />
+          </Route>
+          <Route element={<RequireAuth roles={['admin']} />}>
+            <Route path="assessments/:assessmentId/exam-tickets" element={<ExamTicketsPage />} />
           </Route>
           <Route element={<RequireAuth roles={['admin', 'manager']} />}>
             <Route path="analytics" element={<AnalyticsPage />} />

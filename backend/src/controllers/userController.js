@@ -6,13 +6,13 @@ function createUserController({ userService }) {
   return {
     list: asyncHandler(async (req, res) => {
       const { items, pagination } = await userService.list(req.query);
-      res.json({ data: items, pagination });
+      res.set('Cache-Control', 'private, no-store').json({ data: items, pagination });
     }),
     create: asyncHandler(async (req, res) => {
       res.status(201).json({ data: await userService.create(req.auth, req.body, req.id) });
     }),
     getOne: asyncHandler(async (req, res) => {
-      res.json({ data: await userService.getById(req.auth, req.params.id) });
+      res.set('Cache-Control', 'private, no-store').json({ data: await userService.getById(req.auth, req.params.id) });
     }),
     update: asyncHandler(async (req, res) => {
       res.json({ data: await userService.update(req.auth, req.params.id, req.body, req.id) });

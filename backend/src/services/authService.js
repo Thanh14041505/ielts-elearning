@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const { errors } = require('../utils/errors');
 const { signAccessToken, generateRefreshToken, hashToken } = require('../utils/tokens');
 const { toPublicUser } = require('../utils/userDto');
+const { isInternalEmail, usernameId } = require('../utils/studentIdentity');
 
 // Hai request refresh song song (vd mở 2 tab cùng lúc) có thể dùng cùng một token cũ.
 // Trong khoảng ân hạn này, token cũ đã bị thu hồi chỉ bị từ chối chứ KHÔNG coi là bị đánh cắp.
@@ -35,18 +36,22 @@ function createAuthService({ userRepo, refreshTokenRepo, loginEventRepo, auditRe
       return toPublicUser(user);
     },
 
-    async login({ email, password }, meta = {}) {
-      const user = await userRepo.findByEmail(email);
+    async login({ email, username, password }, meta = {}) {
+      const identifier = username ?? email;
+      const candidate = username
+        ? await userRepo.findById(usernameId(username))
+        : isInternalEmail(email) ? null : await userRepo.findByEmail(email);
+      const user = username && candidate?.roleCode !== 'student' ? null : candidate;
       const passwordOk = await bcrypt.compare(password, user ? user.passwordHash : dummyHash);
 
       const fail = async (reason, userId) => {
-        await loginEventRepo.record({ userId, emailAttempted: email, success: false, failureReason: reason, ...eventMeta(meta) });
+        await loginEventRepo.record({ userId, emailAttempted: identifier, success: false, failureReason: reason, ...eventMeta(meta) });
       };
 
       if (!user || !passwordOk) {
-        await fail(user ? 'bad_password' : 'unknown_email', user?.userId);
+        await fail(user ? 'bad_password' : username ? 'unknown_username' : 'unknown_email', user?.userId);
         // Cùng một thông báo cho "sai email" và "sai mật khẩu" để không lộ email nào tồn tại.
-        throw errors.unauthenticated('Email or password is incorrect.');
+        throw errors.unauthenticated('Account or password is incorrect.');
       }
       // Chỉ báo "tài khoản bị khóa" SAU khi mật khẩu đúng, tránh lộ trạng thái tài khoản cho người lạ.
       if (user.status !== 'active') {
@@ -56,7 +61,7 @@ function createAuthService({ userRepo, refreshTokenRepo, loginEventRepo, auditRe
 
       const session = await startSession(user, meta);
       await userRepo.touchLastLogin(user.userId, now());
-      await loginEventRepo.record({ userId: user.userId, emailAttempted: email, success: true, ...eventMeta(meta) });
+      await loginEventRepo.record({ userId: user.userId, emailAttempted: identifier, success: true, ...eventMeta(meta) });
       return { session, user: toPublicUser(user) };
     },
 

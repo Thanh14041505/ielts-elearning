@@ -6,7 +6,10 @@ const { buildPagination } = require('../utils/pagination');
 const { generateTemporaryPassword } = require('../utils/passwords');
 
 // Field chỉ Admin được đổi. Người dùng thường tự sửa hồ sơ chỉ được fullName và phone.
-const ADMIN_ONLY_FIELDS = ['email', 'roleCode'];
+const { isInternalEmail } = require('../utils/studentIdentity');
+const PROFILE_FIELDS = ['dateOfBirth', 'placeOfBirth'];
+const ADMIN_ONLY_FIELDS = ['email', 'roleCode', ...PROFILE_FIELDS];
+const changesProfile = (input) => PROFILE_FIELDS.some((field) => field in input);
 
 function createUserService({ userRepo, refreshTokenRepo, loginEventRepo, auditRepo, config, now = () => new Date() }) {
   const isAdmin = (actor) => actor.role === 'admin';
@@ -18,9 +21,13 @@ function createUserService({ userRepo, refreshTokenRepo, loginEventRepo, auditRe
     },
 
     async create(actor, input, requestId) {
+      if (input.roleCode !== 'student' && changesProfile(input)) {
+        throw errors.forbidden('Birth profile fields are only available for students.');
+      }
       const passwordHash = await bcrypt.hash(input.password, config.auth.bcryptRounds);
       const user = await userRepo.createWithRole({
         email: input.email, passwordHash, fullName: input.fullName, phone: input.phone, roleCode: input.roleCode,
+        dateOfBirth: input.dateOfBirth, placeOfBirth: input.placeOfBirth,
       });
       await auditRepo.record({
         actorId: actor.userId, action: 'user.create', entityType: 'user', entityId: user.userId,
@@ -52,6 +59,13 @@ function createUserService({ userRepo, refreshTokenRepo, loginEventRepo, auditRe
 
       const existing = await userRepo.findById(userId);
       if (!existing) throw errors.notFound('User not found.');
+
+      if (isInternalEmail(existing.email) && ('email' in input || (input.roleCode && input.roleCode !== 'student'))) {
+        throw errors.forbidden('An internal student account must keep its email and student role.');
+      }
+      if (changesProfile(input) && (existing.roleCode !== 'student' || (input.roleCode && input.roleCode !== 'student'))) {
+        throw errors.forbidden('Birth profile fields are only available for students.');
+      }
 
       const updated = await userRepo.update(userId, input);
       if ('roleCode' in input && input.roleCode !== existing.roleCode) {

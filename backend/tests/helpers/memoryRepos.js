@@ -6,6 +6,7 @@
  */
 const { errors } = require('../../src/utils/errors');
 const { decideImport } = require('../../src/modules/importExport/importPlan');
+const { usernameId } = require('../../src/utils/studentIdentity');
 const { decideStudentImport } = require('../../src/modules/importExport/studentExcel');
 
 function createMemoryRepos() {
@@ -18,10 +19,10 @@ function createMemoryRepos() {
   const userRepo = {
     async findByEmail(email) { return clone(state.users.find((u) => u.email === email)); },
     async findById(id) { return clone(state.users.find((u) => u.userId === id)); },
-    async createWithRole({ email, passwordHash, fullName, phone, roleCode }) {
+    async createWithRole({ email, passwordHash, fullName, phone, roleCode, dateOfBirth, placeOfBirth }) {
       if (state.users.some((u) => u.email === email)) throw errors.conflict('Email is already registered.');
       const user = {
-        userId: ++state.seq.user, roleCode, email, passwordHash, fullName, phone: phone ?? null,
+        userId: ++state.seq.user, roleCode, email, passwordHash, fullName, phone: phone ?? null, dateOfBirth: dateOfBirth ?? null, placeOfBirth: placeOfBirth ?? null,
         status: 'active', lastLoginAt: null, createdAt: new Date(), updatedAt: new Date(),
       };
       state.users.push(user);
@@ -29,7 +30,7 @@ function createMemoryRepos() {
     },
     async list({ page, pageSize, roleCode, status, q }) {
       let rows = state.users.filter((u) => (!roleCode || u.roleCode === roleCode) && (!status || u.status === status)
-        && (!q || u.email.includes(q) || u.fullName.includes(q)));
+        && (!q || u.email.includes(q) || u.fullName.includes(q) || (u.roleCode === 'student' && u.userId === usernameId(q.toLowerCase()))));
       const total = rows.length;
       rows = rows.slice((page - 1) * pageSize, page * pageSize);
       return { rows: rows.map(clone), total };
@@ -163,6 +164,17 @@ function createMemoryRepos() {
       const rows = state.enrollments.filter((e) => e.classId === classId && (!status || e.status === status)).map(decorateEnrollment);
       return { rows: rows.slice((page - 1) * pageSize, page * pageSize), total: rows.length };
     },
+    async listExamCandidates({ classId, page, pageSize }) {
+      const ids = new Set(state.enrollments.filter((e) => e.classId === classId && e.status === 'active').map((e) => e.studentId));
+      const users = state.users.filter((u) => ids.has(u.userId) && u.roleCode === 'student')
+        .sort((a, b) => a.fullName.localeCompare(b.fullName) || a.userId - b.userId);
+      return {
+        rows: users.slice((page - 1) * pageSize, page * pageSize).map((u) => ({
+          id: u.userId, fullName: u.fullName, dateOfBirth: u.dateOfBirth, placeOfBirth: u.placeOfBirth,
+        })),
+        total: users.length,
+      };
+    },
     async updateStatus(id, status, completedAt) { const e = find(state.enrollments, (x) => x.enrollmentId === id); Object.assign(e, { status, completedAt: completedAt ?? null }); return decorateEnrollment(e); },
     async hasViewingEnrollment(classId, studentId) { return state.enrollments.some((e) => e.classId === classId && e.studentId === studentId && VIEWING.includes(e.status)); },
     async viewingEnrollmentsForCourse(studentId, courseId) {
@@ -177,7 +189,7 @@ function createMemoryRepos() {
   const studentImportRepo = {
     async importStudentBatch({ actorId, rows, hashes, enrolledAt, dryRun }) {
       const existingUsers = new Map();
-      for (const r of rows) { const u = state.users.find((x) => x.email === r.email); if (u) existingUsers.set(r.email, { userId: u.userId, roleCode: u.roleCode, status: u.status }); }
+      for (const r of rows) { const u = state.users.find((x) => x.email === r.email); if (u) existingUsers.set(r.email, u); }
       const classes = new Map();
       for (const r of rows) {
         const c = r.classCode && state.classes.find((x) => x.code === r.classCode);
@@ -190,7 +202,7 @@ function createMemoryRepos() {
         if (op.create) {
           const passwordHash = hashes.get(op.email);
           if (!passwordHash) throw errors.conflict('The set of new accounts changed during the import. Please retry.', 'IMPORT_CONFLICT');
-          op.userId = (await userRepo.createWithRole({ email: op.email, passwordHash, fullName: op.fullName, phone: op.phone, roleCode: 'student' })).userId;
+          op.userId = (await userRepo.createWithRole({ email: op.email, passwordHash, fullName: op.fullName, phone: op.phone, roleCode: 'student', dateOfBirth: op.dateOfBirth, placeOfBirth: op.placeOfBirth })).userId;
         }
         if (op.enroll === 'created') state.enrollments.push({ enrollmentId: ++state.seq.enrollment, classId: op.classId, studentId: op.userId, enrolledBy: actorId, status: 'active', enrolledAt, completedAt: null });
         else if (op.enroll === 'reactivated') Object.assign(find(state.enrollments, (e) => e.classId === op.classId && e.studentId === op.userId), { status: 'active', enrolledBy: actorId, enrolledAt, completedAt: null });

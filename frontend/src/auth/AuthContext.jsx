@@ -27,8 +27,8 @@ export function AuthProvider({ children }) {
   setMockActor(user);
   setActor(user);
 
-  const login = useCallback(async (email, password) => {
-    const session = await authApi.login(email, password);
+  const login = useCallback(async (identifier, password) => {
+    const session = await authApi.login(identifier, password);
     setAccessToken(session.accessToken);
     setUser(session.user);
     return session.user;

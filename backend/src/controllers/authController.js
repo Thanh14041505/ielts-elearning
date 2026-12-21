@@ -31,14 +31,14 @@ function createAuthController({ authService, config }) {
     login: asyncHandler(async (req, res) => {
       const result = await authService.login(req.body, clientMeta(req));
       setRefreshCookie(res, result.session.refreshToken, result.session.refreshExpiresAt);
-      res.json(sessionBody(result));
+      res.set('Cache-Control', 'private, no-store').json(sessionBody(result));
     }),
 
     refresh: asyncHandler(async (req, res) => {
       try {
         const result = await authService.refresh(req.cookies?.[COOKIE_NAME], clientMeta(req));
         setRefreshCookie(res, result.session.refreshToken, result.session.refreshExpiresAt);
-        res.json(sessionBody(result));
+        res.set('Cache-Control', 'private, no-store').json(sessionBody(result));
       } catch (err) {
         clearRefreshCookie(res); // token hỏng/hết hạn thì xóa cookie để FE chuyển về trang đăng nhập
         throw err;
@@ -55,11 +55,11 @@ function createAuthController({ authService, config }) {
       const result = await authService.changePassword(req.auth.userId, req.body, clientMeta(req), req.id);
       // Phiên mới thay cho phiên cũ (đã bị thu hồi): đặt lại cookie refresh và trả access token mới như khi đăng nhập.
       setRefreshCookie(res, result.session.refreshToken, result.session.refreshExpiresAt);
-      res.json(sessionBody(result));
+      res.set('Cache-Control', 'private, no-store').json(sessionBody(result));
     }),
 
     me: asyncHandler(async (req, res) => {
-      res.json({ data: await authService.me(req.auth.userId) });
+      res.set('Cache-Control', 'private, no-store').json({ data: await authService.me(req.auth.userId) });
     }),
   };
 }

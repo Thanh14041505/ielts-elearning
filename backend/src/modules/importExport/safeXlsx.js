@@ -86,6 +86,14 @@ function sanitizeXlsx(buf, limits = {}) {
         throw bad('The file is not a valid .xlsx workbook.');
       }
     }
+    if (L.studentWorkbook) {
+      if (/vbaProject\.bin$/i.test(name) || (name === '[Content_Types].xml' && /macroEnabled/i.test(content.toString('utf8')))) {
+        throw bad('Macro-enabled workbooks are not supported.');
+      }
+      if (/^xl\/worksheets\/[^/]+\.xml$/i.test(name) && /<(?:[\w.-]+:)?f(?=[\s/>])/.test(content.toString('utf8'))) {
+        throw bad('Student workbooks must not contain Excel formulas.');
+      }
+    }
     if (content.length !== usize) throw bad('The workbook declares sizes that do not match its content.');
     if (typeof zlib.crc32 === 'function' && zlib.crc32(content) !== crc) throw bad('The workbook is corrupted (checksum mismatch).');
     totalBytes += content.length;

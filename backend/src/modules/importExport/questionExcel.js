@@ -72,17 +72,21 @@ const isBlankRow = (row) => row.every((c) => c === null || c === undefined || (t
  * Đọc một bảng: dòng 1 là tiêu đề. Trả { rows: [{ row, raw }], fatal }. Báo lỗi tiêu đề thiếu/lạ/trùng.
  * `row` là số dòng THẬT trong Excel (dòng 1 = tiêu đề, dữ liệu bắt đầu từ dòng 2) để người dùng tìm lỗi đúng chỗ.
  */
-function readTable(sheetName, data, columns, maxRows, errors) {
+function readTable(sheetName, data, columns, maxRows, errors, { strictColumns = false, readCell = cellText } = {}) {
   const add = (row, field, message) => errors.push({ sheet: sheetName, row, field, message });
   const known = new Map(columns.map((c) => [c.key.toLowerCase(), c.key]));
-  for (const k of INFO_COLUMNS) known.set(k, null); // null = nhận ra nhưng bỏ qua
+  for (const c of columns) {
+    if (c.header) known.set(norm(c.header), c.key);
+    for (const alias of c.aliases ?? []) known.set(norm(alias), c.key);
+  }
+  if (!strictColumns) for (const k of INFO_COLUMNS) known.set(k, null); // null = nhận ra nhưng bỏ qua
   if (!data.length || isBlankRow(data[0])) { add(1, null, 'The first row must contain the column headers.'); return { rows: [], fatal: true }; }
 
   const index = new Map(); let headerBad = false;
   data[0].forEach((h, i) => {
     let name; try { name = cellText(h); } catch { name = ''; }
     if (!name) return; // cột không tên: bỏ qua
-    const key = known.get(name.toLowerCase());
+    const key = known.get(norm(name));
     if (key === undefined) { add(1, name, `Unknown column "${name}". Allowed: ${columns.map((c) => c.key).join(', ')}.`); headerBad = true; return; }
     if (key === null) return;
     if (index.has(key)) { add(1, key, `Duplicate column "${key}".`); headerBad = true; return; }
@@ -91,14 +95,19 @@ function readTable(sheetName, data, columns, maxRows, errors) {
   for (const c of columns) if (c.required && !index.has(c.key)) { add(1, c.key, `Missing required column "${c.key}".`); headerBad = true; }
   if (headerBad) return { rows: [], fatal: true };
 
+  const columnIndexes = new Set(index.values());
   const rows = []; let nonBlank = 0;
   for (let r = 1; r < data.length; r += 1) {
     if (isBlankRow(data[r])) continue;
     nonBlank += 1;
-    if (rows.length >= maxRows) { add(r + 1, null, `Too many rows: at most ${maxRows} data rows are allowed per sheet.`); return { rows: [], fatal: true }; }
+    if (nonBlank > maxRows) { add(r + 1, null, `Too many rows: at most ${maxRows} data rows are allowed per sheet.`); return { rows: [], fatal: true }; }
     const raw = {}; let ok = true;
+    if (strictColumns && data[r].some((value, i) => !columnIndexes.has(i) && !isBlankRow([value]))) {
+      add(r + 1, null, 'A value was entered in a column without a header.');
+      continue;
+    }
     for (const [key, i] of index) {
-      try { raw[key] = cellText(data[r][i]); } catch (e) { add(r + 1, key, e.message); ok = false; }
+      try { raw[key] = readCell(data[r][i], key); } catch (e) { add(r + 1, key, e.message); ok = false; }
     }
     if (ok) rows.push({ row: r + 1, raw });
   }
