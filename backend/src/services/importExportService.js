@@ -5,6 +5,7 @@ const { floorToSecond } = require('../modules/attempt/ordering');
 const { readWorkbook, UnsafeXlsxError } = require('../modules/importExport/safeXlsx');
 const { parseQuestionWorkbook, MAX_ERRORS } = require('../modules/importExport/questionExcel');
 const { buildQuestionTemplate, buildQuestionExport, buildClassResults, buildStudentTemplate, buildStudentResults } = require('../modules/importExport/excelBuilders');
+const { studentUsername, isInternalEmail } = require('../utils/studentIdentity');
 const { parseStudentWorkbook } = require('../modules/importExport/studentExcel');
 const { generateTemporaryPassword } = require('../utils/passwords');
 const bcrypt = require('bcryptjs');
@@ -113,7 +114,7 @@ function createImportExportService({ importJobRepo, studentImportRepo, qbRepo, f
       const buf = await storage.read(file.storageKey, { maxBytes: MAX_IMPORT_BYTES });
       if (!buf) throw errors.notFound('The file content is no longer available.');
       let sheets;
-      try { sheets = await readWorkbook(buf); } catch (err) {
+      try { sheets = await readWorkbook(buf, { studentWorkbook: true }); } catch (err) {
         if (err instanceof UnsafeXlsxError) throw fileError(err.message);
         throw err;
       }
@@ -157,14 +158,17 @@ function createImportExportService({ importJobRepo, studentImportRepo, qbRepo, f
       await auditRepo.record({ actorId: actor.userId, action: 'import.students', entityType: 'import_job', entityId: job.jobId, details: { status: 'completed', ...c }, requestId });
       const accounts = real.ops.map((op) => ({
         row: op.ref.row, email: op.email, fullName: op.fullName, classCode: op.classCode, userId: op.userId,
+        username: studentUsername(op.userId), hasContactEmail: !isInternalEmail(op.email),
+        dateOfBirth: op.dateOfBirth, placeOfBirth: op.placeOfBirth, ...op.source,
         created: op.create, enrollment: op.enroll, temporaryPassword: op.create ? passwords.get(op.email) : null,
       }));
-      return { job: toPublicJob(job), accounts };
+      return { job: toPublicJob(job), accounts, format: parsed.format };
     },
 
-    studentTemplate: async () => send(await buildStudentTemplate(), 'student-import-template.xlsx'),
+    studentTemplate: async (format) => send(await buildStudentTemplate(format),
+      format === 'input' ? 'student-import-input.xlsx' : 'student-import-template.xlsx'),
     // Tệp kết quả (kèm mật khẩu tạm) dựng từ dữ liệu vừa sinh; không lưu ở đâu.
-    studentResultsFile: async (accounts, jobId) => send(await buildStudentResults(accounts), `student-import-${jobId}-results.xlsx`),
+    studentResultsFile: async (accounts, jobId, format) => send(await buildStudentResults(accounts, format), `student-import-${jobId}-results.xlsx`),
 
     // Lịch sử import: Admin thấy tất cả, người khác chỉ thấy của mình.
     async listJobs(actor, query) {

@@ -24,11 +24,11 @@ function createImportExportController({ importExportService: s }) {
       res.set('Cache-Control', 'private, no-store');
       if (req.body.dryRun) return res.status(200).json({ data: result });
       if (req.body.responseFormat === 'xlsx') {
-        return sendXlsx(res.status(201), await s.studentResultsFile(result.accounts, result.job.id), { 'X-Import-Job-Id': String(result.job.id) });
+        return sendXlsx(res.status(201), await s.studentResultsFile(result.accounts, result.job.id, result.format), { 'X-Import-Job-Id': String(result.job.id) });
       }
       return res.status(201).json({ data: { ...result.job, accounts: result.accounts } });
     }),
-    studentTemplate: h(async (req, res) => sendXlsx(res, await s.studentTemplate())),
+    studentTemplate: h(async (req, res) => sendXlsx(res, await s.studentTemplate(req.query.format))),
     listJobs: h(async (req, res) => { const { items, pagination } = await s.listJobs(req.auth, req.query); res.json({ data: items, pagination }); }),
     getJob: h(async (req, res) => res.json({ data: await s.getJob(req.auth, req.params.jobId) })),
     questionTemplate: h(async (req, res) => sendXlsx(res, await s.questionTemplate())),

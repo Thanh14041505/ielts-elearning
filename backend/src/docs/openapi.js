@@ -7,6 +7,11 @@ const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 const json = (schema) => ({ 'application/json': { schema } });
 const errResp = (description) => ({ description, content: json(ref('Error')) });
 const authed = [{ bearerAuth: [] }];
+const birthProfile = {
+  dateOfBirth: { type: 'string', format: 'date', nullable: true, description: 'Ngày sinh YYYY-MM-DD của học viên' },
+  placeOfBirth: { type: 'string', nullable: true, maxLength: 200, description: 'Nơi sinh của học viên' },
+};
+const username = { type: 'string', pattern: '^hv-[1-9][0-9]*$', maxLength: 19 };
 
 const spec = {
   openapi: '3.0.3',
@@ -44,6 +49,9 @@ const spec = {
         type: 'object',
         properties: {
           id: { type: 'integer' }, email: { type: 'string', format: 'email' }, fullName: { type: 'string' },
+          username: { ...username, nullable: true, readOnly: true, description: 'Tài khoản đăng nhập của học viên' },
+          hasContactEmail: { type: 'boolean', description: 'False nếu email là định danh nội bộ' },
+          ...birthProfile,
           phone: { type: 'string', nullable: true }, role: { type: 'string', enum: ['admin', 'manager', 'teacher', 'student'] },
           status: { type: 'string', enum: ['active', 'locked', 'archived'] },
           lastLoginAt: { type: 'string', format: 'date-time', nullable: true }, createdAt: { type: 'string', format: 'date-time' },
@@ -69,7 +77,7 @@ const spec = {
     '/auth/register': {
       post: {
         tags: ['Auth'], summary: 'Đăng ký học viên (chỉ tạo Student)',
-        description: 'Không nhận role. Gửi field lạ (vd `roleCode`) bị từ chối 422.',
+        description: 'Đăng ký bằng email liên hệ. Miền @accounts.invalid dành riêng cho import. Gửi field lạ (vd `roleCode`) bị từ chối 422.',
         requestBody: { required: true, content: json({ type: 'object', required: ['email', 'password', 'fullName'], properties: { email: { type: 'string' }, password: { type: 'string', minLength: 8, description: 'Tối đa 72 byte' }, fullName: { type: 'string' }, phone: { type: 'string' } } }) },
         responses: { 201: { description: 'Created', content: json({ type: 'object', properties: { data: ref('User') } }) }, 409: errResp('Email đã tồn tại'), 422: errResp('Validation'), 429: errResp('Rate limited') },
       },
@@ -77,9 +85,14 @@ const spec = {
     '/auth/login': {
       post: {
         tags: ['Auth'], summary: 'Đăng nhập',
-        description: 'Trả access token trong body; refresh token được đặt trong cookie HttpOnly `refresh_token` (path `/api/v1/auth`). FE gọi với `credentials: "include"`.',
-        requestBody: { required: true, content: json({ type: 'object', required: ['email', 'password'], properties: { email: { type: 'string' }, password: { type: 'string' } } }) },
-        responses: { 200: { description: 'OK', content: json({ type: 'object', properties: { data: ref('Session') } }) }, 401: errResp('Sai email/mật khẩu'), 403: errResp('ACCOUNT_LOCKED'), 429: errResp('Rate limited') },
+        description: 'Dùng email liên hệ hoặc username của Student và mật khẩu. Refresh token đặt trong cookie HttpOnly `refresh_token` (path `/api/v1/auth`). FE gọi với `credentials: "include"`.',
+        requestBody: { required: true, content: json({
+          oneOf: [
+            { type: 'object', additionalProperties: false, required: ['email', 'password'], properties: { email: { type: 'string', format: 'email' }, password: { type: 'string' } } },
+            { type: 'object', additionalProperties: false, required: ['username', 'password'], properties: { username, password: { type: 'string' } } },
+          ],
+        }) },
+        responses: { 200: { description: 'OK', content: json({ type: 'object', properties: { data: ref('Session') } }) }, 401: errResp('Sai tài khoản/mật khẩu'), 403: errResp('ACCOUNT_LOCKED'), 422: errResp('Định danh không hợp lệ'), 429: errResp('Rate limited') },
       },
     },
     '/auth/refresh': {
@@ -103,13 +116,14 @@ const spec = {
           { name: 'pageSize', in: 'query', schema: { type: 'integer', default: 20, maximum: 100 } },
           { name: 'roleCode', in: 'query', schema: { type: 'string', enum: ['admin', 'manager', 'teacher', 'student'] } },
           { name: 'status', in: 'query', schema: { type: 'string', enum: ['active', 'locked', 'archived'] } },
-          { name: 'q', in: 'query', schema: { type: 'string' }, description: 'Tìm theo email/họ tên' },
+          { name: 'q', in: 'query', schema: { type: 'string' }, description: 'Tìm theo email, họ tên hoặc username đầy đủ của học viên' },
         ],
         responses: { 200: { description: 'OK', content: json({ type: 'object', properties: { data: { type: 'array', items: ref('User') }, pagination: ref('Pagination') } }) }, 401: errResp('Chưa đăng nhập'), 403: errResp('Không phải Admin') },
       },
       post: {
         tags: ['Users'], summary: 'Tạo người dùng với vai trò bất kỳ (Admin)', security: authed,
-        requestBody: { required: true, content: json({ type: 'object', required: ['email', 'password', 'fullName', 'roleCode'], properties: { email: { type: 'string' }, password: { type: 'string' }, fullName: { type: 'string' }, phone: { type: 'string' }, roleCode: { type: 'string', enum: ['admin', 'manager', 'teacher', 'student'] } } }) },
+        description: 'Ngày và nơi sinh là tùy chọn, dành cho Student. Email thuộc miền nội bộ bị từ chối.',
+        requestBody: { required: true, content: json({ type: 'object', required: ['email', 'password', 'fullName', 'roleCode'], properties: { email: { type: 'string' }, password: { type: 'string' }, fullName: { type: 'string' }, phone: { type: 'string' }, roleCode: { type: 'string', enum: ['admin', 'manager', 'teacher', 'student'] }, ...birthProfile } }) },
         responses: { 201: { description: 'Created', content: json({ type: 'object', properties: { data: ref('User') } }) }, 403: errResp('Không phải Admin'), 409: errResp('Email đã tồn tại'), 422: errResp('Validation') },
       },
     },
@@ -118,8 +132,8 @@ const spec = {
       get: { tags: ['Users'], summary: 'Xem user (Admin hoặc chính chủ)', security: authed, responses: { 200: { description: 'OK', content: json({ type: 'object', properties: { data: ref('User') } }) }, 403: errResp('Forbidden'), 404: errResp('Not found') } },
       patch: {
         tags: ['Users'], summary: 'Cập nhật user', security: authed,
-        description: 'Chính chủ chỉ được sửa `fullName`, `phone`. `email`, `roleCode` chỉ Admin (và Admin không tự đổi role của mình).',
-        requestBody: { required: true, content: json({ type: 'object', properties: { fullName: { type: 'string' }, phone: { type: 'string', nullable: true }, email: { type: 'string' }, roleCode: { type: 'string' } } }) },
+        description: 'Chính chủ sửa được `fullName` và `phone`. Admin sửa được ngày và nơi sinh của Student (null để xóa). Tài khoản nội bộ giữ nguyên email và role. Username chỉ đọc.',
+        requestBody: { required: true, content: json({ type: 'object', properties: { fullName: { type: 'string' }, phone: { type: 'string', nullable: true }, email: { type: 'string' }, roleCode: { type: 'string' }, ...birthProfile } }) },
         responses: { 200: { description: 'OK', content: json({ type: 'object', properties: { data: ref('User') } }) }, 403: errResp('Forbidden'), 404: errResp('Not found'), 409: errResp('Email trùng'), 422: errResp('Validation') },
       },
     },
@@ -150,7 +164,7 @@ const T = { type: 'string' }; const I = { type: 'integer' }; const D = { type: '
 Object.assign(spec.components.schemas, {
   Course: { type: 'object', properties: { id: I, code: T, title: T, description: { ...T, nullable: true }, levelLabel: { ...T, nullable: true }, status: { type: 'string', enum: ['draft', 'published', 'archived'] }, publishedAt: { ...T, nullable: true }, createdAt: T, updatedAt: T } },
   Class: { type: 'object', description: '`activeStudentCount` KHÔNG có với học viên; `teachers` chỉ có ở chi tiết.', properties: { id: I, courseId: I, courseTitle: T, code: T, name: T, description: { ...T, nullable: true }, scheduleText: { ...T, nullable: true }, startDate: { ...D, nullable: true }, endDate: { ...D, nullable: true }, capacity: { ...I, nullable: true }, status: { type: 'string', enum: ['planned', 'active', 'completed', 'archived'] }, activeStudentCount: I, teachers: { type: 'array', items: { type: 'object', properties: { id: I, fullName: T } } } } },
-  Enrollment: { type: 'object', properties: { id: I, classId: I, status: { type: 'string', enum: ['active', 'withdrawn', 'completed'] }, enrolledAt: T, completedAt: { ...T, nullable: true }, student: { type: 'object', properties: { id: I, fullName: T, email: T } } } },
+  Enrollment: { type: 'object', properties: { id: I, classId: I, status: { type: 'string', enum: ['active', 'withdrawn', 'completed'] }, enrolledAt: T, completedAt: { ...T, nullable: true }, student: { type: 'object', properties: { id: I, fullName: T, email: T, username, hasContactEmail: { type: 'boolean' } } } } },
   Resource: { type: 'object', description: 'Link ngoài (`externalUrl`) HOẶC tệp (`fileId` + `file`). Muốn phát/tải tệp: POST /files/{fileId}/access-url.', properties: { id: I, lessonId: I, type: { type: 'string', enum: ['video', 'audio', 'document', 'link'] }, title: T, externalUrl: { ...T, nullable: true }, fileId: { ...I, nullable: true }, file: { type: 'object', nullable: true, properties: { id: I, originalName: T, mimeType: T, sizeBytes: I } }, position: I } },
   Lesson: { type: 'object', description: '`content` và `resources` chỉ có ở chi tiết bài học.', properties: { id: I, courseId: I, title: T, description: { ...T, nullable: true }, content: { ...T, nullable: true }, position: I, estimatedMinutes: { ...I, nullable: true }, status: { type: 'string', enum: ['draft', 'published', 'archived'] }, resources: { type: 'array', items: ref('Resource') } } },
   LessonProgress: { type: 'object', properties: { lessonId: I, classId: I, status: { type: 'string', enum: ['not_started', 'in_progress', 'completed'] }, lastPositionSeconds: I, startedAt: { ...T, nullable: true }, completedAt: { ...T, nullable: true } } },
@@ -163,7 +177,7 @@ Object.assign(spec.components.schemas, {
     properties: {
       classId: I, studentCount: I, averagePercent: { type: 'number' },
       students: { type: 'array', items: { type: 'object', properties: {
-        enrollmentId: I, student: { type: 'object', properties: { id: I, fullName: T } },
+        enrollmentId: I, student: { type: 'object', properties: { id: I, fullName: T, username } },
         totalLessons: I, completedLessons: I, percent: { type: 'number' }, lastActivityAt: { ...T, nullable: true },
       } } },
     },
@@ -483,6 +497,29 @@ Object.assign(spec.paths, {
       requestBody: body({ sections: { type: 'array', maxItems: 10, items: ref('SectionInput') } }, ['sections']),
       responses: { 200: one('Assessment'), 409: errResp('ASSESSMENT_NOT_DRAFT'), ...E } },
   },
+  '/assessments/{assessmentId}/exam-tickets': {
+    parameters: [aid],
+    get: {
+      tags: AS, summary: 'Dữ liệu phiếu dự thi thử (chỉ Admin)', security: authed,
+      parameters: pageParams,
+      description: 'Đề mock_test đã công bố và gắn lớp. Chỉ lấy học viên có ghi danh active của lớp. Phản hồi riêng tư, dùng cho preview/in PDF từ trình duyệt.',
+      responses: {
+        200: { description: 'OK', content: json({ type: 'object', properties: {
+          data: { type: 'object', properties: {
+            assessment: { type: 'object', properties: {
+              id: I, title: T, classId: I, className: T, timeLimitMinutes: { ...I, nullable: true },
+              opensAt: { ...T, format: 'date-time', nullable: true }, closesAt: { ...T, format: 'date-time', nullable: true },
+            } },
+            students: { type: 'array', items: { type: 'object', properties: {
+              id: I, fullName: T, username, reference: T, ...birthProfile,
+            } } },
+          } },
+          pagination: ref('Pagination'),
+        } }) },
+        ...E,
+      },
+    },
+  },
   '/assessments/{assessmentId}/results': {
     parameters: [aid],
     get: { tags: AS, summary: 'Bảng kết quả từng học viên của một đề', security: authed,
@@ -780,7 +817,7 @@ Object.assign(spec.components.schemas, {
     gradedAssessmentCount: { ...I, description: 'Số cặp (học viên, đề) đã có lượt tính được.' }, pendingGradingCount: I, submittedAttempts: { ...I, description: 'Số LƯỢT đã chốt của các đề đã publish thuộc lớp (khác attemptedStudents là số học viên).' }, averageBestPercentage: Pct, skills: { type: 'array', items: ref('SkillStat') },
     scoreDistribution: { type: 'array', description: 'Phân bố % của các lượt TỐT NHẤT (mỗi học viên × đề một phần tử); luôn đủ 4 khoảng.', items: { type: 'object', properties: { label: { ...T, example: '50-64%' }, min: Num, max: Num, count: I } } },
     assessments: { type: 'array', items: { type: 'object', properties: { id: I, title: T, type: T, closesAt: T, studentCount: I, attemptedStudents: I, submittedAttempts: I, gradedStudents: I, pendingGradingCount: I, averageBestPercentage: Pct } } },
-    students: { type: 'array', items: { type: 'object', properties: { id: I, fullName: T, email: T, gradedAssessments: I, averageBestPercentage: Pct, pendingGradingCount: I, lastSubmittedAt: T } } },
+    students: { type: 'array', items: { type: 'object', properties: { id: I, fullName: T, email: T, username, hasContactEmail: { type: 'boolean' }, gradedAssessments: I, averageBestPercentage: Pct, pendingGradingCount: I, lastSubmittedAt: T } } },
     assignments: { type: 'array', items: { type: 'object', properties: { id: I, title: T, closesAt: T, counts: { type: 'object', properties: { submitted: I, inProgress: I, notStarted: I, overdue: I } },
       students: { type: 'array', items: { type: 'object', properties: { id: I, fullName: T, state: { type: 'string', enum: ['submitted', 'in_progress', 'not_started', 'overdue'] } } } } } } } } },
   StudentDashboard: { type: 'object', properties: {
@@ -879,11 +916,54 @@ Object.assign(spec.components.schemas, {
   ImportJob: { type: 'object', properties: {
     id: I, type: { type: 'string', enum: ['questions', 'students'] }, status: { type: 'string', enum: ['completed', 'failed'] }, fileId: I,
     totalRows: { ...I, description: 'Số dòng dữ liệu không trống (Questions + Groups).' }, successRows: I, errorCount: { ...I, description: 'Tổng số lỗi (báo cáo chỉ chứa tối đa 200 lỗi đầu).' },
-    summary: { ...ref('ImportSummary'), nullable: true }, errors: { type: 'array', items: ref('ImportError') }, createdBy: I, createdAt: T } },
+    summary: { type: 'object', nullable: true, description: 'Các bộ đếm theo job_type: questions hoặc students' }, errors: { type: 'array', items: ref('ImportError') }, createdBy: I, createdAt: T } },
   ImportDryRun: { type: 'object', properties: { dryRun: { type: 'boolean' }, valid: { type: 'boolean' }, totalRows: I, errorCount: I, errors: { type: 'array', items: ref('ImportError') }, summary: { ...ref('ImportSummary'), nullable: true } } },
 });
+const studentCounts = { type: 'object', properties: {
+  usersCreated: I, usersExisting: I, enrollmentsCreated: I, enrollmentsSkipped: I,
+} };
+const studentImportAccount = { type: 'object', properties: {
+  row: I, email: T, fullName: T, classCode: { ...T, nullable: true }, userId: I, username, hasContactEmail: { type: 'boolean' },
+  ...birthProfile, sourceOrdinal: { ...T, nullable: true }, familyMiddleName: { ...T, nullable: true }, givenName: T,
+  studentCode: { ...T, nullable: true }, created: { type: 'boolean' },
+  enrollment: { ...T, enum: ['created', 'reactivated', 'already_enrolled', null], nullable: true },
+  temporaryPassword: { ...T, nullable: true, description: 'Chỉ có trên response tạo tài khoản mới' },
+} };
+const studentResultXlsx = xlsxResp('Tệp kết quả, riêng tư, chỉ trả lúc import');
+studentResultXlsx.headers['X-Import-Job-Id'] = { schema: I, description: 'Có khi response là XLSX' };
+studentResultXlsx.headers['Cache-Control'] = { schema: T, example: 'private, no-store' };
 const jobId = idPath('jobId');
 Object.assign(spec.paths, {
+  '/users/import/template': {
+    get: { tags: IO, summary: 'Tải mẫu Excel học viên (chỉ Admin)', security: authed,
+      parameters: [{ name: 'format', in: 'query', schema: { type: 'string', enum: ['legacy', 'input'], default: 'legacy' } }],
+      description: 'Mẫu legacy dùng sheet Students. Mẫu input dùng sheet INPUT và tiêu đề tiếng Việt.',
+      responses: { 200: xlsxResp('Tệp mẫu .xlsx'), ...E },
+    },
+  },
+  '/users/import': {
+    post: { tags: IO, summary: 'Nhập học viên và ghi danh (chỉ Admin)', security: authed,
+      description: 'Upload .xlsx (tối đa 5 MB) qua POST /files với purpose=import. Chọn một sheet Students hoặc INPUT, tối đa 500 dòng. INPUT cần email liên hệ hoặc mã học viên ổn định. dryRun chỉ kiểm tra. Commit giao dịch cả lô, mật khẩu tạm chỉ trả cho tài khoản mới.',
+      requestBody: body({ fileId: I, dryRun: { type: 'boolean', default: false },
+        responseFormat: { type: 'string', enum: ['json', 'xlsx'], default: 'json' } }, ['fileId']),
+      responses: {
+        200: { description: 'Kết quả kiểm tra', content: json({ type: 'object', properties: {
+          data: { type: 'object', properties: {
+            ...spec.components.schemas.ImportDryRun.properties, summary: { ...studentCounts, nullable: true },
+          } },
+        } }) },
+        201: { ...studentResultXlsx, content: {
+          ...studentResultXlsx.content,
+          ...json({ type: 'object', properties: {
+            data: { type: 'object', properties: {
+              ...spec.components.schemas.ImportJob.properties, summary: studentCounts, accounts: { type: 'array', items: studentImportAccount },
+            } },
+          } }),
+        } },
+        ...E, 409: errResp('IMPORT_CONFLICT'), 422: errResp('IMPORT_FAILED / VALIDATION_ERROR'),
+      },
+    },
+  },
   '/questions/import': {
     post: { tags: IO, summary: 'Import câu hỏi từ Excel (Admin, giáo viên)', security: authed,
       description: 'Bước 1: tải tệp `.xlsx` lên bằng `POST /files` (purpose = `import`). Bước 2: gọi API này với `fileId`. Sheet `Questions` bắt buộc (tối đa 2000 dòng), sheet `Groups` tùy chọn (tối đa 500). 6 dạng tự chấm (gồm `multiple_select`: cột `answer` ghi các nhãn đúng ngăn cách bằng `|`, vd `B|D`; `points` bỏ trống = số đáp án đúng); essay/file_submission nhập tay. '

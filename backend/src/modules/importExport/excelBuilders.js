@@ -113,12 +113,12 @@ async function buildQuestionExport(rows) {
 const STATE_LABEL = { graded: 'Đã có điểm', pending_grading: 'Chờ chấm', in_progress: 'Đang làm', not_started: 'Chưa làm' };
 async function buildClassResults({ students, assessments, cells }) {
   const sHeader = ['Học viên', 'Email', 'Số đề đã có điểm', 'Điểm TB các lượt tốt nhất (%)', 'Số lượt chờ chấm'].map(H);
-  const sRows = students.map((s) => [T(s.fullName), T(s.email), N(s.gradedAssessments), N(s.averageBestPercentage), N(s.pendingGradingCount)]);
+  const sRows = students.map((s) => [T(s.fullName), T(s.hasContactEmail === false ? null : s.email), N(s.gradedAssessments), N(s.averageBestPercentage), N(s.pendingGradingCount)]);
   const dHeader = ['Học viên', 'Email', 'Đề', 'Loại', 'Trạng thái', 'Điểm tốt nhất', 'Điểm tối đa', 'Tốt nhất (%)', 'Số lượt đã nộp'].map(H);
   const sById = new Map(students.map((s) => [s.id, s])); const aById = new Map(assessments.map((a) => [a.id, a]));
   const dRows = cells.map((c) => {
     const s = sById.get(c.studentId); const a = aById.get(c.assessmentId);
-    return [T(s.fullName), T(s.email), T(a.title), T(a.type), T(STATE_LABEL[c.state]), N(c.bestRaw), N(c.bestMax), N(c.bestPercentage), N(c.submittedAttempts)];
+    return [T(s.fullName), T(s.hasContactEmail === false ? null : s.email), T(a.title), T(a.type), T(STATE_LABEL[c.state]), N(c.bestRaw), N(c.bestMax), N(c.bestPercentage), N(c.submittedAttempts)];
   });
   return toBuffer([
     { sheet: 'Tổng hợp', data: [sHeader, ...sRows], columns: widths([28, 30, 16, 28, 16]) },
@@ -129,7 +129,7 @@ async function buildClassResults({ students, assessments, cells }) {
 // ----------------------------------------------------------------------------------------------
 // IMPORT HỌC VIÊN: tệp mẫu và tệp KẾT QUẢ (chứa mật khẩu tạm, chỉ sinh một lần ở response, không lưu ở đâu).
 // ----------------------------------------------------------------------------------------------
-const { STUDENT_COLUMNS, SHEET_STUDENTS, MAX_STUDENT_ROWS } = require('./studentExcel');
+const { STUDENT_COLUMNS, INPUT_COLUMNS, SHEET_STUDENTS, SHEET_INPUT, MAX_STUDENT_ROWS } = require('./studentExcel');
 
 // Dùng đuôi `.invalid` (RFC 2606: không bao giờ là tên miền thật) để dòng ví dụ không thể trùng email của người thật.
 const SAMPLE_STUDENTS = [
@@ -137,7 +137,20 @@ const SAMPLE_STUDENTS = [
   { email: 'hoc.vien.2@example.invalid', fullName: 'Trần Thị B', phone: '', classCode: '' },
 ];
 
-async function buildStudentTemplate() {
+async function buildStudentTemplate(format) {
+  if (format === 'input') {
+    const guide = [
+      [H('Nhập học viên từ INPUT')],
+      [T('Nhập họ tên và chọn một định danh: Email hoặc Mã học viên. Dùng lại mã học viên khi nhập lần sau.')],
+      [T('Ngày sinh có thể bỏ trống. Dùng ô kiểu ngày Excel, DD/MM/YYYY, DD-MM-YYYY hoặc YYYY-MM-DD.')],
+      [T('Mã học viên và số điện thoại nên lưu dạng văn bản. Mã lớp có thể bỏ trống.')],
+      [T(`Giữ nguyên hàng tiêu đề. Nhập tối đa ${MAX_STUDENT_ROWS} dòng, không dùng công thức hoặc nhập mật khẩu.`)],
+    ];
+    return toBuffer([
+      { sheet: SHEET_INPUT, data: [INPUT_COLUMNS.map((c) => H(c.header))], columns: widths([8, 26, 18, 26, 38, 21, 31, 21, 16]) },
+      { sheet: 'Hướng dẫn', data: guide, columns: widths([112]) },
+    ]);
+  }
   const header = STUDENT_COLUMNS.map((c) => H(c.key));
   const rows = SAMPLE_STUDENTS.map((r) => STUDENT_COLUMNS.map((c) => T(r[c.key])));
   const guide = [
@@ -160,10 +173,27 @@ async function buildStudentTemplate() {
 
 const ACCOUNT_LABEL = { true: 'Đã tạo mới', false: 'Đã có sẵn' };
 const ENROLL_LABEL = { created: 'Đã ghi danh', reactivated: 'Ghi danh lại', already_enrolled: 'Đã ghi danh trước đó' };
-async function buildStudentResults(accounts) {
+async function buildStudentResults(accounts, format) {
+  const note = [[H('Lưu ý')], [T('Gửi thông tin đăng nhập cho từng học viên qua kênh riêng. Hãy đổi mật khẩu tạm sau khi đăng nhập. Mật khẩu chỉ có trong kết quả của lần cấp tài khoản.')]];
+  if (format === 'input') {
+    const header = [
+      'STT', 'Họ và tên đệm (INPUT)', 'Tên (INPUT)', 'Ngày, tháng, năm sinh', 'Nơi sinh',
+      'Tài khoản đăng nhập (không đổi)', 'Mật khẩu tạm (đổi được)', 'Mã học viên', 'Mã lớp',
+      'Tình trạng tài khoản', 'Ghi danh', 'Họ và tên trong hồ sơ',
+    ].map(H);
+    const rows = accounts.map((a, index) => [
+      T(a.sourceOrdinal ?? String(index + 1)), T(a.familyMiddleName), T(a.givenName), T(a.dateOfBirth),
+      T(a.placeOfBirth), T(a.username), T(a.temporaryPassword), T(a.studentCode), T(a.classCode),
+      T(ACCOUNT_LABEL[a.created]), T(ENROLL_LABEL[a.enrollment] ?? ''), T(a.fullName),
+    ]);
+    note.push([T('Hai cột tên tách lấy từ INPUT. Cột họ tên trong hồ sơ, ngày sinh và nơi sinh lấy từ tài khoản đã lưu. Ô mật khẩu của tài khoản đã có để trống.')]);
+    return toBuffer([
+      { sheet: 'OUTPUT', data: [header, ...rows], columns: widths([8, 26, 18, 26, 34, 34, 26, 20, 16, 23, 25, 32]) },
+      { sheet: 'Lưu ý', data: note, columns: widths([115]) },
+    ]);
+  }
   const header = ['Dòng', 'Email', 'Họ tên', 'Mã lớp', 'Tài khoản', 'Ghi danh', 'Mật khẩu tạm'].map(H);
   const rows = accounts.map((a) => [N(a.row), T(a.email), T(a.fullName), T(a.classCode), T(ACCOUNT_LABEL[a.created]), T(ENROLL_LABEL[a.enrollment] ?? ''), T(a.temporaryPassword)]);
-  const note = [[H('Lưu ý')], [T('Mật khẩu tạm chỉ hiển thị trong tệp này và KHÔNG thể xem lại. Gửi cho từng học viên qua kênh riêng và yêu cầu đổi mật khẩu ngay.')]];
   return toBuffer([
     { sheet: 'Kết quả', data: [header, ...rows], columns: widths([8, 32, 28, 14, 14, 22, 18]) },
     { sheet: 'Lưu ý', data: note, columns: widths([110]) },

@@ -36,6 +36,7 @@ function createApp({ config, logger, controllers, storage }) {
         return cb(null, false);
       },
       credentials: true,
+      exposedHeaders: ['Content-Disposition', 'X-Import-Job-Id'],
     }),
   );
 

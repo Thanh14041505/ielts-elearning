@@ -504,3 +504,63 @@ test('Dữ liệu demo: dựng đề full test (Reading theo nhóm + Listening) 
   assert.deepEqual(student.sections.map((s) => [s.skill, s.questionCount]), [['reading', 10], ['listening', 10]]);
   assert.ok(!keysDeep(student).has('answerKey'));
 });
+
+test('Phiếu dự thi: chỉ Admin, mock test công bố, phân trang hồ sơ active đúng lớp', async () => {
+  const w = await buildWorld();
+  const admin = w.tokens.admin;
+  const studentId = w.users.student1.userId;
+  const profile = { dateOfBirth: '2000-02-29', placeOfBirth: 'Thừa Thiên Huế' };
+  await w.ok(w.call('patch', `/users/${studentId}`, admin, { ...profile, fullName: 'Nguyễn Văn An' }), 200);
+  await w.ok(w.call('post', `/classes/${w.classB.id}/enrollments`, admin, { studentId: w.users.student2.userId }));
+  const another = await w.ok(w.call('post', '/users', admin, {
+    email: 'other-ticket@example.invalid', roleCode: 'student', fullName: 'Trần Bình', password: 'Temporary-demo-password',
+  }));
+  assert.deepEqual([another.dateOfBirth, another.placeOfBirth], [null, null]);
+  const added = await w.ok(w.call('post', `/classes/${w.classA.id}/enrollments`, admin, { studentId: another.id }));
+
+  const { a } = await draftWithQuestions(w);
+  const url = `/assessments/${a.id}/exam-tickets`;
+  assert.equal((await w.call('get', url, admin)).status, 404);
+  await w.ok(w.call('post', `/assessments/${a.id}/publish`, w.tokens.teacherA), 200);
+  for (const actor of ['teacherA', 'teacherB', 'manager', 'student1']) {
+    assert.equal((await w.call('get', url, w.tokens[actor])).status, 403);
+  }
+  const tickets = await w.call('get', `${url}?pageSize=1`, admin);
+  assert.equal(tickets.status, 200);
+  assert.match(tickets.headers['cache-control'], /no-store/);
+  assert.equal(tickets.body.pagination.totalItems, 2);
+  assert.deepEqual(tickets.body.data.students, [{
+    id: studentId, fullName: 'Nguyễn Văn An', ...profile,
+    username: `hv-${studentId}`, reference: `IELTS-${a.id}-${studentId}`,
+  }]);
+  const next = await w.ok(w.call('get', `${url}?pageSize=1&page=2`, admin), 200);
+  assert.equal(next.students[0].id, another.id);
+  assert.equal((await w.call('get', `${url}?studentId=${w.users.student2.userId}`, admin)).status, 422);
+  await w.ok(w.call('patch', `/classes/${w.classA.id}/enrollments/${added.id}`, admin, { status: 'withdrawn' }), 200);
+  assert.deepEqual((await w.ok(w.call('get', url, admin), 200)).students.map((u) => u.id), [studentId]);
+  const roster = await w.ok(w.call('get', `/classes/${w.classA.id}/enrollments`, w.tokens.teacherA), 200);
+  assert.ok(!JSON.stringify(roster).includes('placeOfBirth'));
+
+  const publicTest = await draftWithQuestions(w, admin, { classId: undefined, isPublicPractice: true, type: 'practice' });
+  await w.ok(w.call('post', `/assessments/${publicTest.a.id}/publish`, admin), 200);
+  assert.equal((await w.call('get', `/assessments/${publicTest.a.id}/exam-tickets`, admin)).status, 404);
+  await w.ok(w.call('patch', `/assessments/${a.id}`, admin, { status: 'archived' }), 200);
+  assert.equal((await w.call('get', url, admin)).status, 404);
+});
+
+test('Hồ sơ ngày/nơi sinh: Admin tạo Student, kiểm tra ngày lịch thật và xóa từng trường', async () => {
+  const w = await buildWorld();
+  const admin = w.tokens.admin;
+  const body = { email: 'profile-test@example.invalid', password: 'Temporary-demo-password', fullName: 'Võ Hương', roleCode: 'student' };
+  for (const dateOfBirth of ['2021-02-29', '21/12/2000', '3000-01-01']) {
+    assert.equal((await w.call('post', '/users', admin, { ...body, dateOfBirth })).status, 422);
+  }
+  assert.equal((await w.call('post', '/users', admin, { ...body, placeOfBirth: 'x'.repeat(201) })).status, 422);
+  assert.equal((await w.call('post', '/users', admin, { ...body, roleCode: 'teacher', placeOfBirth: 'Huế' })).status, 403);
+  const student = await w.ok(w.call('post', '/users', admin, { ...body, dateOfBirth: '2000-02-29', placeOfBirth: '  Huế  ' }));
+  assert.deepEqual([student.dateOfBirth, student.placeOfBirth], ['2000-02-29', 'Huế']);
+  const updated = await w.ok(w.call('patch', `/users/${student.id}`, admin, { placeOfBirth: '  ' }), 200);
+  assert.deepEqual([updated.dateOfBirth, updated.placeOfBirth], ['2000-02-29', null]);
+  const list = await w.ok(w.call('get', `/users?q=${student.username}`, admin), 200);
+  assert.deepEqual(list.map((u) => u.id), [student.id]);
+});

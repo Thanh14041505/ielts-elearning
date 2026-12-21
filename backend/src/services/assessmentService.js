@@ -1,6 +1,8 @@
 'use strict';
 const crypto = require('node:crypto');
 const { errors } = require('../utils/errors');
+const { iso } = require('../utils/dto');
+const { studentUsername } = require('../utils/studentIdentity');
 const { buildPagination } = require('../utils/pagination');
 const { toStaffAssessment, toStudentAssessment } = require('../modules/assessment/serializers');
 
@@ -121,6 +123,22 @@ function createAssessmentService({ assessmentRepo, qbRepo, classRepo, enrollment
       if (actor.role === 'student') return studentView(actor, a, { withSections: true });
       await assertCanViewStaff(actor, a);
       return staffView(a);
+    },
+
+    async examTickets(actor, assessmentId, query) {
+      if (actor.role !== 'admin') throw errors.forbidden();
+      const a = await load(assessmentId);
+      if (a.type !== 'mock_test' || a.status !== 'published' || a.isPublicPractice || !a.classId) {
+        throw errors.notFound('Exam tickets are available for published class mock tests.');
+      }
+      const cls = await classRepo.findById(a.classId);
+      const { rows, total } = await enrollmentRepo.listExamCandidates({ ...query, classId: a.classId });
+      return {
+        assessment: { id: a.assessmentId, title: a.title, classId: a.classId, className: cls.name,
+          opensAt: iso(a.opensAt), closesAt: iso(a.closesAt), timeLimitMinutes: a.timeLimitMinutes ?? null },
+        students: rows.map((u) => ({ ...u, username: studentUsername(u.id), reference: `IELTS-${a.assessmentId}-${u.id}` })),
+        pagination: buildPagination(query, total),
+      };
     },
 
     async create(actor, input, requestId) {

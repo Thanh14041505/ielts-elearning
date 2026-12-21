@@ -33,6 +33,8 @@ CREATE TABLE users (
   last_login_at  DATETIME NULL,
   created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  date_of_birth  DATE NULL DEFAULT NULL,
+  place_of_birth VARCHAR(200) NULL DEFAULT NULL,
   PRIMARY KEY (user_id),
   UNIQUE KEY uq_users_email (email),
   KEY idx_users_role_status (role_id, status),

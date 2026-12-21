@@ -28,9 +28,15 @@ function createStudentImportRepository(pool) {
         if (emails.length) {
           const [found] = await conn.query(
             // Mã vai trò bằng truy vấn con (không JOIN): `FOR UPDATE` chỉ khóa dòng users, và tránh `FOR UPDATE OF u` (chỉ MySQL 8 hiểu).
-            `SELECT u.user_id, u.email, u.status, (SELECT r.code FROM roles r WHERE r.role_id = u.role_id) AS role_code FROM users u
+            `SELECT u.user_id, u.email, u.status, u.full_name, u.place_of_birth,
+              DATE_FORMAT(u.date_of_birth, '%Y-%m-%d') AS date_of_birth, (SELECT r.code FROM roles r WHERE r.role_id = u.role_id) AS role_code FROM users u
               WHERE u.email IN (?) ORDER BY u.email FOR UPDATE`, [emails]);
-          for (const u of found) existingUsers.set(u.email, { userId: Number(u.user_id), roleCode: u.role_code, status: u.status });
+          for (const u of found) {
+            existingUsers.set(u.email.toLowerCase(), {
+              userId: Number(u.user_id), roleCode: u.role_code, status: u.status, fullName: u.full_name,
+              dateOfBirth: u.date_of_birth, placeOfBirth: u.place_of_birth,
+            });
+          }
         }
         const classes = new Map();
         if (codes.length) {
@@ -64,8 +70,8 @@ function createStudentImportRepository(pool) {
             // Chỉ xảy ra khi giữa hai lần gọi (chạy thử rồi ghi thật) có người tạo email này: hiếm, báo thử lại.
             if (!hash) throw errors.conflict('The set of new accounts changed during the import. Please retry.', 'IMPORT_CONFLICT');
             const [r] = await conn.execute(
-              "INSERT INTO users (role_id, email, password_hash, full_name, phone) SELECT role_id, ?, ?, ?, ? FROM roles WHERE code = 'student'",
-              [op.email, hash, op.fullName, op.phone]);
+              "INSERT INTO users (role_id, email, password_hash, full_name, phone, date_of_birth, place_of_birth) SELECT role_id, ?, ?, ?, ?, ?, ? FROM roles WHERE code = 'student'",
+              [op.email, hash, op.fullName, op.phone, op.dateOfBirth, op.placeOfBirth]);
             op.userId = Number(r.insertId);
           }
           if (op.enroll === 'created') {

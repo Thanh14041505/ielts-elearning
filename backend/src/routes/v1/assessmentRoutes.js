@@ -3,6 +3,8 @@ const express = require('express');
 const { validate } = require('../../middleware/validate');
 const { authorize } = require('../../middleware/authorize');
 const v = require('../../validators/assessmentValidators');
+const { paginationQuery } = require('../../utils/pagination');
+const { z } = require('zod');
 const av = require('../../validators/attemptValidators');
 
 /**
@@ -29,6 +31,8 @@ module.exports = ({ assessmentController: c, attemptController: ac, analyticsCon
   r.delete('/:assessmentId/questions/:assessmentQuestionId', write, validate(v.removeQuestion), c.removeQuestion);
 
   // Bảng kết quả từng học viên của đề (lượt tốt nhất, trạng thái): Admin/Manager/giáo viên của lớp.
+  r.get('/:assessmentId/exam-tickets', authorize('admin'),
+    validate({ ...v.get, query: z.object(paginationQuery).strict() }), c.examTickets);
   r.get('/:assessmentId/results', authorize('admin', 'manager', 'teacher'), validate(v.get), an.assessmentResults);
 
   r.post('/:assessmentId/generate', write, validate(v.generate), c.generate);

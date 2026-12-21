@@ -3,6 +3,7 @@
  * DTO công khai cho các thực thể học tập. Mỗi hàm là "cửa ra" duy nhất của thực thể đó:
  * chỉ field được liệt kê ở đây mới ra khỏi API (không rò cột nội bộ như created_by, password...).
  */
+const { studentUsername, isInternalEmail } = require('./studentIdentity');
 const iso = (v) => (v instanceof Date ? v.toISOString() : v ?? null);
 
 const toPublicCourse = (c) => ({
@@ -39,7 +40,7 @@ const toPublicLesson = (l, { withContent = false, resources } = {}) => ({
 
 const toPublicEnrollment = (e) => ({
   id: e.enrollmentId, classId: e.classId, status: e.status, enrolledAt: iso(e.enrolledAt), completedAt: iso(e.completedAt),
-  student: { id: e.studentId, fullName: e.studentName, email: e.studentEmail },
+  student: { id: e.studentId, fullName: e.studentName, email: e.studentEmail, username: studentUsername(e.studentId), hasContactEmail: !isInternalEmail(e.studentEmail) },
 });
 
 const percent = (done, total) => (total > 0 ? Math.round((done / total) * 1000) / 10 : 0);

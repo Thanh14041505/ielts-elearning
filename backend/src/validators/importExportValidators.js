@@ -27,4 +27,6 @@ const questionExport = {
 };
 const classResults = { params: idParam('classId') };
 
-module.exports = { importQuestions, importStudents, jobList, jobGet, questionExport, classResults };
+const studentTemplate = { query: z.object({ format: z.enum(['legacy', 'input']).optional() }) };
+
+module.exports = { studentTemplate, importQuestions, importStudents, jobList, jobGet, questionExport, classResults };

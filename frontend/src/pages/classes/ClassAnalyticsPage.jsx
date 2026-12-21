@@ -112,7 +112,7 @@ export default function ClassAnalyticsPage() {
               <tbody>
                 {d.students.map((s) => (
                   <tr key={s.id}>
-                    <td>{s.fullName}<br /><small className="muted">{s.email}</small></td>
+                    <td>{s.fullName}<br /><small className="muted">{s.hasContactEmail === false ? s.username : s.email}</small></td>
                     <td>{s.gradedAssessments}</td>
                     <td>{pct(s.averageBestPercentage)}</td>
                     <td>{s.pendingGradingCount || '—'}</td>

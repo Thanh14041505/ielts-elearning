@@ -288,3 +288,20 @@ tr.import-warning td { background: #fffbf2; }
 .reply.is-hidden { opacity: .6; background: #fafafa; }
 .reply-form { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 @media (max-width: 600px) { .thread-list li { grid-template-columns: 1fr; grid-template-areas: "main" "sub" "meta"; } .thread-meta { text-align: left; } }
+
+.exam-ticket {
+  border: 1px solid var(--border);
+  margin-block: 16px;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  @page { size: A4; margin: 15mm; }
+  .app:has(.exam-tickets) { display: block; }
+  .app:has(.exam-tickets) .sidebar,
+  .exam-ticket-controls { display: none; }
+  .main:has(.exam-tickets) { max-width: none; padding: 0; }
+  .exam-ticket { break-inside: avoid; margin: 0; color: #000; background: #fff; border-color: #666; }
+  .exam-ticket + .exam-ticket { break-before: page; }
+}

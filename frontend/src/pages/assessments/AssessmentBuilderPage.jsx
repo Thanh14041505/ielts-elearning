@@ -154,6 +154,9 @@ export default function AssessmentBuilderPage() {
         subtitle={<><Link to="/assessments">← Đề thi / bài tập</Link>{!isNew && <> · <StatusBadge status={a.status} />{a.publishedAt && ` · công bố ${formatDate(a.publishedAt)}`}</>}</>}
         actions={(
           <>
+            {user.role === 'admin' && existing.data?.status === 'published' &&
+              existing.data.assessmentType === 'mock_test' && existing.data.classId && !existing.data.isPublicPractice &&
+              <Link className="btn btn-ghost" to={`/assessments/${a.id}/exam-tickets`}>Phiếu dự thi</Link>}
             {!isNew && a.status !== 'draft' && <Button variant="ghost" onClick={() => navigate(`/assessments/${a.id}/results`)}>Kết quả lớp</Button>}
             <Button variant="ghost" onClick={() => setPreview((v) => !v)}>{preview ? 'Về trình soạn' : 'Xem như học viên'}</Button>
             {canEdit && !isNew && a.status !== 'archived' && (

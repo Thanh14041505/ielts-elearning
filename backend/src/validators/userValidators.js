@@ -1,6 +1,7 @@
 'use strict';
 const { z } = require('zod');
-const { idParam, email, password, fullName, phone, roleCode, userStatus } = require('./commonValidators');
+const { idParam, contactEmail, password, fullName, phone, roleCode, userStatus } = require('./commonValidators');
+const { profileFields } = require('./studentProfileValidators');
 const { paginationQuery } = require('../utils/pagination');
 
 const list = {
@@ -13,7 +14,7 @@ const list = {
 };
 
 const create = {
-  body: z.object({ email, password, fullName, phone: phone.optional(), roleCode }).strict(),
+  body: z.object({ email: contactEmail, password, fullName, phone: phone.optional(), roleCode, ...profileFields }).strict(),
 };
 
 const getOne = { params: idParam() };
@@ -23,7 +24,7 @@ const getOne = { params: idParam() };
 const update = {
   params: idParam(),
   body: z
-    .object({ fullName: fullName.optional(), phone: phone.nullable().optional(), email: email.optional(), roleCode: roleCode.optional() })
+    .object({ fullName: fullName.optional(), phone: phone.nullable().optional(), email: contactEmail.optional(), roleCode: roleCode.optional(), ...profileFields })
     .strict()
     .refine((b) => Object.keys(b).length > 0, 'Cần ít nhất một field để cập nhật'),
 };

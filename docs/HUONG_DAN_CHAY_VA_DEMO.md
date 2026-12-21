@@ -238,3 +238,15 @@ Muốn có "bản chuẩn" để quay lại: sau khi seed xong chạy `mysqldump
 
 **Điểm nên chủ động nói rõ khi demo** (đã biết, không phải lỗi): điểm Writing/Speaking do hệ thống tính từ rubric nên giáo viên chỉnh điểm từng tiêu chí chứ không gõ điểm tay;
 đề đã công bố không sửa cấu trúc (phải nhân bản); chưa có màn "sửa cả bộ ghép nối" cùng lúc (sửa từng mục); ghi âm micro cần trình duyệt Chrome/Edge và cấp quyền micro.
+
+## Demo sau buổi review
+
+Dùng DB demo riêng. DB mới chạy `npm run db:setup` với `DB_NAME` của database demo rỗng. Nếu DB demo được sao chép từ bản cũ, kiểm tra backup và chạy preflight D1 trước khi bật backend mới. Hướng dẫn migration nằm trong [Bổ sung sau buổi review](POST_REVIEW_ENHANCEMENTS.md).
+
+1. Seed Admin, bật backend, chạy `npm run seed:demo-questions` và `npm run seed:demo-classroom`. Bật FE ở chế độ API thật. Giữ thông tin đăng nhập tài khoản demo trong môi trường chạy.
+2. Admin vào **Người dùng → Nhập học viên từ Excel**, dùng mẫu **INPUT**. Nhập ba người giả, chọn khóa Email hoặc Mã học viên mỗi dòng, đặt Mã lớp `DEMO-K1`. Để trống ngày/nơi sinh của ít nhất một người. Chạy **Kiểm tra tệp**, xác nhận rồi mở OUTPUT. Chỉ chia sẻ từng dòng tài khoản qua kênh riêng.
+3. Nhập lại cùng mã để thấy tài khoản có sẵn và ô mật khẩu trống. Thử thêm một tệp mẫu **Students** theo email để minh họa tương thích. Sửa hoặc bỏ ngày/nơi sinh qua **Sửa hồ sơ**.
+4. Student dùng username từ OUTPUT, mở **Hồ sơ** và đổi mật khẩu. Đăng xuất rồi đăng nhập lại với cùng username và mật khẩu mới. Mở bài học của lớp và đánh dấu hoàn thành. Admin hoặc Teacher phụ trách mở lớp và kiểm tra **Mức độ tham gia học của lớp**.
+5. Student chọn đề mock của lớp, làm một câu tự chấm và câu Writing hoặc Speaking, chờ lưu rồi tải lại trang. Nộp bài và kiểm tra trạng thái chờ công bố. Teacher phụ trách vào **Chấm bài**, lọc lớp và đề, chấm theo rubric. Teacher ngoài lớp không có bài này trong hàng đợi. Manager có thể theo dõi với quyền đọc.
+6. Student xem điểm và nhận xét khi kết quả đủ điều kiện công bố. Admin hoặc Teacher phụ trách mở **Thống kê lớp → Xuất kết quả (Excel)**.
+7. Admin mở đề mock đã công bố, chọn **Phiếu dự thi**, tích ba người trên cùng trang rồi **In / Lưu PDF**. Chọn máy in PDF của trình duyệt. Kiểm tra mã tham chiếu, giờ Việt Nam và nhãn dữ liệu thiếu. Bản in dùng mật khẩu hiện tại hoặc thông tin đã được cấp riêng.

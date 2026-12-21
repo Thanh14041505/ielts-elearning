@@ -334,7 +334,7 @@ async function main() {
   expect('giáo viên import học viên => 403 (chỉ Admin)', await call('post', '/users/import', teacherToken, { fileId: okFile.body.data.id }), 403);
   const impOk = await call('post', '/users/import', admin, { fileId: okFile.body.data.id });
   const created = impOk.body?.data?.accounts?.[0];
-  check('Admin import học viên (201): tạo tài khoản + ghi danh lớp B + mật khẩu tạm', impOk.status === 201 && created?.created === true && created.enrollment === 'created' && !!created.temporaryPassword, JSON.stringify(impOk.body).slice(0, 200));
+  check('Admin import học viên (201): tạo tài khoản + ghi danh lớp B + mật khẩu tạm', impOk.status === 201 && created?.created === true && created.enrollment === 'created' && !!created.temporaryPassword);
   check('mật khẩu tạm từ import đăng nhập được với vai trò student', created && (await call('post', '/auth/login', null, { email: newEmail, password: created.temporaryPassword })).body?.data?.user?.role === 'student');
   const rosterB = await call('get', `/classes/${class2.id}/enrollments`, admin);
   check('học viên import đã vào danh sách lớp B', rosterB.body.data.some((e) => e.student.email === newEmail));
@@ -342,6 +342,27 @@ async function main() {
   check('import lại cùng tệp: không tạo trùng, không cấp mật khẩu mới', again.status === 201 && again.body.data.summary.usersCreated === 0 && again.body.data.accounts[0].temporaryPassword === null);
   const jobs = await call('get', '/imports?type=students', admin);
   check('lịch sử import học viên có job thành công và job thất bại', jobs.status === 200 && jobs.body.data.some((j) => j.status === 'completed') && jobs.body.data.some((j) => j.status === 'failed'));
+
+  const inputTemplate = await fetch(`${BASE}/users/import/template?format=input`, { headers: { Authorization: `Bearer ${admin}` } });
+  check('tải mẫu INPUT', inputTemplate.ok && /spreadsheetml/.test(inputTemplate.headers.get('content-type')));
+  await inputTemplate.arrayBuffer();
+  const input = await xl('INPUT', [
+    ['Họ và tên đệm', 'Tên', 'Ngày sinh', 'Nơi sinh', 'Mã học viên', 'Mã lớp'],
+    ['Nguyễn Demo', 'An', '15/04/2000', 'Đồng Nai', `SMOKE-${suffix}`, class2.code],
+  ]);
+  const inputUpload = await uploadFile(admin, input, 'mau-input.xlsx', 'import');
+  const inputFileId = inputUpload.body.data.id;
+  const inputTrial = await call('post', '/users/import', admin, { fileId: inputFileId, dryRun: true });
+  check('INPUT dry-run dự kiến tạo đúng một tài khoản', inputTrial.status === 200 && inputTrial.body.data.summary?.usersCreated === 1);
+  const inputCommit = await call('post', '/users/import', admin, { fileId: inputFileId });
+  const account = inputCommit.body.data?.accounts?.[0];
+  check('INPUT tạo Student có hồ sơ và username', inputCommit.status === 201 && account?.username === `hv-${account.userId}` &&
+    account.hasContactEmail === false && account.dateOfBirth === '2000-04-15' && account.placeOfBirth === 'Đồng Nai');
+  const inputLogin = account && await call('post', '/auth/login', null, { username: account.username, password: account.temporaryPassword });
+  check('Student đăng nhập bằng username sau khi nhập INPUT', inputLogin?.status === 200 && inputLogin.body.data.user.id === account.userId);
+  const inputAgain = await call('post', '/users/import', admin, { fileId: inputFileId });
+  check('Nhập lại INPUT giữ tài khoản và không cấp lại mật khẩu', inputAgain.status === 201 &&
+    inputAgain.body.data.accounts[0].userId === account?.userId && inputAgain.body.data.accounts[0].temporaryPassword === null);
 
   console.log('\n15. Trắc nghiệm chọn nhiều đáp án (M9d)');
   const msBody = { skillCode: 'reading', type: 'multiple_select', status: 'published', explanation: 'SECRET-MS-EXPLAIN',

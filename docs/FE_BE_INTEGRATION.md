@@ -113,3 +113,9 @@ Chuẩn bị: chạy BE + `seed:demo-classroom` + FE (mục 1). Hướng dẫn c
 8. **Ngân hàng câu hỏi → Nhập từ file**: tải tệp mẫu → chọn lại → Kiểm tra tệp → Nhập; thử tệp sai (xóa một cột) để thấy bảng lỗi theo dòng.
 9. **Admin → Người dùng → Nhập học viên từ Excel** (tạo lớp `IELTS-01` trước hoặc sửa `classCode` trong tệp mẫu): tải về tệp kết quả có mật khẩu tạm.
 10. **Hồ sơ → Đổi mật khẩu**: đổi xong vẫn dùng tiếp được; đăng nhập lại bằng mật khẩu mới.
+
+## Bổ sung sau review
+
+- `authApi.login(identifier, password)` nhận một giá trị từ form. Adapter gửi `email` khi có `@`, dùng `username` cho tài khoản học viên dạng `hv-…`.
+- Admin chọn mẫu Excel `input` hoặc `legacy`. Component giữ luồng upload → dry-run → commit, kiểm tra MIME trước khi tải Blob. API cho phép FE đọc `Content-Disposition` và `X-Import-Job-Id` qua CORS.
+- Trang phiếu dùng API thật chỉ dành cho Admin. Preview lọc theo lớp của đề và roster active do server trả, in bằng trình duyệt. Trang theo dõi lớp dùng progress hiện có. Xem [API Contract](API_CONTRACT.md#10-bổ-sung-sau-review) và [kịch bản demo](HUONG_DAN_CHAY_VA_DEMO.md#demo-sau-buổi-review).

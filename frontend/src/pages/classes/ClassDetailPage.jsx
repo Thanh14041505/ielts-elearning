@@ -149,12 +149,12 @@ function EnrollmentsCard({ classId, canEdit, onChange }) {
       <Alert error={error || list.error} />
       {canEdit && (
         <div className="stack">
-          <Field label="Ghi danh học viên" hint="Gõ ít nhất 2 ký tự tên hoặc email">
+          <Field label="Ghi danh học viên" hint="Gõ tên, email hoặc tài khoản đăng nhập">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm học viên…" />
           </Field>
           {search.data?.data.filter((s) => !inClass.has(s.id)).map((s) => (
             <div key={s.id} className="row-between suggestion">
-              <span>{s.fullName} <span className="muted">{s.email}</span></span>
+              <span>{s.fullName} <span className="muted">{s.hasContactEmail === false ? s.username : s.email}</span></span>
               <Button variant="ghost" onClick={() => run(() => classesApi.enroll(classId, s.id))}>Ghi danh</Button>
             </div>
           ))}
@@ -163,12 +163,12 @@ function EnrollmentsCard({ classId, canEdit, onChange }) {
       {list.loading ? <Spinner /> : !list.data?.data.length ? <EmptyState>Chưa có học viên.</EmptyState> : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Học viên</th><th>Email</th><th>Ngày ghi danh</th><th>Trạng thái</th>{canEdit && <th />}</tr></thead>
+            <thead><tr><th>Học viên</th><th>Email / tài khoản</th><th>Ngày ghi danh</th><th>Trạng thái</th>{canEdit && <th />}</tr></thead>
             <tbody>
               {list.data.data.map((e) => (
                 <tr key={e.id}>
                   <td>{e.student.fullName}</td>
-                  <td>{e.student.email}</td>
+                  <td>{e.student.hasContactEmail === false ? e.student.username : e.student.email}</td>
                   <td>{formatDate(e.enrolledAt)}</td>
                   <td><StatusBadge status={e.status} /></td>
                   {canEdit && (
@@ -197,19 +197,20 @@ function EnrollmentsCard({ classId, canEdit, onChange }) {
 function ClassProgressCard({ classId }) {
   const p = useAsync(() => classesApi.progress(classId), [classId]);
   return (
-    <Card title="Tiến độ cả lớp" actions={p.data && <span className="muted">Trung bình {p.data.averagePercent}%</span>}>
+    <Card title="Mức độ tham gia học của lớp" actions={p.data && <span className="muted">Trung bình {p.data.averagePercent}%</span>}>
       <Alert error={p.error} />
-      {p.loading ? <Spinner /> : !p.data?.students.length ? <EmptyState>Chưa có dữ liệu tiến độ (lớp cần có học viên và bài học đã xuất bản).</EmptyState> : (
+      {p.loading ? <Spinner /> : !p.data?.students.length ? <EmptyState>Chưa có học viên có ghi danh còn hiệu lực.</EmptyState> : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Học viên</th><th>Bài hoàn thành</th><th style={{ width: '30%' }}>Tiến độ</th><th>Hoạt động gần nhất</th></tr></thead>
+            <thead><tr><th>Học viên</th><th>Bài hoàn thành</th><th style={{ width: '30%' }}>Tiến độ</th><th>Trạng thái</th><th>Tiến độ ghi nhận gần nhất (giờ VN)</th></tr></thead>
             <tbody>
               {p.data.students.map((s) => (
                 <tr key={s.enrollmentId}>
-                  <td>{s.student.fullName}</td>
+                  <td>{s.student.fullName}<small className="muted block">{s.student.username}</small></td>
                   <td>{s.completedLessons}/{s.totalLessons}</td>
                   <td><ProgressBar percent={s.percent} /> <small>{s.percent}%</small></td>
-                  <td>{formatDate(s.lastActivityAt)}</td>
+                  <td>{participationStatus(s)}</td>
+                  <td>{formatDate(s.lastActivityAt, 'Asia/Ho_Chi_Minh')}</td>
                 </tr>
               ))}
             </tbody>
@@ -218,6 +219,12 @@ function ClassProgressCard({ classId }) {
       )}
     </Card>
   );
+}
+
+function participationStatus({ totalLessons, completedLessons, lastActivityAt }) {
+  if (!totalLessons) return 'Chưa có bài học';
+  if (completedLessons === totalLessons) return 'Hoàn thành';
+  return lastActivityAt ? 'Đã có hoạt động' : 'Chưa ghi nhận hoạt động';
 }
 
 /** Đề thi / bài tập đã giao cho lớp. Nút "Giao đề" mở trang soạn đề với lớp này được chọn sẵn. */

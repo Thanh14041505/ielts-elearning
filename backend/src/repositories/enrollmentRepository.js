@@ -70,6 +70,24 @@ function createEnrollmentRepository(pool) {
       return { rows: rows.map(mapEnrollment), total: Number(total) };
     },
 
+    async listExamCandidates({ classId, page, pageSize }) {
+      const from = `FROM class_enrollments e
+        JOIN users u ON u.user_id = e.student_id
+        JOIN roles r ON r.role_id = u.role_id
+        WHERE e.class_id = ? AND e.status = 'active' AND r.code = 'student'`;
+      const [[{ total }]] = await pool.execute(`SELECT COUNT(*) AS total ${from}`, [classId]);
+      const [rows] = await pool.query(
+        `SELECT e.student_id, u.full_name, DATE_FORMAT(u.date_of_birth, '%Y-%m-%d') AS date_of_birth, u.place_of_birth
+         ${from} ORDER BY u.full_name, e.student_id LIMIT ? OFFSET ?`,
+        [classId, pageSize, (page - 1) * pageSize]);
+      return {
+        rows: rows.map((u) => ({
+          id: Number(u.student_id), fullName: u.full_name, dateOfBirth: u.date_of_birth, placeOfBirth: u.place_of_birth,
+        })),
+        total: Number(total),
+      };
+    },
+
     async updateStatus(enrollmentId, status, completedAt) {
       await pool.execute('UPDATE class_enrollments SET status = ?, completed_at = ? WHERE enrollment_id = ?', [status, completedAt ?? null, enrollmentId]);
       return this.findById(enrollmentId);

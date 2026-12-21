@@ -13,6 +13,7 @@ import { Alert, Button, Card, Field } from '../../components/ui';
  */
 export default function ExcelImportCard({ kind }) {
   const isStudents = kind === 'students';
+  const [template, setTemplate] = useState('input');
   const [file, setFile] = useState(null);
   const [fileId, setFileId] = useState(null);
   const [status, setStatus] = useState('published');
@@ -47,7 +48,8 @@ export default function ExcelImportCard({ kind }) {
   };
 
   const downloadTemplate = () => run('template', async () => {
-    const { blob, filename } = await (isStudents ? excelApi.studentTemplate() : excelApi.questionTemplate());
+    const { blob, filename } = await (isStudents ? excelApi.studentTemplate(template) : excelApi.questionTemplate());
+    if (isStudents) assertXlsx(blob);
     saveBlob(blob, filename || (isStudents ? 'mau-import-hoc-vien.xlsx' : 'mau-import-cau-hoi.xlsx'));
   });
 
@@ -59,9 +61,11 @@ export default function ExcelImportCard({ kind }) {
   });
 
   const runImport = () => run('import', async () => {
+    setCheck(null);
     const id = await ensureUpload();
     if (isStudents) {
       const { blob, filename } = await excelApi.importStudentsXlsx(id);
+      assertXlsx(blob);
       saveBlob(blob, filename || 'ket-qua-import-hoc-vien.xlsx');
       setResult({ downloaded: true });
     } else {
@@ -74,7 +78,13 @@ export default function ExcelImportCard({ kind }) {
   const ready = check && check.valid;
   return (
     <Card title={isStudents ? 'Nhập học viên từ Excel' : 'Nhập câu hỏi từ tệp Excel của hệ thống (khuyên dùng)'}
-      actions={<Button variant="ghost" loading={busy === 'template'} onClick={downloadTemplate}>Tải tệp mẫu (.xlsx)</Button>}>
+      actions={<div className="row">
+        {isStudents && <select aria-label="Mẫu nhập học viên" value={template} onChange={(e) => setTemplate(e.target.value)}>
+          <option value="input">INPUT theo mã học viên hoặc email</option>
+          <option value="legacy">Students theo email</option>
+        </select>}
+        <Button variant="ghost" disabled={!!busy} loading={busy === 'template'} onClick={downloadTemplate}>Tải tệp mẫu (.xlsx)</Button>
+      </div>}>
       <div className="stack">
         <p className="muted small">
           {isStudents
@@ -93,22 +103,29 @@ export default function ExcelImportCard({ kind }) {
           </Field>
         )}
         <div className="row">
-          <Button variant="ghost" disabled={!file} loading={busy === 'check'} onClick={runCheck}>Kiểm tra tệp</Button>
-          <Button disabled={!ready} loading={busy === 'import'} onClick={runImport}>Nhập vào hệ thống</Button>
+          <Button variant="ghost" disabled={!file || !!busy} loading={busy === 'check'} onClick={runCheck}>Kiểm tra tệp</Button>
+          <Button disabled={!ready || !!busy} loading={busy === 'import'} onClick={runImport}>Nhập vào hệ thống</Button>
         </div>
 
         {!rowErrors.length && <Alert error={error} />}
+        {isStudents && error?.status === 0 && <p>Kiểm tra lịch sử nhập và tài khoản trước khi nhập lại. Nếu tài khoản đã được tạo, Admin có thể đặt lại mật khẩu từng học viên.</p>}
         {check && (check.valid
-          ? <Alert kind="success">Tệp hợp lệ: {check.totalRows} dòng{check.summary ? ` — sẽ tạo ${check.summary.questionsCreated ?? 0} câu mới, cập nhật ${check.summary.questionsUpdated ?? 0} câu, ${check.summary.groupsCreated ?? 0} nhóm mới, cập nhật ${check.summary.groupsUpdated ?? 0} nhóm` : ''}. Bấm "Nhập vào hệ thống" để ghi.</Alert>
+          ? <Alert kind="success">Tệp hợp lệ: {check.totalRows} dòng{check.summary && isStudents ? ` — ${check.summary.usersCreated} tài khoản mới, ${check.summary.usersExisting} đã có, ${check.summary.enrollmentsCreated} ghi danh mới hoặc kích hoạt lại, ${check.summary.enrollmentsSkipped} đã ghi danh` : check.summary ? ` — sẽ tạo ${check.summary.questionsCreated ?? 0} câu mới, cập nhật ${check.summary.questionsUpdated ?? 0} câu, ${check.summary.groupsCreated ?? 0} nhóm mới, cập nhật ${check.summary.groupsUpdated ?? 0} nhóm` : ''}. Bấm "Nhập vào hệ thống" để ghi.</Alert>
           : <Alert>Tệp có {check.errorCount} lỗi. Sửa trong Excel rồi chọn lại tệp.</Alert>)}
         {check && !check.valid && <ErrorTable errors={check.errors} total={check.errorCount} />}
         {rowErrors.length > 0 && <><Alert>Không nhập được: tệp có lỗi, chưa có gì được lưu.</Alert><ErrorTable errors={rowErrors} /></>}
         {result && (result.downloaded
-          ? <Alert kind="success">Đã tạo tài khoản. Tệp kết quả (kèm mật khẩu tạm) đã được tải về máy bạn.</Alert>
+          ? <Alert kind="success">Đã nhập xong và tải tệp kết quả. Gửi thông tin đăng nhập cho từng học viên qua kênh riêng.</Alert>
           : <Alert kind="success">Đã nhập xong: {result.summary?.questionsCreated ?? 0} câu mới, {result.summary?.questionsUpdated ?? 0} câu cập nhật, {result.summary?.groupsCreated ?? 0} nhóm mới, {result.summary?.groupsUpdated ?? 0} nhóm cập nhật.</Alert>)}
       </div>
     </Card>
   );
+}
+
+function assertXlsx(blob) {
+  if (blob.type !== 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
+    throw new Error('Phản hồi không phải tệp Excel. Kiểm tra kết quả nhập trước khi thử lại.');
+  }
 }
 
 function ErrorTable({ errors, total }) {

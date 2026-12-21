@@ -1,4 +1,5 @@
 'use strict';
+const { studentUsername, isInternalEmail } = require('../utils/studentIdentity');
 const { errors } = require('../utils/errors');
 const { iso } = require('../utils/dto');
 const agg = require('../modules/analytics/aggregate');
@@ -87,6 +88,7 @@ function createAnalyticsService({ analyticsRepo, classRepo, assessmentRepo, acce
         const submitted = mine.filter(agg.isFinished).map((x) => x.submittedAt).filter(Boolean).sort((x, y) => new Date(y) - new Date(x));
         return {
           id: s.studentId, fullName: s.fullName, email: s.email,
+          username: studentUsername(s.studentId), hasContactEmail: !isInternalEmail(s.email),
           gradedAssessments: done.length, averageBestPercentage: agg.average(done.map(bestPct)),
           pendingGradingCount: mine.filter(agg.isPendingGrading).length, lastSubmittedAt: iso(submitted[0] ?? null),
         };

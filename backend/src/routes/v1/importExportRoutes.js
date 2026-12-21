@@ -19,7 +19,7 @@ module.exports = ({ importExportController: c, authenticate }) => {
   r.post('/questions/import', ...staff, validate(v.importQuestions), c.importQuestions);
   // Tạo tài khoản học viên hàng loạt: chỉ Admin (giống POST /users). Đứng cùng router này nhưng khác tiền tố /users nên không đụng /users/:id.
   const admin = [authenticate, authorize('admin')];
-  r.get('/users/import/template', ...admin, c.studentTemplate);
+  r.get('/users/import/template', ...admin, validate(v.studentTemplate), c.studentTemplate);
   r.post('/users/import', ...admin, validate(v.importStudents), c.importStudents);
   r.get('/imports', ...staff, validate(v.jobList), c.listJobs);
   r.get('/imports/:jobId', ...staff, validate(v.jobGet), c.getJob);

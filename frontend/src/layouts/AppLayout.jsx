@@ -33,7 +33,7 @@ export function AppLayout() {
         <div className="sidebar-foot">
           <NavLink to="/profile" className="nav-item">
             {user.fullName}
-            <small className="muted block">{user.email}</small>
+            <small className="muted block">{user.hasContactEmail === false ? user.username : user.email}</small>
           </NavLink>
           <button className="btn btn-ghost full" onClick={handleLogout}>Đăng xuất</button>
         </div>

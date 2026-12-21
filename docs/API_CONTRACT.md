@@ -451,3 +451,23 @@ Student-facing assessment payload must include question content and safe display
 4. Các response liên quan attempt phân biệt status `in_progress`, `submitted`, `auto_submitted`, `graded` và các trạng thái lỗi.
 5. Kết quả Writing/Speaking có trạng thái chờ chấm; không giả lập auto score.
 6. Tất cả thay đổi API có ghi chú để hai thành viên cập nhật code tương ứng.
+
+## 10. Bổ sung sau review
+
+### Tài khoản và hồ sơ
+
+- `POST /auth/login` nhận `{email,password}` hoặc `{username,password}`. Chỉ Student có username `hv-<user_id>`. Username nhận chữ hoa/thường và khoảng trắng hai đầu, ID phải là số nguyên dương an toàn. Thiếu hoặc gửi đồng thời hai định danh trả 422. Sai tài khoản hoặc mật khẩu trả 401. Mật khẩu đúng cho tài khoản bị khóa/lưu trữ trả 403 `ACCOUNT_LOCKED`. `login_events.email_attempted` ghi định danh nhập vào với cả hai dạng.
+- DTO user thêm `username` (null cho staff), `hasContactEmail`, `dateOfBirth` và `placeOfBirth`. `email` giữ kiểu string để tương thích. FE dùng `hasContactEmail` để phân biệt email liên hệ. Miền `@accounts.invalid` dành cho import theo mã học viên. Public register, Admin tạo/sửa email và import theo email từ chối miền này. Đăng nhập tài khoản nội bộ bằng username. Admin tìm user theo username đầy đủ qua `GET /users?q=hv-...`.
+- Admin có thể gửi `dateOfBirth` (YYYY-MM-DD, ngày lịch hợp lệ, không sau ngày hiện tại tại Việt Nam) và `placeOfBirth` (trim, 200 ký tự) cho Student qua `POST /users` và `PATCH /users/:id`. Bỏ key khi PATCH giữ giá trị cũ, `null` xóa. Chính chủ đọc hồ sơ và đổi mật khẩu qua endpoint hiện có. PATCH username trả 422. Admin đổi email hoặc role của tài khoản nội bộ trả 403. Roster và kết quả lớp giữ tập trường danh tính tương thích. Hai trường ngày/nơi sinh chỉ xuất hiện ở hồ sơ Admin/chính chủ, phản hồi import Admin và API phiếu thi Admin.
+
+### Excel học viên
+
+- `GET /users/import/template?format=input` tải sheet `INPUT`. Mặc định hoặc `format=legacy` tải mẫu `Students`. Một tệp chỉ có một sheet nguồn (`Students` hoặc `INPUT`). Sheet `OUTPUT` đi kèm được bỏ qua.
+- INPUT có STT, Họ và tên đệm, Tên, Ngày, tháng, năm sinh, Nơi sinh (theo giấy khai sinh), Mã học viên, Email, Số điện thoại và Mã lớp. Tên bắt buộc, tổng họ tên tối đa 150 ký tự. Ngày sinh có thể là ngày Excel, DD/MM/YYYY, DD-MM-YYYY hoặc YYYY-MM-DD. Ô mã và số điện thoại nên định dạng Text.
+- Mỗi dòng INPUT chọn một email liên hệ hoặc mã học viên 2–40 ký tự ASCII (chữ, số, gạch nối, gạch dưới, bắt đầu bằng chữ/số). Giữ cùng mã khi nhập lại. Email nội bộ được suy ra từ mã, ví dụ `student.hv-a001@accounts.invalid`. STT chỉ dùng hiển thị. Công thức và macro bị từ chối. Tệp tối đa 5 MB và 500 dòng.
+- Dry-run tệp đọc được trả 200 và tóm tắt tạo mới/đã có/ghi danh. Tệp sai định dạng trả lỗi 4xx trước khi kiểm tra dòng. Commit giữ hợp đồng JSON/XLSX 201. INPUT xuất `OUTPUT` với tên tách từ nguồn, tên đầy đủ/ngày/nơi sinh từ tài khoản đã lưu và username. JSON thêm username, cờ email, ngày/nơi sinh và các trường nguồn với INPUT. Legacy giữ sheet `Kết quả`. Import lại giữ hồ sơ, mật khẩu và ghi danh đã có. Lịch sử chỉ lưu số liệu và lỗi.
+
+### Phiếu dự thi thử và tiến độ
+
+- `GET /assessments/:assessmentId/exam-tickets?page=1&pageSize=50` chỉ Admin. 404 khi đề thiếu hoặc chưa phải mock test đã công bố của một lớp. Trả `{data:{assessment,students},pagination}`, học viên có ghi danh active đúng lớp, giới hạn 100 người mỗi trang. Mỗi dòng có ID, họ tên, username, ngày/nơi sinh nullable và mã tham chiếu `IELTS-<assessmentId>-<studentId>`. Phản hồi `private, no-store`. Trang preview cho phép chọn người từ roster của trang hiện tại rồi In / Lưu PDF từ trình duyệt.
+- `GET /classes/:id/progress` thêm username trong `student`. Các chỉ số dựa trên tiến độ đã ghi ở bài đã công bố. Ngày giờ hoạt động gần nhất hiển thị theo giờ Việt Nam.

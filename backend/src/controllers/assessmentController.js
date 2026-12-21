@@ -19,6 +19,10 @@ function createAssessmentController({ assessmentService: s }) {
     removeQuestion: h(async (req, res) => res.json({ data: await s.removeQuestion(req.auth, req.params.assessmentId, req.params.assessmentQuestionId, req.id) })),
     generate: h(async (req, res) => res.status(201).json({ data: await s.generate(req.auth, req.params.assessmentId, req.body, req.id) })),
 
+    examTickets: h(async (req, res) => {
+      const { pagination, ...data } = await s.examTickets(req.auth, req.params.assessmentId, req.query);
+      res.set('Cache-Control', 'private, no-store').json({ data, pagination });
+    }),
     publish: h(async (req, res) => res.json({ data: await s.publish(req.auth, req.params.assessmentId, req.id) })),
     duplicate: h(async (req, res) => res.status(201).json({ data: await s.duplicate(req.auth, req.params.assessmentId, req.id) })),
   };

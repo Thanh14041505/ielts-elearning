@@ -1,4 +1,5 @@
 'use strict';
+const { studentUsername } = require('../utils/studentIdentity');
 const { errors } = require('../utils/errors');
 const { toLessonProgress, percent, iso } = require('../utils/dto');
 
@@ -70,7 +71,7 @@ function createProgressService({ courseRepo, lessonRepo, classRepo, enrollmentRe
       await access.assertCanViewClassRoster(actor, cls);
       const rows = await progressRepo.summariesForClass(classId);
       const students = rows.map((s) => ({
-        enrollmentId: s.enrollmentId, student: { id: s.studentId, fullName: s.studentName },
+        enrollmentId: s.enrollmentId, student: { id: s.studentId, fullName: s.studentName, username: studentUsername(s.studentId) },
         totalLessons: s.totalLessons, completedLessons: s.completedLessons,
         percent: percent(s.completedLessons, s.totalLessons), lastActivityAt: iso(s.lastActivityAt),
       }));
